@@ -46,9 +46,9 @@ describe('guest layout (server render)', () => {
 
 describe('content pages (server render)', () => {
 	it.each([
-		['info', InfoPage, "So funktioniert's · Sauna Luegisee"],
-		['privacy', PrivacyPage, 'Datenschutz · Sauna Luegisee'],
-		['imprint', ImprintPage, 'Impressum · Sauna Luegisee']
+		['info', InfoPage, "So funktioniert's · Lueg i See Sauna"],
+		['privacy', PrivacyPage, 'Datenschutz · Lueg i See Sauna'],
+		['imprint', ImprintPage, 'Impressum · Lueg i See Sauna']
 	] as const)('/%s has its own title', (_, Page, title) => {
 		expect(render(Page).head).toContain(`<title>${title}</title>`);
 	});
@@ -93,8 +93,8 @@ describe('unknown paths', () => {
 	});
 
 	it.each([
-		['de', 'Nicht gefunden · Sauna Luegisee', 'Diese Seite gibt es nicht.', 'Zum Kalender'],
-		['en', 'Not found · Sauna Luegisee', "This page doesn't exist.", 'To the calendar']
+		['de', 'Nicht gefunden · Lueg i See Sauna', 'Diese Seite gibt es nicht.', 'Zum Kalender'],
+		['en', 'Not found · Lueg i See Sauna', "This page doesn't exist.", 'To the calendar']
 	] as const)('render the 404 inside the guest shell (%s)', (locale, title, heading, link) => {
 		state.page.status = 404;
 		state.locale = locale;
@@ -121,7 +121,7 @@ describe('unknown paths', () => {
 		state.page.status = 500;
 		try {
 			const page = render(RootError);
-			expect(page.head).toContain('<title>Fehler · Sauna Luegisee</title>');
+			expect(page.head).toContain('<title>Fehler · Lueg i See Sauna</title>');
 			expect(page.head).toContain('<meta name="robots" content="noindex"');
 			expect(page.body).toMatch(/<header[^>]*class="app-header/);
 			expect(page.body).toContain('Das hat nicht geklappt.');

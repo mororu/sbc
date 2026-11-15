@@ -146,8 +146,8 @@ describe('buildSlot: untranslated text', () => {
 
 describe('paragraphs', () => {
 	it('keeps the lines of an address in one paragraph', () => {
-		expect(paragraphs('Verein Sauna Luegisee\nSeestrasse 1\n6000 Luzern')).toEqual([
-			'Verein Sauna Luegisee\nSeestrasse 1\n6000 Luzern'
+		expect(paragraphs('Verein Lueg i See Sauna\nSeestrasse 1\n6000 Luzern')).toEqual([
+			'Verein Lueg i See Sauna\nSeestrasse 1\n6000 Luzern'
 		]);
 	});
 

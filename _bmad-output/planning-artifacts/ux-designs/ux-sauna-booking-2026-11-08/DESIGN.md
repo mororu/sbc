@@ -1,160 +1,160 @@
 ---
-name: Sauna Luegisee
-description: Booking calendar for one wood-fired sauna wagon on a lake shore. Warm larch-wood palette (Lärche) in a calm Nordic-minimal layout (Fjord). Mobile-first web, light and dark.
+name: Lueg i See Sauna
+description: Booking calendar for one wood-fired sauna wagon on a lake shore. Brand palette Apricot / Saunagrün / Leinen / Tiefwald / Tonerde in a calm Nordic-minimal layout (Fjord). Mobile-first web, light and dark.
 status: final
 created: 2026-11-08
 updated: 2026-11-08
 colors:
-  # Palette "Lärche" (mockups/color-themes.html, variation 2). Light first, then -dark twins.
-  background: '#F5EEE2'
-  surface: '#FFFCF6'
-  text: '#2B2118'
-  muted: '#665645'
-  primary: '#76461C'
+  # Palette from the Lueg i See Sauna brand styleguide (2026-11-15, replaces "Lärche"). Light first, then -dark twins.
+  background: '#FFF3EB'
+  surface: '#FFFFFF'
+  text: '#173B34'
+  muted: '#4F615C'
+  primary: '#3A5D57'
   on-primary: '#FFFFFF'
-  hot: '#9A4A12'
-  cold-start: '#2F6652'
-  taken: '#6F6152'
+  hot: '#9A5233'
+  cold-start: '#3A5D57'
+  taken: '#5F6C68'
   error: '#B42318'
   on-error: '#FFFFFF'
-  focus: '#2E5C8A'
-  line: '#2B211829'          # text at 16 % alpha: decorative hairlines, hatch
-  line-subtle: '#2B211814'   # text at 8 % alpha: pressed fill, quiet dividers
-  line-strong: '#2B21188C'   # text at 55 % alpha: component boundaries (>= 3:1)
-  scrim: '#2B211866'         # text at 40 % alpha: dims the page behind a dialog
-  background-dark: '#1D1712'
-  surface-dark: '#2B231B'
-  text-dark: '#F3EADC'
-  muted-dark: '#BFAE97'
-  primary-dark: '#D9A066'
-  on-primary-dark: '#1D1712'
-  hot-dark: '#EBA265'
-  cold-start-dark: '#8FCBB2'
-  taken-dark: '#9A8B79'
+  focus: '#173B34'
+  line: '#173B3429'
+  line-subtle: '#173B3414'
+  line-strong: '#173B348C'
+  scrim: '#173B3466'
+  background-dark: '#0F2622'
+  surface-dark: '#173B34'
+  text-dark: '#FFF3EB'
+  muted-dark: '#D8C6BA'
+  primary-dark: '#EECAB6'
+  on-primary-dark: '#173B34'
+  hot-dark: '#E8A07F'
+  cold-start-dark: '#A9CFC6'
+  taken-dark: '#9FB0AB'
   error-dark: '#F59B8F'
-  on-error-dark: '#1D1712'
-  focus-dark: '#9CC3EA'
-  line-dark: '#F3EADC2E'        # text-dark at 18 % alpha
-  line-subtle-dark: '#F3EADC17' # text-dark at 9 % alpha
-  line-strong-dark: '#F3EADC66' # text-dark at 40 % alpha (>= 3:1)
-  scrim-dark: '#0D0A0899'       # near-black at 60 % alpha; never a light scrim
+  on-error-dark: '#0F2622'
+  focus-dark: '#EECAB6'
+  line-dark: '#FFF3EB2E'
+  line-subtle-dark: '#FFF3EB17'
+  line-strong-dark: '#FFF3EB66'
+  scrim-dark: '#050D0B99'
 typography:
-  # One family everywhere: the system sans stack. No web fonts.
+  # One family everywhere: Manrope (self-hosted), falling back to the system sans stack.
   brand:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 12px
     fontWeight: '500'
     letterSpacing: 0.22em
   date-heading:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 34px
     fontWeight: '300'
     lineHeight: '1.05'
     letterSpacing: -0.01em
   date-eyebrow:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 13px
     fontWeight: '400'
     letterSpacing: 0.14em
   strip-day:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 18px
     fontWeight: '300'
     lineHeight: '1.2'
   strip-weekday:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 11px
     fontWeight: '500'
     letterSpacing: 0.1em
   slot-time:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 26px
     fontWeight: '300'
     lineHeight: '1'
   slot-time-taken:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 18px
     fontWeight: '400'
     lineHeight: '1'
   state-label:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 13px
     fontWeight: '500'
     letterSpacing: 0.06em
   notice:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 13.5px
     fontWeight: '400'
     lineHeight: '1.4'
   section-label:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 12px
     fontWeight: '500'
     letterSpacing: 0.16em
   field-label:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 13.5px
     fontWeight: '500'
     lineHeight: '1.4'
   field-error:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 13.5px
     fontWeight: '500'
     lineHeight: '1.4'
   name:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 16px
     fontWeight: '400'
     lineHeight: '1.3'
   summary-time:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 44px
     fontWeight: '300'
     lineHeight: '1'
   display:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 52px
     fontWeight: '200'
     lineHeight: '1'
   body:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 16px
     fontWeight: '300'
     lineHeight: '1.55'
   body-sm:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 14px
     fontWeight: '300'
     lineHeight: '1.5'
   note:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 13.5px
     fontWeight: '400'
     lineHeight: '1.4'
   segment:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 15px
     fontWeight: '300'
   segment-selected:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 15px
     fontWeight: '500'
   field:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 16px
     fontWeight: '300'
   button:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 16px
     fontWeight: '500'
     letterSpacing: 0.04em
   switch:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 13px
     fontWeight: '400'
     letterSpacing: 0.08em
   switch-active:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 13px
     fontWeight: '600'
     letterSpacing: 0.08em
@@ -465,7 +465,7 @@ components:
 
 ## Brand & Style
 
-**Sauna Luegisee** is a booking calendar for one wood-fired sauna wagon on a public lake shore, run by neighbours in their spare time. The page should feel like the wagon itself: oiled larch planks, a calm winter morning by the lake, nothing to sell. It is the opposite of a booking platform. No promotions, no urgency, no stock photography.
+**Lueg i See Sauna** is a booking calendar for one wood-fired sauna wagon on a public lake shore, run by neighbours in their spare time. The page should feel like the wagon itself: oiled larch planks, a calm winter morning by the lake, nothing to sell. It is the opposite of a booking platform. No promotions, no urgency, no stock photography.
 
 Two picks define the look. The **Lärche** palette (oiled larch wood, warm and handmade) gives the colour. The **Fjord** direction (calm Nordic minimal) gives the form. Fjord means a lot of air, light type for the big numbers, hairlines instead of filled areas, almost no shadow, and near-square corners. The start time stands large and light. Its heat state sits beside it in small, spaced capitals. Labels and notices stay at 400–500, so they read in glare and in low light.
 

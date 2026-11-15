@@ -10,7 +10,7 @@ sources:
   - ../../architecture-inputs.md
 ---
 
-# Sauna Luegisee: Experience Spine
+# Lueg i See Sauna: Experience Spine
 
 Glossary terms (start time, heat state, hot, cold start, arrival time, earliest arrival, latest arrival, notice, last-told notice, heat change, affected booking, changeover, block, call list, keybox email, booking horizon, season, operating hours, pre-heat window, settle delay, 24-hour cutoff) are used exactly as in the PRD §4 Glossary. Requirements are cited by PRD id. This spine owns *how it works*. DESIGN.md owns *how it looks*.
 
@@ -60,7 +60,7 @@ No public link to the admin area. Operators bookmark `/admin`. Every admin page 
 
 ### Emails as surfaces
 
-All guest emails are sent in the booking's language (FR-27), state clock times and dates (never "same time tomorrow", NFR-3), and are signed "Sauna Luegisee". No images or tracking pixels (NFR-8). Format:
+All guest emails are sent in the booking's language (FR-27), state clock times and dates (never "same time tomorrow", NFR-3), and are signed "Viel Spass und gut Schwitz! Herzlich, das Lueg i See Sauna-Team" (EN: "Have fun and a good sweat! Warm regards, the Lueg i See Sauna team"; operators' text, 2026-11-15). No images or tracking pixels (NFR-8). Format:
 
 - `multipart/alternative` with a complete `text/plain` part carrying the same content in the same order as the HTML part.
 - HTML part: `lang` on the root, `Content-Language` header matching the booking language, `<meta name="color-scheme" content="light dark">`. No background colour on wrappers; where a colour is set, text and background are always set together, so dark-mode inversion in mail clients cannot produce dark-on-dark.
@@ -68,7 +68,7 @@ All guest emails are sent in the booking's language (FR-27), state clock times a
 
 | Email | Trigger | Must contain | PRD |
 |---|---|---|---|
-| Confirmation | On booking | Date, start time, duration, party size, notice at booking, "this can change and we'll tell you", how to cancel (email to admin contact), when the keybox email arrives | FR-10 |
+| Confirmation | On booking | Thanks line, date, start time, duration, party size, notice at booking, "this can change and we'll tell you", when the keybox email arrives, then the fixed visit information from the operators' text (location and getting there, what to bring, rules outside), how to cancel (email to admin contact). Never a code. | FR-10 |
 | Keybox email | At the 24-hour cutoff, or right after the confirmation if booked later | Keybox code, access and return instructions, **current notice** (authoritative) | FR-11 |
 | Heat change, good news | Cold start → hot, after the settle delay, before the keybox email | Date and new notice ("already hot at …") | FR-12 |
 | Heat change, urgent | Hot → cold start, a later earliest arrival, or an earlier latest arrival | Marked urgent in the subject; date and arrival time | FR-12 |
@@ -215,13 +215,13 @@ After a keybox code change: "3 kommende Buchungen haben ihre Schlüsselmail noch
 
 | Email | Subject (DE / EN) | Key line |
 |---|---|---|
-| Confirmation | Gebucht: Sauna Luegisee, Di 12. Januar, 18:00 / Booked: Sauna Luegisee, Tue 12 January, 18:00 | "Kaltstart: komm zwischen 17:20 und 17:30 und heiz ein. Ändert sich das, sagen wir dir Bescheid. Den Schlüsselcode schicken wir dir am Mo 11. Januar um 18:00. Absagen: schreib an {admin contact}." |
+| Confirmation | Gebucht: Lueg i See Sauna, Di 12. Januar, 18:00 / Booked: Lueg i See Sauna, Tue 12 January, 18:00 | "Kaltstart: komm zwischen 17:20 und 17:30 und heiz ein. Ändert sich das, sagen wir dir Bescheid. Den Schlüsselcode schicken wir dir am Mo 11. Januar um 18:00. Absagen: schreib an {admin contact}." |
 | Keybox email | Schlüsselcode für Di 12. Januar, 18:00 / Keybox code for Tue 12 January, 18:00 | Code first, large: "Code: 4 7 1 1". Then the current notice, then the access and return instructions from settings. |
 | Heat change, good news | Gute Nachricht: Sa 16. Januar, 18:30 ist schon heiss / Good news: Sat 16 January, 18:30 is already hot | "Vor dir ist jetzt jemand in der Sauna. Komm am Sa 16. Januar einfach um 18:30, der Ofen läuft." |
 | Heat change, urgent | Wichtig: Kaltstart Sa 16. Januar, 18:30, komm zwischen 17:50 und 18:00 / Important: cold start Sat 16 January, 18:30, come between 17:50 and 18:00 | "Die Buchung vor dir ist weggefallen. Niemand heizt vor dir: komm am Sa 16. Januar zwischen 17:50 und 18:00 und heiz ein." |
 | Heat change, later earliest arrival | Wichtig: neue Ankunftszeit für Sa 16. Januar, 18:00 / Important: new arrival time for Sat 16 January, 18:00 | "Komm bitte erst ab 17:25, vorher ist die Sauna noch besetzt. Komm zwischen 17:25 und 17:30 und heiz ein." |
 | Heat change, earlier latest arrival | Wichtig: neue Ankunftszeit für Sa 16. Januar, 18:00 / Important: new arrival time for Sat 16 January, 18:00 | "Wir heizen jetzt länger vor. Komm zwischen 17:10 und 17:20 und heiz ein." |
-| Reply to cancelled guest (prefilled) | Deine Sauna-Buchung ist gelöscht / Your sauna booking is cancelled | "Hallo Lena, wir haben deine Buchung vom Di 12. Januar, 18:00 gelöscht. Danke für die Nachricht, bis bald an der Sauna! Sauna Luegisee" |
+| Reply to cancelled guest (prefilled) | Deine Sauna-Buchung ist gelöscht / Your sauna booking is cancelled | "Hallo Lena, wir haben deine Buchung vom Di 12. Januar, 18:00 gelöscht. Danke für die Nachricht, bis bald an der Sauna! Lueg i See Sauna" |
 
 | Do | Don't |
 |---|---|
@@ -324,7 +324,7 @@ Behavioural. Target: WCAG 2.2 AA. Contrast values live in DESIGN.md, Colors (all
 - **Targets ≥ 44px** for every interactive element, including strip days, segments, language items, the theme switch, arrows, admin tabs and `tel:` links. Standalone links (back link, footer links, "Weitere Zeit buchen", `mailto:` in reminders) have a 44px-high hit area. Adjacent targets are at least 8px apart. Inline links in running text are at least 24px high.
 - **Skip link** "Zu den Zeiten" first on the day views, past the date strip.
 - **Heat state for screen readers.** Icons are `aria-hidden`. Each free row is one link whose accessible name reads the time, the state and the notice: "18:15, schon heiss. Ofen läuft, komm um 18:15. Buchen." / "18:30, Kaltstart. Komm zwischen 17:50 und 18:00 und heiz ein. Buchen." Taken rows read "16:00 bis 17:00, belegt". The hot/cold difference is never carried by border style or colour alone.
-- **Landmarks, headings, titles.** One `h1` per page (the date on the day view, "Übersicht" on admin home with `h2` "Anrufliste" / "Antworten" / "Nächste Buchungen"). Unique `<title>` per route: "Di, 12. Januar · Sauna Luegisee", "18:00 buchen · Sauna Luegisee", "Gebucht · Sauna Luegisee". The date strip is a `nav` with `aria-current="date"`.
+- **Landmarks, headings, titles.** One `h1` per page (the date on the day view, "Übersicht" on admin home with `h2` "Anrufliste" / "Antworten" / "Nächste Buchungen"). Unique `<title>` per route: "Di, 12. Januar · Lueg i See Sauna", "18:00 buchen · Lueg i See Sauna", "Gebucht · Lueg i See Sauna". The date strip is a `nav` with `aria-current="date"`.
 - **Forms.** Persistent visible labels above every input (never placeholder-as-label), purpose and error lines tied with `aria-describedby`, `aria-invalid` on error, focus to the first error on submit. Segmented controls are native radios in a `fieldset`.
 - **Dialogs.** Native `<dialog>`: focus moves in and is contained, Esc closes, focus returns to the trigger. Content scrolls inside so the buttons stay reachable at 200 % text.
 - **Focus after change.** When an entry disappears ("Angerufen", "Erledigt", delete), focus moves to the next item or the section heading, never to the page start. Status messages use `role="status"`.
@@ -428,6 +428,6 @@ Mirrors PRD §3.3 by id and names. Examples use a 15-minute changeover and a 30�
 
 Gaps without a source (not invented here):
 
-- **Sender address** is pending registration of sauna-luegisee.ch (PRD open question 1). Email "From" naming waits on it.
+- **Sender address** is pending registration of luegiseesauna.ch (PRD open question 1). Email "From" naming waits on it.
 - **Operator-authored text:** the access and return instructions and the privacy statement. Not part of UX.
 - **No named-protagonist journey for blocks or settings.** The supporting flows are derived from FR-17 and FR-20.

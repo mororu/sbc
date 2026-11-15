@@ -17,7 +17,7 @@ const TEXTS = {
 		booked: 'Gebucht!',
 		notice: 'Kaltstart: komm zwischen 17:20 und 17:30 und heiz ein.',
 		keybox: 'Den Schlüsselcode bekommst du am',
-		subject: 'Gebucht: Sauna Luegisee',
+		subject: 'Gebucht: Lueg i See Sauna',
 		lang: 'de-CH'
 	},
 	en: {
@@ -29,7 +29,7 @@ const TEXTS = {
 		booked: 'Booked!',
 		notice: 'Cold start: come between 17:20 and 17:30 and light the fire.',
 		keybox: "You'll get the keybox code on",
-		subject: 'Booked: Sauna Luegisee',
+		subject: 'Booked: Lueg i See Sauna',
 		lang: 'en'
 	}
 } as const;

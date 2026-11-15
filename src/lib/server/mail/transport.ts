@@ -8,9 +8,9 @@ import nodemailer from 'nodemailer';
 import type { Env } from '../env.ts';
 import type { RenderedEmail } from './layout.ts';
 
-export const FROM_NAME = 'Sauna Luegisee';
+export const FROM_NAME = 'Lueg i See Sauna';
 /** The sink's From address; production uses MAIL_FROM. */
-const SINK_FROM = 'noreply@sauna-luegisee.ch';
+const SINK_FROM = 'noreply@luegiseesauna.ch';
 
 export type OutgoingMessage = {
 	/** The outbox row id, kind and attempt number: they name the sink file. */
