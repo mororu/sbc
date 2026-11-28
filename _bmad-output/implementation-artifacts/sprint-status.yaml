@@ -73,8 +73,8 @@ development_status:
   4-2-personal-data-is-purged-automatically: done
   epic-4-retrospective: done
 
-  epic-5: backlog
-  5-6-launch-groundwork-documents-test-fixtures-and-browser-tests: backlog
+  epic-5: in-progress
+  5-6-launch-groundwork-documents-test-fixtures-and-browser-tests: in-progress
   5-1-the-app-runs-on-the-vps-behind-caddy-with-https: backlog
   5-2-emails-reach-mailboxes-from-sauna-luegisee-ch: backlog
   5-3-nightly-backups-go-to-swiss-backup-with-a-tested-restore: backlog

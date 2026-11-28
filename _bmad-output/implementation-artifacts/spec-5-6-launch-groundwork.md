@@ -2,7 +2,7 @@
 title: 'Story 5.6: Launch groundwork: documents, test fixtures and browser tests (retro P8)'
 type: 'chore'
 created: '2026-11-28'
-status: 'draft'
+status: 'in-progress'
 baseline_commit: '364aba07e2d57044c0acf6c3bb18d2e6e00ef474'
 review_loop_iteration: 0
 context:
