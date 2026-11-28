@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-09-2026 19:44
-last_updated: 11-28-2026 22:00
+last_updated: 11-28-2026 21:58
 project: sauna-booking
 project_key: NOKEY
 tracking_system: file-system
@@ -71,7 +71,7 @@ development_status:
   epic-4: done
   4-1-an-anonymous-analytics-record-is-kept-for-every-booking: done
   4-2-personal-data-is-purged-automatically: done
-  epic-4-retrospective: optional
+  epic-4-retrospective: done
 
   epic-5: backlog
   5-1-the-app-runs-on-the-vps-behind-caddy-with-https: backlog
@@ -344,3 +344,44 @@ action_items:
     owner: "Manuel"
     status: open
     ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-11-28.md"
+  - id: "epic-4-retro-item-38-d1-close-the-epic-4-test-gaps-a-later-bl"
+    epic: 4
+    action: "D1: Close the Epic 4 test gaps: a later block on an earlier day, a blank
+      email, the worker guest-key secret against the real HMAC"
+    owner: "dev"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-11-28.md"
+  - id: "epic-4-retro-item-39-d2-amend-story-6-2-to-count-used-time-pe"
+    epic: 4
+    action: "D2: Amend Story 6.2 to count used time per recorded date, not by the
+      booking season_id, and ignore bookings on dates without a day record"
+    owner: "Manuel"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-11-28.md"
+  - id: "epic-4-retro-item-40-d3-show-a-failing-analytics-snapshot-or"
+    epic: 4
+    action: "D3: Show a failing analytics snapshot or purge to the admins before launch
+      (Story 5.5 or its own story)"
+    owner: "dev"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-11-28.md"
+  - id: "epic-4-retro-item-41-s6-reconcile-the-spine-with-epic-4-ad-5"
+    epic: 4
+    action: "S6: Reconcile the spine with Epic 4 (AD-5, AD-12, AD-25, secure_delete)
+      together with S1-S5"
+    owner: "Manuel"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-11-28.md"
+  - id: "epic-4-retro-item-42-p9-in-autonomous-runs-write-each-spec-be"
+    epic: 4
+    action: "P9: In autonomous runs write each spec before its code and commit it
+      first"
+    owner: "build workflow"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-11-28.md"
+  - id: "epic-4-retro-item-43-p10-make-p8-a-story-of-epic-5-with-a-pla"
+    epic: 4
+    action: "P10: Make P8 a story of Epic 5 with a place in sprint-status.yaml"
+    owner: "Manuel"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-11-28.md"
