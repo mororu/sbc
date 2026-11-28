@@ -9,6 +9,7 @@
 	},
 	"include": [
 		"src",
+		"browser",
 		"vite.config.ts",
 		"eslint.config.js"
 	]

@@ -22,11 +22,21 @@ npm run dev
 | `npm run build` | Production build (adapter-node) into `build/`; fails if `src/lib/time` reaches a client chunk |
 | `npm start` | Runs the production build (`node build`); needs the production env |
 | `npm test` | Vitest, once (env parsing, db and queries, time and core, schemas, commands, day and book views, content pages, routes, layer rules, build guard) |
+| `npm run test:browser` | Browser tests on the built app (see below); not part of `npm test` |
 | `npm run check` | Generates Paraglide types, then svelte-check |
 | `npm run lint` | ESLint, including the layer boundary rules |
 | `npm run i18n:types` | Compiles `messages/` into `src/lib/paraglide` (also run by `check` and `lint`) |
 | `npm run db:generate` | Generates a SQL migration from `src/lib/server/db/schema.ts` |
 | `npm run set-admin-password` | Sets the shared admin password from stdin (`-- --reset` replaces it and signs out every admin) |
+
+## Browser tests
+
+`npm run test:browser` tests the key flows in a real browser (Playwright, Chromium only, at 360 px and 1280 px): a guest books in German and in English, a stale offer, an admin deletes a booking through the impact dialog, an admin works the call list. It takes a little over a minute, because the confirmation mail goes out with the worker's next tick.
+
+- **Needs:** Google Chrome installed on the machine. The tests use it through Playwright's `channel: 'chrome'`; no browser is ever downloaded. Install the packages with `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci` to be sure.
+- **Build:** the script first runs `vite build --mode browser`, which writes to `build-browser/` and leaves out `kit.paths.origin`, so form posts from localhost pass the CSRF check. Only this mode does that: every other build keeps `https://sauna-luegisee.ch` (`scripts/vite-config.test.ts`). `build-browser/` is ignored by git and must never be deployed.
+- **Isolation:** every test starts its own server (`browser/app.ts`) on a free port, with its own temp folder (database and mail sink), `DEV_NOW` 2027-01-12T09:00:00Z, a fixed small env and an admin password generated for that run. It reads no production data and sends no real mail, and a request to any other host fails the test. The folder is removed afterwards, also when the server does not start; the failure then shows the server log. After a failed test, screenshots are in `browser/results/`.
+- One test or one size: `npx playwright test --config browser/playwright.config.ts -g "call list" --project phone-360` (uses the last build).
 
 ## Layers
 
@@ -828,4 +838,4 @@ On every tick, after the analytics snapshot, the worker runs `purgeContacts` (`s
 
 ### Origin
 
-`kit.paths.origin` is `https://sauna-luegisee.ch` for builds only. In `vite dev` the request origin is localhost, and a fixed origin would make SvelteKit's CSRF check reject form posts. As a result, `npm run preview` on localhost also rejects form posts.
+`kit.paths.origin` is `https://sauna-luegisee.ch` for builds only (except the browser-test build, see Browser tests). In `vite dev` the request origin is localhost, and a fixed origin would make SvelteKit's CSRF check reject form posts. As a result, `npm run preview` on localhost also rejects form posts.

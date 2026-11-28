@@ -7,6 +7,8 @@ _bmad/custom/config.user.toml
 node_modules
 /.svelte-kit
 /build
+/build-browser
+/browser/results
 vite.config.ts.timestamp-*
 
 # Env and local data
