@@ -2,7 +2,7 @@
 title: 'Story 4.2: Personal data is purged automatically'
 type: 'feature'
 created: '2026-11-28'
-status: 'in-review'
+status: 'done'
 baseline_commit: '14da6492caf8e97a4cf192cf27b3ffbb931280a9'
 review_loop_iteration: 0
 context: []
@@ -41,6 +41,8 @@ context: []
 
 ## Spec Change Log
 
+- 2026-11-28, review patches (no loopback): `secure_delete` and a WAL truncation, because NULL alone left readable bytes in the database file; render tests for the placeholder; the single-field tests now isolate one field.
+
 ## Design Notes
 
 - **Erased vs blank:** NULL means erased ("gelöscht"); a blank value keeps "(ohne Name)" or "–" (retro D5). Calls, replies and the home flags only show future or unpurged bookings, so they keep `displayName`.
@@ -49,3 +51,20 @@ context: []
 ## Verification
 
 - `npm test`, `npm run check`, `npm run lint`, `npm run build`.
+
+## Suggested Review Order
+
+- Entry point: erases three columns of every due booking.
+  [`purge-contacts.ts:16`](../../src/lib/server/commands/purge-contacts.ts#L16)
+
+- The purge date, in Zurich calendar days.
+  [`retention.ts:11`](../../src/lib/domain/retention.ts#L11)
+
+- Erased values leave the files too.
+  [`index.ts:28`](../../src/lib/server/db/index.ts#L28)
+
+- After the snapshot, even when that failed.
+  [`index.ts:229`](../../src/lib/server/worker/index.ts#L229)
+
+- "gelöscht" for NULL, a dash for blank.
+  [`admin-day-view.ts:150`](../../src/lib/server/admin-day-view.ts#L150)

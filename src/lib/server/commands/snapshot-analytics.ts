@@ -117,6 +117,7 @@ export function snapshotAnalytics(
 						unbooked: unbookedStartTimes({ date, ...day }).map(({ start, heat }) => ({ start: formatTime(start), heat }))
 					})
 					.run();
+				recorded.add(date);
 				dayCount++;
 			}
 		}

@@ -1,5 +1,5 @@
 // Story 4.2: purgeContacts on a temp-file database; the season ends 31 March 2027.
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type Database from 'better-sqlite3';
@@ -96,9 +96,11 @@ describe('purgeContacts', () => {
 		expect(dump('booking')).toEqual(after);
 	});
 
-	it('erases what is left when only one field remains', () => {
+	it.each(['name', 'email', 'mobile'])('erases a booking where only %s remains', (field) => {
 		const id = insert();
-		sqlite.prepare("update booking set name = null, email = '' where id = ?").run(id);
+		for (const other of ['name', 'email', 'mobile'].filter((f) => f !== field)) {
+			sqlite.prepare(`update booking set ${other} = null where id = ?`).run(id);
+		}
 		expect(run(DUE)).toBe(1);
 		expect(row(id)).toMatchObject({ name: null, email: null, mobile: null });
 	});
@@ -109,6 +111,15 @@ describe('purgeContacts', () => {
 		})();
 		expect(run(DUE)).toBe(1201);
 		expect(sqlite.prepare('select count(*) as n from booking where email is not null').get()).toEqual({ n: 0 });
+	});
+
+	it('leaves no contact data behind in the database files', () => {
+		for (let i = 0; i < 50; i++) insert();
+		sqlite.pragma('wal_checkpoint(TRUNCATE)');
+		const files = () => ['app.sqlite', 'app.sqlite-wal'].map((f) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'latin1') : '')).join('');
+		expect(files()).toContain('lena@example.ch');
+		run(DUE);
+		for (const value of ['lena@example.ch', 'Lena Muster', '+41791234567']) expect(files()).not.toContain(value);
 	});
 
 	it('leaves analytics records and outbox rows untouched', () => {

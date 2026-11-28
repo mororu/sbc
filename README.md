@@ -800,7 +800,8 @@ On every tick, after the analytics snapshot, the worker runs `purgeContacts` (`s
 - **Catch-up**: overdue bookings are purged on the first tick after downtime; purged ones are skipped. The purge runs even when the snapshot failed. The log holds the count only (`[worker] purge bookings=3`), an error its code.
 - **Reply reminders** of purged deleted bookings disappear, because they need an email.
 - **Admin views**: an erased (NULL) name, email or mobile shows `admin_contact_erased` in the day rows, the table and the detail, without a link. A blank value keeps "(ohne Name)" or "–".
-- **Backups** still hold purged data until they expire (Story 5.3).
+- **Really gone**: the connection sets `secure_delete`, and a purge that changed rows truncates the WAL, so the erased values leave the database files too. Older backups still hold them until they expire (Story 5.3).
+- **`DEV_NOW`** drives the jobs as well: a date past the purge erases the contact data in your dev database for good.
 
 ### Drafted copy for operator review (Story 4.2)
 

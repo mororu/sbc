@@ -33,5 +33,15 @@ export function purgeContacts(options: { now?: Instant; db?: Db } = {}): { ok: t
 		}
 		return { ok: true as const, purged: ids.length };
 	});
-	return run.immediate();
+	const result = run.immediate();
+	// With `secure_delete` the main file's copies are zeroed at the checkpoint; truncating the WAL
+	// drops the old page images there. Best effort: a busy reader only delays it to a later checkpoint.
+	if (result.purged > 0) {
+		try {
+			db.$client.pragma('wal_checkpoint(TRUNCATE)');
+		} catch {
+			// The purge itself is committed.
+		}
+	}
+	return result;
 }

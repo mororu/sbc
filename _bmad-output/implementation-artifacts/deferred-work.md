@@ -105,3 +105,6 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-2-admin-sees-bookings-by-day.md`
   summary: Small admin UI polish from the walkthrough: the booking detail shows the date twice (back link and eyebrow); the read-only Saison "Beginn" input looks editable; below ~400 px the admin nav scrolls with a visible scrollbar in dark mode and hides "Abmelden"; the password card keeps the typed value after a server error.
   evidence: Epic 3 browser walkthrough (2026-11-28) on PR #14; all cosmetic, none blocks merge.
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-1-anonymous-analytics-record.md`
+  summary: A persistently failing analytics snapshot or purge shows only in the server log; consider an admin-home warning, at the latest with the launch readiness check (Story 5.5).
+  evidence: Epic 4 review: the heartbeat is about mail, so the admin home stays green, while guest keys are lost for good once the purge has run.

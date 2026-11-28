@@ -4,13 +4,15 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type Database from 'better-sqlite3';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toInstant } from '#lib/time/index.ts';
 import { createDb, openDatabase, type Db } from '../db/index.ts';
 import { applyMigrations, MIGRATIONS_FOLDER } from '../db/migrate.ts';
 import { guestKey } from '../guest-key.ts';
 import { randomId } from '../ids.ts';
 import { snapshotAnalytics } from './snapshot-analytics.ts';
+
+vi.mock('../env.ts', () => ({ getEnv: () => ({ guestKeySecret: 'env-secret' }) }));
 
 const SECRET = 'test-secret';
 const at = (date: string, hhmm: string) => {
@@ -35,17 +37,19 @@ afterEach(() => {
 	rmSync(dir, { recursive: true, force: true });
 });
 
-const insert = (start: string, over: { email?: string | null; deletedAt?: string; durationMin?: number; changeoverMin?: number } = {}) =>
+const insert = (start: string, over: { email?: string | null; deletedAt?: string; durationMin?: number; changeoverMin?: number; partySize?: number; seasonId?: number } = {}) =>
 	Number(
 		sqlite
 			.prepare(
-				"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, deleted_at, party_size, locale, name, email, mobile, public_id, submit_token) values (?, ?, ?, '2027-01-05T08:00:00Z', 1, ?, 3, 'de', 'Lena Muster', ?, '+41791234567', ?, ?)"
+				"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, deleted_at, party_size, locale, name, email, mobile, public_id, submit_token) values (?, ?, ?, '2027-01-05T08:00:00Z', ?, ?, ?, 'de', 'Lena Muster', ?, '+41791234567', ?, ?)"
 			)
 			.run(
 				start,
 				over.durationMin ?? 60,
 				over.changeoverMin ?? 15,
+				over.seasonId ?? 1,
 				over.deletedAt ?? null,
+				over.partySize ?? 3,
 				over.email === undefined ? 'lena@example.ch' : over.email,
 				randomId(),
 				randomId()
@@ -71,6 +75,39 @@ describe('booking records', () => {
 			{ id: 1, booking_id: first, season_id: 1, date: '2027-01-12', hhmm: '17:00', weekday: 2, iso_week: 2, duration_min: 90, party_size: 3, heat: 'cold', changeover_min: 15, start_kind: 1, guest_key: key },
 			{ id: 2, booking_id: second, season_id: 1, date: '2027-01-12', hhmm: '18:45', weekday: 2, iso_week: 2, duration_min: 60, party_size: 3, heat: 'hot', changeover_min: 15, start_kind: 2, guest_key: key }
 		]);
+	});
+
+	it('keys with the env secret by default', () => {
+		insert(at('2027-01-12', '17:00'));
+		snapshotAnalytics({ now: at('2027-01-13', '10:00'), db });
+		expect(bookingRows()).toMatchObject([{ guest_key: guestKey('lena@example.ch', 'env-secret') }]);
+	});
+
+	it('keeps the booking’s own changeover and party size, not the current setting', () => {
+		insert(at('2027-01-12', '17:00'), { changeoverMin: 30, partySize: 5 });
+		insert(at('2027-01-12', '18:30'), { changeoverMin: 30, partySize: 1 });
+		run(at('2027-01-13', '10:00'));
+		expect(bookingRows()).toMatchObject([
+			{ changeover_min: 30, party_size: 5 },
+			{ changeover_min: 30, party_size: 1, heat: 'hot' }
+		]);
+	});
+
+	it('records a cold start when a block lies between two back-to-back bookings', () => {
+		insert(at('2027-01-12', '17:00'));
+		insert(at('2027-01-12', '18:15'));
+		block(at('2027-01-12', '18:00'), at('2027-01-12', '18:15'));
+		run(at('2027-01-13', '10:00'));
+		expect(bookingRows()[1]).toMatchObject({ hhmm: '18:15', heat: 'cold' });
+	});
+
+	it('files records of a second season under its id', () => {
+		sqlite.exec("insert into season (start_date, end_date) values ('2027-12-01', '2028-03-31')");
+		insert(at('2027-12-01', '17:00'), { seasonId: 2 });
+		run(at('2027-12-02', '10:00'));
+		expect(bookingRows()).toMatchObject([{ season_id: 2, date: '2027-12-01' }]);
+		expect(day('2027-04-30')).toMatchObject({ season_id: 1 });
+		expect(day('2027-12-01')).toMatchObject({ season_id: 2 });
 	});
 
 	it('waits for the start, and records a booking at the very start', () => {
@@ -181,11 +218,17 @@ describe('catch-up and permanence', () => {
 		insert(at('2027-01-10', '17:00'));
 		run(at('2027-01-11', '10:00'));
 		const before = [bookingRows(), day('2027-01-10')];
-		sqlite.exec('update setting set open_minute = 1080, changeover_min = 30');
+		sqlite.exec('update setting set open_minute = 1080, close_minute = 1260, changeover_min = 30');
 		sqlite.exec('update booking set name = null, email = null, mobile = null');
 		run(at('2027-01-12', '10:00'));
 		expect([bookingRows(), day('2027-01-10')]).toEqual(before);
-		expect(day('2027-01-11')).toMatchObject({ open_minute: 1080 });
+		expect(day('2027-01-11')).toMatchObject({ open_minute: 1080, close_minute: 1260 });
+	});
+
+	it('records a date once even if two season rows overlap', () => {
+		sqlite.exec("insert into season (start_date, end_date) values ('2027-01-09', '2027-01-12')");
+		expect(run(at('2027-01-12', '10:00')).days).toBe(3);
+		expect(dayRows().map((r) => r.date)).toEqual(['2027-01-09', '2027-01-10', '2027-01-11']);
 	});
 
 	it('writes nothing at all when one record fails', () => {

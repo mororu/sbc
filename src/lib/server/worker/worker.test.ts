@@ -129,6 +129,29 @@ describe('tick', () => {
 		expect(jobLines.at(-1)).toBe('[worker] purge bookings=1');
 	});
 
+	it('runs the jobs without a mailer, and never throws when the clock fails too', async () => {
+		book();
+		const noMailer = (now: () => string) => ({
+			db,
+			log,
+			guestKeySecret: 'test-secret',
+			now,
+			get mailer(): Mailer {
+				throw Object.assign(new Error('no smtp'), { code: 'SMTP_CONFIG' });
+			}
+		});
+		await tick(noMailer(() => '2027-09-01T10:00:00Z'));
+		expect(lines).toEqual(['[worker] tick failed: SMTP_CONFIG']);
+		expect(jobLines).toEqual(['[worker] analytics bookings=1 days=112', '[worker] purge bookings=1']);
+		expect(sqlite.prepare('select * from worker_heartbeat').all()).toEqual([]);
+		await tick(
+			noMailer(() => {
+				throw new Error('no env');
+			})
+		);
+		expect(lines.at(-1)).toBe('[worker] jobs failed: error');
+	});
+
 	it('records the heartbeat when the snapshot fails (Story 4.1)', async () => {
 		sqlite.exec('drop table analytics_day');
 		await tick(deps());

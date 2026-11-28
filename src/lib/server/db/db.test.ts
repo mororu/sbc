@@ -16,11 +16,12 @@ afterEach(() => {
 });
 
 describe('openDatabase', () => {
-	it('creates the parent folder and sets WAL, busy timeout and foreign keys', () => {
+	it('creates the parent folder and sets WAL, busy timeout, foreign keys and secure delete', () => {
 		const sqlite = openDatabase(join(dir, 'nested', 'app.sqlite'));
 		expect(sqlite.pragma('journal_mode', { simple: true })).toBe('wal');
 		expect(sqlite.pragma('busy_timeout', { simple: true })).toBe(BUSY_TIMEOUT_MS);
 		expect(sqlite.pragma('foreign_keys', { simple: true })).toBe(1);
+		expect(sqlite.pragma('secure_delete', { simple: true })).toBe(1);
 		sqlite.close();
 	});
 });

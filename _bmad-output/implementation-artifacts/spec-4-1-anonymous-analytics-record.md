@@ -2,7 +2,7 @@
 title: 'Story 4.1: An anonymous analytics record is kept for every booking'
 type: 'feature'
 created: '2026-11-28'
-status: 'in-review'
+status: 'done'
 baseline_commit: '06fa64d03f4fa15bb8c01d534915a0b88d7002cf'
 review_loop_iteration: 0
 context: []
@@ -45,6 +45,8 @@ context: []
 
 ## Spec Change Log
 
+- 2026-11-28, review patches (no loopback): overlapping season rows record a date once; jobs run without a mailer; tests added for the env secret, the second season, recorded changeover, party size, closing time and a block in the gap (each confirmed by a mutation).
+
 ## Design Notes
 
 - **One evaluation per day:** offers depend on `now` only through "has not started", so one call just before midnight equals one per start time. A test compares it with the literal definition minute by minute.
@@ -55,3 +57,23 @@ context: []
 ## Verification
 
 - `npm test`, `npm run check`, `npm run lint`, `npm run build`.
+
+## Suggested Review Order
+
+- Entry point: the one writer of both tables, insert-if-absent.
+  [`snapshot-analytics.ts:51`](../../src/lib/server/commands/snapshot-analytics.ts#L51)
+
+- What "passed unbooked" means, as one core call.
+  [`analytics.ts:31`](../../src/lib/domain/analytics.ts#L31)
+
+- Start kind with the recorded changeover.
+  [`analytics.ts:12`](../../src/lib/domain/analytics.ts#L12)
+
+- Keyed hash, never a plain one.
+  [`guest-key.ts:6`](../../src/lib/server/guest-key.ts#L6)
+
+- Tables without contact columns.
+  [`schema.ts:252`](../../src/lib/server/db/schema.ts#L252)
+
+- Jobs run apart from the mail drain and keep the heartbeat.
+  [`index.ts:219`](../../src/lib/server/worker/index.ts#L219)

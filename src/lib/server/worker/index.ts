@@ -75,14 +75,21 @@ type WorkerState = { timer: ReturnType<typeof setTimeout> | null; stopped: boole
 
 const defaultLog = (line: string) => console.log(line);
 
-function context(deps: WorkerDeps): Context {
+/** What the scheduled jobs need: everything but the mailer. */
+function jobContext(deps: WorkerDeps): Omit<Context, 'mailer'> {
 	return {
 		guestKeySecret: deps.guestKeySecret,
 		db: deps.db,
-		// Throws a coded error (SMTP_CONFIG) when production has no SMTP settings.
-		mailer: deps.mailer ?? createMailer(getEnv()),
 		now: deps.now ?? clockNow,
 		log: deps.log ?? defaultLog
+	};
+}
+
+function context(deps: WorkerDeps): Context {
+	return {
+		...jobContext(deps),
+		// Throws a coded error (SMTP_CONFIG) when production has no SMTP settings.
+		mailer: deps.mailer ?? createMailer(getEnv())
 	};
 }
 
@@ -209,7 +216,7 @@ export async function sendClaimedRow(row: ClaimedRow, deps: WorkerDeps = {}): Pr
 }
 
 /** The scheduled jobs, each with its own error handling. */
-function runJobs(ctx: Context, at: Instant): void {
+function runJobs(ctx: Omit<Context, 'mailer'>, at: Instant): void {
 	try {
 		const written = snapshotAnalytics({ now: at, db: ctx.db, guestKeySecret: ctx.guestKeySecret });
 		if (written.bookings > 0 || written.days > 0) {
@@ -228,8 +235,8 @@ function runJobs(ctx: Context, at: Instant): void {
 
 /**
  * One tick: release stale claims, drain every due row, log the newly held keybox rows and run the
- * scheduled jobs (both also when the drain failed), then record the heartbeat if the drain succeeded. One instant for the release, the
- * claims and the held list. Never throws.
+ * scheduled jobs (both also when the drain failed), then record the heartbeat if the drain succeeded.
+ * One instant for the release, the claims, the held list and the jobs. Never throws.
  */
 export async function tick(deps: WorkerDeps = {}): Promise<void> {
 	let ctx: Context;
@@ -237,6 +244,14 @@ export async function tick(deps: WorkerDeps = {}): Promise<void> {
 		ctx = context(deps);
 	} catch (error) {
 		(deps.log ?? defaultLog)(`[worker] tick failed: ${errorCode(error)}`);
+		// No mailer: nothing can be sent, but the jobs do not need one.
+		const jobs = jobContext(deps);
+		try {
+			runJobs(jobs, jobs.now());
+		} catch (jobError) {
+			// The clock reads the env too.
+			jobs.log(`[worker] jobs failed: ${errorCode(jobError)}`);
+		}
 		return;
 	}
 	const at = ctx.now();
