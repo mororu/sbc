@@ -13,6 +13,7 @@ import { getHeartbeat, getSendProblemRows } from '#lib/server/db/queries/index.t
 import { createDb, openDatabase, type Db } from '../db/index.ts';
 // eslint-disable-next-line no-restricted-imports
 import { applyMigrations, MIGRATIONS_FOLDER } from '../db/migrate.ts';
+import { guestKey } from '../guest-key.ts';
 import { randomId } from '../ids.ts';
 import { addMinutes } from '#lib/time/index.ts';
 import type { ClaimedRow } from '#lib/server/commands/index.ts';
@@ -111,7 +112,7 @@ describe('tick', () => {
 		await tick({ ...deps(), now: () => late });
 		expect(jobLines).toEqual(['[worker] analytics bookings=1 days=112', '[worker] purge bookings=1']);
 		expect(sqlite.prepare('select name, email, mobile from booking').get()).toEqual({ name: null, email: null, mobile: null });
-		expect(sqlite.prepare('select length(guest_key) as n from analytics_booking').get()).toEqual({ n: 64 });
+		expect(sqlite.prepare('select guest_key from analytics_booking').get()).toEqual({ guest_key: guestKey('lena@example.ch', 'test-secret') });
 		await tick({ ...deps(), now: () => late });
 		expect(jobLines).toHaveLength(2);
 	});

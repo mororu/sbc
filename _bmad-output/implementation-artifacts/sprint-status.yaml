@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-09-2026 19:44
-last_updated: 11-28-2026 21:58
+last_updated: 11-28-2026 22:11
 project: sauna-booking
 project_key: NOKEY
 tracking_system: file-system
@@ -349,7 +349,7 @@ action_items:
     action: "D1: Close the Epic 4 test gaps: a later block on an earlier day, a blank
       email, the worker guest-key secret against the real HMAC"
     owner: "dev"
-    status: open
+    status: in-progress
     ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-11-28.md"
   - id: "epic-4-retro-item-39-d2-amend-story-6-2-to-count-used-time-pe"
     epic: 4

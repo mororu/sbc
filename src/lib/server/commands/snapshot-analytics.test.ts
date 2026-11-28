@@ -145,8 +145,12 @@ describe('booking records', () => {
 		expect(keys[2]).not.toBe(keys[0]);
 	});
 
-	it('leaves the key null when the email was erased before the snapshot', () => {
-		insert(at('2027-01-12', '17:00'), { email: null });
+	it.each([
+		['erased', null],
+		['empty', ''],
+		['blank', '  ']
+	])('leaves the key null when the email is %s at the snapshot', (_, email) => {
+		insert(at('2027-01-12', '17:00'), { email });
 		run(at('2027-01-13', '10:00'));
 		expect(bookingRows()).toMatchObject([{ guest_key: null }]);
 	});
@@ -185,6 +189,18 @@ describe('day records', () => {
 				{ start: '21:00', heat: 'cold' }
 			]
 		});
+	});
+
+	it('lists a block only on the days it touches, not on those before or after', () => {
+		block(at('2027-01-11', '18:00'), at('2027-01-11', '19:00'));
+		// Already planned, after the last recorded day.
+		block(at('2027-01-20', '18:00'), at('2027-01-20', '19:00'));
+		run(at('2027-01-13', '10:00'));
+		expect(['2027-01-10', '2027-01-11', '2027-01-12'].map((d) => day(d).blocks)).toEqual([
+			[],
+			[{ start: '18:00', end: '19:00', reason: 'cleaning' }],
+			[]
+		]);
 	});
 
 	it('clips a block over midnight to each day', () => {
