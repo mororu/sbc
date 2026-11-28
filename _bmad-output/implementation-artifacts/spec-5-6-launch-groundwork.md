@@ -102,8 +102,8 @@ context:
 
 | Point | Outcome |
 | --- | --- |
-| Drafted strings of 18 README sections | Moved: 221 keys, once each, with DE and EN taken from `messages/`; the README links there. Checked by script: every key exists, none twice |
-| Strings drafted but in no README list | Added: `cold_notice_short` (singular), `booked_heading`, `booked_changed`, the Story 2.1 email lines (8 keys) and `settings_season_start_past` |
+| Drafted strings of 18 README sections | Moved: 223 keys, once each, with DE and EN taken from `messages/`; the README links there. Checked by script: every key exists, none twice |
+| Strings drafted but in no README list | Added: `cold_notice_short` (singular), `booked_heading`, `booked_changed`, the Story 2.1 email lines (8 keys), `settings_season_start_past`, and (review) the EN of `admin_group_today` and `admin_group_tomorrow` |
 | README rows that are catalogue copy | 8 keys dropped and named in the notes there |
 | README text behind the code | `privacy_tracking_body` lacked its Story 1.10 sentence in one of two rows; now one row, from the code |
 | Needed-strings table (#1–#36) | Kept with its numbers (stories cite them), now pointing to keys; #37 and #38 are not built yet and keep their texts |
@@ -123,6 +123,7 @@ context:
 | "Core unit tests for each AD-23 transition" | Accepted deviation: tested on a temporary database in `commands/outbox.test.ts`; AD-19 and Story 2.2 say so (source: Epic 2 retro) |
 | Spec hygiene: boxes of 2.1 and 2.4 | Ticked; the work is in the code |
 | Spec hygiene: 2.4 cites `worker/index.ts:616` | Fixed: names `sendClaimedRow` |
+| Snapshots re-frozen at every claim (Epic 2 retro F6, "reconcile the AD-23 wording") | Accepted deviation: AD-23 says the row records the last attempt only, and names what is read at send time. Missed in the first pass |
 
 *S5 (Epic 3)*
 
@@ -144,6 +145,13 @@ context:
 | AD-5: job failure and the heartbeat, jobs after a failed drain | Aligned: AD-5 and the worker requirement |
 | AD-25: calendar days | Aligned as built (spec 4.2), also in Story 4.2. The retro's question whether this reading is intended is still the user's to answer |
 | `secure_delete` | Aligned: AD-25 and the purge requirement |
+
+**2026-11-28, review patches (no loopback).**
+
+- **Tests:** the no-leak check in `book-view.test.ts` looked for ids that had become random; it has its fixed ids again, proven by leaking them. No other changed test depended on an old id or value. The output folder per build mode is tested, `test:browser` removes the old build first, the fixture script's `.env`, notices, operating hours and "no hot time" note are tested. Fixture set-up and close leave no temp folder, `SEED_SEASONS` is frozen, the import guard covers scripts and `.js`.
+- **Browser tests:** foreign requests are blocked for the whole context as well as reported; `localhost` is pinned to 127.0.0.1 (another server on `::1` with the same port was reached before); mail is checked once complete; process start errors and timeouts are reported.
+- **Documents:** the epics' requirement lines for the command layer, call list and worker, the retrying keybox row in Stories 2.3, 3.3, 3.5 and 3.7, the HTTP status row, AD-1's lint claim, layer-table gaps, AD-23 (F6). Calendar days are marked "as built; confirmation by Manuel open". The re-sweep of all message keys compared whole texts with EXPERIENCE.md instead of fragments; it found the two EN group labels.
+- **Deferred:** 20 unit tests that need a local `.env`.
 
 *Not on the lists.* AD-6 and the debounce requirement now also name the retrying keybox row (Story 2.5), because the AD-23 change depends on it. AD-11 (`sessionStorage`) went to deferred work.
 

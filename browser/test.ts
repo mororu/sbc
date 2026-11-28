@@ -15,16 +15,25 @@ export const test = base.extend<{ app: App }>({
 			await app.stop();
 		}
 	},
-	// The pages must work with the app alone: any request to another host fails the test.
-	page: async ({ app, page }, use) => {
+	// The pages must work with the app alone: a request to another host, from any page of the context,
+	// is blocked and fails the test.
+	context: async ({ app, context }, use) => {
 		const foreign: string[] = [];
-		page.on('request', (request) => {
-			const url = request.url();
-			if (!url.startsWith(`${app.url}/`) && !url.startsWith('data:')) foreign.push(url);
+		await context.route(
+			(url) => url.origin !== app.url,
+			(route) => {
+				foreign.push(route.request().url());
+				return route.abort();
+			}
+		);
+		await context.routeWebSocket(/.*/, (socket) => {
+			foreign.push(socket.url());
+			void socket.close();
 		});
-		await use(page);
+		await use(context);
 		expect(foreign).toEqual([]);
 	},
+	serviceWorkers: 'block',
 	baseURL: async ({ app }, use) => use(app.url),
 	// The app takes its scheme from this header (PROTOCOL_HEADER), as behind a proxy.
 	extraHTTPHeaders: { 'x-forwarded-proto': 'http' }

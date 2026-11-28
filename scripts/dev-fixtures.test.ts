@@ -1,6 +1,7 @@
 // Story 5.6 matrix, the fixture rows: `npm run db:fixtures` as a child process on a temp database.
 import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { offeredStartTimes } from '#lib/domain/index.ts';
 import { getDayData } from '#lib/server/db/queries/index.ts';
@@ -19,12 +20,17 @@ beforeEach(() => {
 
 afterEach(() => removeFileDb({ dir, sqlite }));
 
-const run = (date: string, devNow = '') => {
-	const result = spawnSync(process.execPath, ['scripts/dev-fixtures.ts', date], {
+/** `devNow` null leaves DEV_NOW out of the environment, so only a `.env` in `cwd` can set it. */
+const run = (date: string, devNow: string | null = '', cwd = process.cwd()) => {
+	const { DEV_NOW: _, ...inherited } = process.env;
+	const result = spawnSync(process.execPath, [resolve('scripts/dev-fixtures.ts'), date], {
+		cwd,
 		encoding: 'utf8',
-		// DEV_NOW is always set (an empty value means unset), so a local .env cannot supply one.
-		env: { ...process.env, NODE_ENV: 'development', DATABASE_PATH: join(dir, 'app.sqlite'), DEV_NOW: devNow }
+		timeout: 15_000,
+		// An empty DEV_NOW means unset, and keeps a local .env from supplying one.
+		env: { ...inherited, NODE_ENV: 'development', DATABASE_PATH: join(dir, 'app.sqlite'), ...(devNow === null ? {} : { DEV_NOW: devNow }) }
 	});
+	if (result.error) throw result.error;
 	return { status: result.status, out: result.stdout + result.stderr };
 };
 const bookings = () =>
@@ -54,6 +60,42 @@ describe('db:fixtures', { timeout: 20_000 }, () => {
 		expect(bookings().map((b) => b.createdAt)).toEqual(['2027-01-12T08:57:00Z', '2027-01-12T08:58:00Z', '2027-01-12T08:59:00Z']);
 		// 19:30 Zurich: one changeover after the pair ends.
 		expect(hotStarts('2027-01-12', '2027-01-12T09:00:00Z')).toContain('2027-01-12T18:30:00Z');
+	});
+
+	it('takes DEV_NOW from a .env file', () => {
+		const cwd = mkdtempSync(join(dir, 'cwd-'));
+		writeFileSync(join(cwd, '.env'), 'DEV_NOW=2027-01-12T09:00:00Z\n');
+		expect(run('2027-01-12', null, cwd)).toMatchObject({ status: 0 });
+		expect(bookings().map((b) => b.createdAt)).toEqual(['2027-01-12T08:57:00Z', '2027-01-12T08:58:00Z', '2027-01-12T08:59:00Z']);
+	});
+
+	it('stores the notices of two cold starts and a hot one, at booking and as last told', () => {
+		run('2027-01-12', '2027-01-12T09:00:00Z');
+		const cold = (earliest: string, latest: string) => JSON.stringify({ heat: 'cold', earliest, latest });
+		const rows = sqlite.prepare('select notice_at_booking as a, last_told_notice as t from booking order by id').all() as { a: string; t: string }[];
+		expect(rows.map((r) => r.a)).toEqual([
+			cold('2027-01-12T12:20:00Z', '2027-01-12T12:30:00Z'),
+			cold('2027-01-12T15:20:00Z', '2027-01-12T15:30:00Z'),
+			JSON.stringify({ heat: 'hot', earliest: null, latest: null })
+		]);
+		expect(rows.map((r) => r.t)).toEqual(rows.map((r) => r.a));
+	});
+
+	it('notes when no free hot start time is offered at that now, and only then', () => {
+		expect(run('2027-01-12', '2027-01-12T09:00:00Z').out).not.toContain('Note:');
+		expect(run('2027-01-13', '2027-02-01T09:00:00Z')).toMatchObject({ status: 0, out: expect.stringContaining('offers no free hot start time') });
+	});
+
+	it.each([
+		['opening too late', 16 * 60, 22 * 60, '14:00–15:30'],
+		['closing too early', 10 * 60, 18 * 60, '18:15–19:15']
+	])('refuses operating hours a planned booking does not fit (%s), and inserts nothing', (_, open, close, booking) => {
+		sqlite.prepare('update setting set open_minute = ?, close_minute = ?').run(open, close);
+		const result = run('2027-01-12', '2027-01-12T09:00:00Z');
+		expect(result.status).toBe(1);
+		expect(result.out).toContain(`${booking} does not fit the operating hours`);
+		expect(bookings()).toEqual([]);
+		expect(blockCount()).toBe(0);
 	});
 
 	it.each([0, 60])('leaves a free hot start time with a changeover of %i minutes', (changeover) => {

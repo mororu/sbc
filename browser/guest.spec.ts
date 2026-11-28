@@ -4,6 +4,9 @@ import { expect, expectNoSidewaysScroll, hydrated, test } from './test.ts';
 /** The worker looks for due mail about once a minute. */
 const MAIL_TIMEOUT_MS = 80_000;
 
+/** A multipart message: its boundary, and that boundary closing it at the end. */
+const COMPLETE_MAIL = /boundary="([^"]+)"[\s\S]*--\1--\s*$/;
+
 const TEXTS = {
 	de: {
 		day: 'Mittwoch, 13. Januar',
@@ -63,8 +66,12 @@ for (const locale of ['de', 'en'] as const) {
 			{ start_at: '2027-01-13T17:00:00Z', locale, name: 'Lena Muster', mobile: '+41791234567', created_at: '2027-01-12T09:00:00Z' }
 		]);
 		// One mail, in the sink, to this guest: the confirmation in the booking's language.
-		await expect.poll(() => app.mails().length, { timeout: MAIL_TIMEOUT_MS }).toBe(1);
-		const [mail] = app.mails();
+		// The worker writes the file in place: wait until it holds the whole message, up to the closing boundary.
+		await expect.poll(() => app.mails().join('\n'), { timeout: MAIL_TIMEOUT_MS }).toMatch(COMPLETE_MAIL);
+		const mails = app.mails();
+		expect(mails).toHaveLength(1);
+		const [mail] = mails;
+		expect(mail).toMatch(COMPLETE_MAIL);
 		expect(mail).toContain(`To: lena.${locale}@example.ch`);
 		expect(mail).toContain(text.subject);
 		expect(mail).toContain(`Content-Language: ${locale}`);

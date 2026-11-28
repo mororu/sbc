@@ -2,16 +2,20 @@
 //   npm run db:fixtures              → the first day of the first season
 //   npm run db:fixtures -- 2027-01-12
 // "Now" is DEV_NOW when it is set (as in the app), so the bookings are made before it and before
-// their starts. The day keeps at least one free hot start time: one changeover after the 17:00 pair.
+// their starts. The time after the 17:00 pair stays free, so with the seeded hours the day offers a hot
+// start time, if the day is bookable and not over at that now; a note says when it offers none.
+// Operating hours too short for the planned bookings stop the script before it writes anything.
 // Writes directly to the dev database (not through commands): it is a test-data tool, never app code.
 // Wall-clock to instant conversion goes through src/lib/time like everywhere else, and each booking's
 // notice (stored as notice at booking and last-told notice) comes from src/lib/domain.
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import Database from 'better-sqlite3';
-import { bookingNotice, serializeNotice, type Block, type Booking } from '#lib/domain/index.ts';
+import { bookingEnd, bookingNotice, offeredStartTimes, serializeNotice, type Block, type Booking } from '#lib/domain/index.ts';
+import { createDb } from '#lib/server/db/index.ts';
+import { getDayData } from '#lib/server/db/queries/index.ts';
 import { parseEnv } from '#lib/server/env-parse.ts';
-import { addMinutes, compareInstants, isValidDate, toInstant } from '#lib/time/index.ts';
+import { addMinutes, compareInstants, formatTime, isValidDate, toInstant } from '#lib/time/index.ts';
 
 function fail(message: string): never {
 	console.error(message);
@@ -52,8 +56,14 @@ const season = db
 if (!season) fail(`${date} is not in any season, so the calendar would never show it.`);
 
 const setting = db
-	.prepare('select changeover_min, preheat_min_min, preheat_max_min from setting where id = 1')
-	.get() as { changeover_min: number; preheat_min_min: number; preheat_max_min: number };
+	.prepare('select changeover_min, preheat_min_min, preheat_max_min, open_minute, close_minute from setting where id = 1')
+	.get() as {
+	changeover_min: number;
+	preheat_min_min: number;
+	preheat_max_min: number;
+	open_minute: number;
+	close_minute: number;
+};
 
 const dayStart = toInstant(date, 0);
 const dayEnd = toInstant(date, 24 * 60);
@@ -98,6 +108,15 @@ const bookings: Booking[] = planned.map((booking, index) => ({
 	changeoverMin: changeover,
 	createdAt: addMinutes(madeBefore, index - planned.length)
 }));
+const open = toInstant(date, setting.open_minute);
+const close = toInstant(date, setting.close_minute);
+for (const booking of bookings) {
+	if (compareInstants(booking.start, open) >= 0 && compareInstants(bookingEnd(booking), close) <= 0) continue;
+	fail(
+		`The fixture booking ${formatTime(booking.start)}–${formatTime(bookingEnd(booking))} does not fit the operating hours ` +
+			`${formatTime(open)}–${formatTime(close)}; nothing was inserted. Change the hours (e.g. 10:00–22:00) first.`
+	);
+}
 const preheat = { minMin: setting.preheat_min_min, maxMin: setting.preheat_max_min };
 
 db.transaction(() => {
@@ -127,3 +146,7 @@ db.transaction(() => {
 })();
 
 console.log(`Inserted 3 bookings and 1 block on ${date} into ${path}.`);
+const offered = offeredStartTimes({ date, ...getDayData(date, createDb(db)), now });
+if (!offered.some((o) => o.heat === 'hot')) {
+	console.log(`Note: at ${now} this day offers no free hot start time (DEV_NOW sets another now).`);
+}

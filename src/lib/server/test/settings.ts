@@ -11,4 +11,5 @@ export const SEED_SETTINGS: Settings = Object.freeze({
 	preheatMaxMin: 40
 });
 
-export const SEED_SEASONS: Season[] = [{ startDate: '2027-01-09', endDate: '2027-04-30' }];
+/** Frozen, though typed as the core takes it: a test that changed it would change every test after it. */
+export const SEED_SEASONS = Object.freeze([Object.freeze({ startDate: '2027-01-09', endDate: '2027-04-30' })]) as Season[];

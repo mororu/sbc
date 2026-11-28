@@ -63,7 +63,8 @@ function appEnv(databasePath: string): NodeJS.ProcessEnv {
 }
 
 function setPassword(env: NodeJS.ProcessEnv, password: string): void {
-	const result = spawnSync(process.execPath, ['scripts/set-admin-password.ts'], { env, input: password, encoding: 'utf8' });
+	const result = spawnSync(process.execPath, ['scripts/set-admin-password.ts'], { env, input: password, encoding: 'utf8', timeout: START_TIMEOUT_MS });
+	if (result.error) throw new Error(`set-admin-password failed: ${result.error.message}\n${result.stdout ?? ''}${result.stderr ?? ''}`);
 	if (result.status !== 0) throw new Error(`set-admin-password failed:\n${result.stdout}${result.stderr}`);
 }
 
@@ -72,12 +73,17 @@ function listening(server: ChildProcess, log: () => string): Promise<number> {
 	return new Promise((resolve, reject) => {
 		const timer = setTimeout(() => reject(new Error(`The app did not start. Server log:\n${log()}`)), START_TIMEOUT_MS);
 		const check = () => {
-			const port = /Listening on http:\/\/[^\s]*:(\d+)/.exec(log())?.[1];
+			// With the line break: a chunk may end inside the port number.
+			const port = /^Listening on http:\/\/\S+:(\d+)\r?\n/m.exec(log())?.[1];
 			if (!port) return;
 			clearTimeout(timer);
 			resolve(Number(port));
 		};
 		server.stdout?.on('data', check);
+		server.once('error', (error) => {
+			clearTimeout(timer);
+			reject(new Error(`The app could not be started: ${error.message}. Server log:\n${log()}`));
+		});
 		server.once('close', (code) => {
 			clearTimeout(timer);
 			reject(new Error(`The app stopped with code ${code}. Server log:\n${log()}`));
@@ -97,7 +103,8 @@ export async function startApp({ port = 0, prefix = 'sauna-browser-' }: { port?:
 
 	const stop = async () => {
 		db?.close();
-		if (server && server.exitCode === null && server.signalCode === null) {
+		// Without a pid it never started, and no `close` would come.
+		if (server?.pid !== undefined && server.exitCode === null && server.signalCode === null) {
 			const closed = new Promise((resolve) => server?.once('close', resolve));
 			server.kill('SIGKILL');
 			await closed;

@@ -13,11 +13,17 @@ export type { Db };
 export type Sqlite = ReturnType<typeof openDatabase>;
 export type TestDb = { sqlite: Sqlite; db: Db };
 
-function migrated(path: string): TestDb {
+/** Opens and migrates; a failure leaves no open connection. */
+function migrated(path: string, migrations = MIGRATIONS_FOLDER): TestDb {
 	const sqlite = openDatabase(path);
-	const db = createDb(sqlite);
-	applyMigrations(db, MIGRATIONS_FOLDER);
-	return { sqlite, db };
+	try {
+		const db = createDb(sqlite);
+		applyMigrations(db, migrations);
+		return { sqlite, db };
+	} catch (error) {
+		sqlite.close();
+		throw error;
+	}
 }
 
 /** A migrated in-memory database. */
@@ -25,16 +31,24 @@ export function memoryDb(): TestDb {
 	return migrated(':memory:');
 }
 
-/** A migrated `app.sqlite` in a new temp folder, so a second connection can open the same file. */
-export function fileDb(prefix: string): TestDb & { dir: string } {
+/** A migrated `app.sqlite` in a new temp folder, so a second connection can open the same file. A failure removes the folder again. */
+export function fileDb(prefix: string, migrations?: string): TestDb & { dir: string } {
 	const dir = mkdtempSync(join(tmpdir(), prefix));
-	return { dir, ...migrated(join(dir, 'app.sqlite')) };
+	try {
+		return { dir, ...migrated(join(dir, 'app.sqlite'), migrations) };
+	} catch (error) {
+		rmSync(dir, { recursive: true, force: true });
+		throw error;
+	}
 }
 
-/** Closes a `fileDb` and removes its folder. */
+/** Closes a `fileDb` and removes its folder, also when closing fails. */
 export function removeFileDb({ dir, sqlite }: { dir: string; sqlite: Sqlite }): void {
-	sqlite.close();
-	rmSync(dir, { recursive: true, force: true });
+	try {
+		sqlite.close();
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
 }
 
 /** A second connection to a `fileDb`, for races. */

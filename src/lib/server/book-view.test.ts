@@ -182,7 +182,10 @@ describe('loadBookView', () => {
 			createdAt: '2027-01-05T08:00:00Z',
 			name: 'Anna',
 			email: 'anna@example.ch',
-			mobile: '+41791111111'
+			mobile: '+41791111111',
+			// Short and fixed: the no-leak check below looks for them.
+			publicId: 'pub',
+			submitToken: 'tok'
 		});
 	});
 

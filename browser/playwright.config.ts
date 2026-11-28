@@ -16,6 +16,8 @@ export default defineConfig({
 	use: {
 		actionTimeout: 15_000,
 		channel: 'chrome',
+		// The app listens on 127.0.0.1 only: `localhost` must never mean another address of this machine.
+		launchOptions: { args: ['--host-resolver-rules=MAP localhost 127.0.0.1'] },
 		locale: 'de-CH',
 		timezoneId: 'Europe/Zurich',
 		colorScheme: 'light',

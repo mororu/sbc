@@ -117,3 +117,6 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-6-launch-groundwork.md`
   summary: Three drafted email lines differ from the EXPERIENCE.md catalogue (`mail_notice_may_change`, `mail_heat_now_cold`, `mail_heat_later_earliest`); the operators decide which wording stays.
   evidence: Story 5.6 copy list (S3), marked in the Note column; the first one was already an Epic 2 retro observation.
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-6-launch-groundwork.md`
+  summary: Without a local `.env`, 20 unit tests in 2 files fail (`commands/admin-session.test.ts` 19, `commands/outbox.test.ts` 1), because code under test reads the real env.
+  evidence: Story 5.6 review; the same 20 fail on the code before the story (`eab183b`). The shared `mockEnv` would cover them.
