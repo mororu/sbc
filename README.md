@@ -103,6 +103,10 @@ npm run db:fixtures -- 2027-01-12
 
 This inserts three bookings and a cleaning block into the dev database, using the current changeover. The bookings get party size 2, locale `de`, placeholder contact data ("Testgast 1", `testgast1@example.ch`, `+41790000001`, …; the mobile is zero-padded, so it stays valid) and a random public id and submit token like the app makes. It refuses to run with `NODE_ENV=production`, for a date outside every season, and for a day that already has bookings or blocks. Start the app once first, so the database exists.
 
+"Now" is `DEV_NOW` when it is set (the same parsing as the app; a bad value stops the script before it writes anything), otherwise the real time. The bookings are made one minute apart, before now and before the first start: 14:00 (90 min, a lone cold start), 17:00 and one changeover after 18:00 (a hot pair). With the seeded hours the evening after the pair stays free, so the day offers at least one hot start time (19:30 with a 15-minute changeover).
+
+Automated tests share `src/lib/server/test/` (test only): `db.ts` (a migrated in-memory or temp-file database), `rows.ts` (raw booking and block inserts with defaults), `settings.ts` (the seeded settings and season) and `env.ts` (the mocked env). App code must not import it; `fixtures.test.ts` there checks that.
+
 ## Calendar day view
 
 - `/` shows today, or the first selectable day when today is not selectable (with the note "Die Saison beginnt am … Hier sind die ersten Tage." when today is in no season), or the season notice before and after the season. `/day/{yyyy-mm-dd}` shows a selectable day; any other date (past, beyond the horizon, outside a season, impossible, malformed) redirects with 302 to the nearest selectable day, or to `/` when there is none. Never an error page.
@@ -259,7 +263,7 @@ The empty mobile field gets the UX mobile message ("Bitte gib eine Handynummer a
 
 ### Admin contact
 
-Migration `0003_booking_notice.sql` adds `setting.admin_contact` and seeds it with **`platzhalter@sauna-luegisee.ch`, a placeholder that must be replaced by the admins' real address before launch (Story 5.5)**. Admins will edit it in Epic 3. The seed `UPDATE` (only when the value is NULL or blank, so it is idempotent) and the immutability trigger are written by hand below the generated DDL; keep both if the migration is ever regenerated. The `mailto:` link encodes the address (keeping the `@`). `npm run db:fixtures` now books the fixtures one minute apart and stores each one's notice as it stood when it was made (only the bookings before it count).
+Migration `0003_booking_notice.sql` adds `setting.admin_contact` and seeds it with **`platzhalter@sauna-luegisee.ch`, a placeholder that must be replaced by the admins' real address before launch (Story 5.5)**. Admins will edit it in Epic 3. The seed `UPDATE` (only when the value is NULL or blank, so it is idempotent) and the immutability trigger are written by hand below the generated DDL; keep both if the migration is ever regenerated. The `mailto:` link encodes the address (keeping the `@`). `npm run db:fixtures` stores each fixture's notice as it stood when it was made (only the bookings before it count).
 
 ### Drafted copy for operator review (Story 1.8)
 

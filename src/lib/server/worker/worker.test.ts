@@ -1,29 +1,25 @@
 // Stories 2.1–2.4: the worker drains the outbox into the sink, logs without contact data or the
 // keybox code, records the heartbeat, and starts only once per process. Runs on a temp-file database.
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { callList, RETRY_BACKOFF_MIN, sendProblems, workerHealth, type Notice } from '#lib/domain/index.ts';
 import { changeSettings, claimDueRow, createBooking } from '#lib/server/commands/index.ts';
 import { createMailer, type Mailer } from '#lib/server/mail/index.ts';
 import { getHeartbeat, getSendProblemRows } from '#lib/server/db/queries/index.ts';
-// The test sets up its own temp database; app code reaches the db only through commands and queries.
-// eslint-disable-next-line no-restricted-imports
-import { createDb, openDatabase, type Db } from '../db/index.ts';
-// eslint-disable-next-line no-restricted-imports
-import { applyMigrations, MIGRATIONS_FOLDER } from '../db/migrate.ts';
 import { guestKey } from '../guest-key.ts';
 import { randomId } from '../ids.ts';
 import { addMinutes } from '#lib/time/index.ts';
 import type { ClaimedRow } from '#lib/server/commands/index.ts';
 import { sendClaimedRow, startWorker, stopWorker, tick, TICK_INTERVAL_MS } from './index.ts';
+import { fileDb, removeFileDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { TEST_ENV } from '#lib/server/test/env.ts';
 
 const NOW = '2027-01-10T09:00:00Z';
 const COLD_1800: Notice = { heat: 'cold', earliest: '2027-01-12T16:20:00Z', latest: '2027-01-12T16:30:00Z' };
 
 let dir: string;
-let sqlite: ReturnType<typeof openDatabase>;
+let sqlite: Sqlite;
 let db: Db;
 let mailer: Mailer;
 let lines: string[];
@@ -31,26 +27,15 @@ let lines: string[];
 let jobLines: string[];
 
 beforeEach(() => {
-	dir = mkdtempSync(join(tmpdir(), 'sauna-worker-'));
-	sqlite = openDatabase(join(dir, 'app.sqlite'));
-	db = createDb(sqlite);
-	applyMigrations(db, MIGRATIONS_FOLDER);
-	mailer = createMailer({
-		production: false,
-		databasePath: join(dir, 'app.sqlite'),
-		guestKeySecret: 'dev-only-x',
-		mailTransport: 'sink',
-		smtp: null,
-		devNow: null
-	});
+	({ dir, sqlite, db } = fileDb('sauna-worker-'));
+	mailer = createMailer({ ...TEST_ENV, databasePath: join(dir, 'app.sqlite') });
 	lines = [];
 	jobLines = [];
 });
 
 afterEach(() => {
 	stopWorker();
-	sqlite.close();
-	rmSync(dir, { recursive: true, force: true });
+	removeFileDb({ dir, sqlite });
 });
 
 const book = (start = '2027-01-12T17:00:00Z', now = NOW, durationMin = 90, locale: 'de' | 'en' = 'de') => {

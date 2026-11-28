@@ -1,16 +1,11 @@
 // Story 4.1: snapshotAnalytics on a temp-file database (seeded season 9 Jan – 30 Apr 2027, hours
 // 16:00–22:00, changeover 15). Rows are inserted directly, so every instant is explicit.
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import type Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toInstant } from '#lib/time/index.ts';
-import { createDb, openDatabase, type Db } from '../db/index.ts';
-import { applyMigrations, MIGRATIONS_FOLDER } from '../db/migrate.ts';
 import { guestKey } from '../guest-key.ts';
-import { randomId } from '../ids.ts';
 import { snapshotAnalytics } from './snapshot-analytics.ts';
+import { fileDb, removeFileDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { insertBlockRow, insertBookingRow } from '#lib/server/test/rows.ts';
 
 vi.mock('../env.ts', () => ({ getEnv: () => ({ guestKeySecret: 'env-secret' }) }));
 
@@ -21,42 +16,33 @@ const at = (date: string, hhmm: string) => {
 };
 
 let dir: string;
-let sqlite: Database.Database;
+let sqlite: Sqlite;
 let db: Db;
 
 beforeEach(() => {
-	dir = mkdtempSync(join(tmpdir(), 'sauna-analytics-'));
-	sqlite = openDatabase(join(dir, 'app.sqlite'));
-	db = createDb(sqlite);
-	applyMigrations(db, MIGRATIONS_FOLDER);
+	({ dir, sqlite, db } = fileDb('sauna-analytics-'));
 	sqlite.exec('update setting set open_minute = 960');
 });
 
 afterEach(() => {
-	sqlite.close();
-	rmSync(dir, { recursive: true, force: true });
+	removeFileDb({ dir, sqlite });
 });
 
 const insert = (start: string, over: { email?: string | null; deletedAt?: string; durationMin?: number; changeoverMin?: number; partySize?: number; seasonId?: number } = {}) =>
-	Number(
-		sqlite
-			.prepare(
-				"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, deleted_at, party_size, locale, name, email, mobile, public_id, submit_token) values (?, ?, ?, '2027-01-05T08:00:00Z', ?, ?, ?, 'de', 'Lena Muster', ?, '+41791234567', ?, ?)"
-			)
-			.run(
-				start,
-				over.durationMin ?? 60,
-				over.changeoverMin ?? 15,
-				over.seasonId ?? 1,
-				over.deletedAt ?? null,
-				over.partySize ?? 3,
-				over.email === undefined ? 'lena@example.ch' : over.email,
-				randomId(),
-				randomId()
-			).lastInsertRowid
-	);
+	insertBookingRow(sqlite, {
+		start,
+		durationMin: over.durationMin,
+		changeoverMin: over.changeoverMin,
+		createdAt: '2027-01-05T08:00:00Z',
+		seasonId: over.seasonId,
+		deletedAt: over.deletedAt,
+		partySize: over.partySize ?? 3,
+		name: 'Lena Muster',
+		email: over.email === undefined ? 'lena@example.ch' : over.email,
+		mobile: '+41791234567'
+	});
 const block = (start: string, end: string, reason = 'cleaning') =>
-	sqlite.prepare('insert into block (start_at, end_at, reason) values (?, ?, ?)').run(start, end, reason);
+	insertBlockRow(sqlite, start, end, reason);
 const run = (now: string) => snapshotAnalytics({ now, db, guestKeySecret: SECRET });
 const bookingRows = () => sqlite.prepare('select * from analytics_booking order by booking_id').all() as Record<string, unknown>[];
 const dayRows = () => sqlite.prepare('select * from analytics_day order by date').all() as Record<string, unknown>[];

@@ -1,37 +1,27 @@
 // Story 3.3: `toldNotice`, `keyboxStateOf`, `getDeletionImpact` and `deletedBookingDate` on an
 // in-memory database. Tue 12 Jan 2027 (UTC+1), changeover 15, pre-heat 30–40: Anna 16:00–17:00,
 // Tom Brunner 17:15–18:15, told hot.
-import type Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createDb, openDatabase, type Db } from '../index.ts';
-import { applyMigrations, MIGRATIONS_FOLDER } from '../migrate.ts';
 import { keyboxStateOf, toldNotice } from './booking.ts';
 import { deletedBookingDate, firstName, getDeletionImpact } from './impact.ts';
+import { memoryDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { insertBookingRow } from '#lib/server/test/rows.ts';
 
 const HOT = '{"heat":"hot","earliest":null,"latest":null}';
 const COLD = '{"heat":"cold","earliest":"2027-01-12T15:35:00Z","latest":"2027-01-12T15:45:00Z"}';
 const NOW = '2027-01-12T09:00:00Z';
 
-let sqlite: Database.Database;
+let sqlite: Sqlite;
 let db: Db;
-let n = 0;
 
 beforeEach(() => {
-	sqlite = openDatabase(':memory:');
-	db = createDb(sqlite);
-	applyMigrations(db, MIGRATIONS_FOLDER);
+	({ sqlite, db } = memoryDb());
 });
 
 afterEach(() => sqlite.close());
 
 const insertBooking = (start: string, name: string | null, lastTold: string | null = null) =>
-	Number(
-		sqlite
-			.prepare(
-				"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, public_id, submit_token, name, last_told_notice) values (?, 60, 15, '2027-01-07T10:00:00Z', 1, 2, 'de', ?, ?, ?, ?)"
-			)
-			.run(start, `P${++n}`, `T${n}`, name, lastTold).lastInsertRowid
-	);
+	insertBookingRow(sqlite, { start, name, lastTold });
 const insertRow = (bookingId: number, kind: string, state: string, notice: string | null = null) =>
 	sqlite
 		.prepare('insert into outbox (booking_id, kind, state, due_at, claimed_at, snapshot_notice) values (?, ?, ?, ?, ?, ?)')

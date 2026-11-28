@@ -4,10 +4,13 @@ import { addMinutes, toInstant } from '#lib/time/index.ts';
 import { bookingStartKind, unbookedStartTimes } from './analytics.ts';
 import type { Block, Booking, Settings } from './heat.ts';
 import { offeredStartTimes } from './start-times.ts';
+// The shared test fixtures, not app code.
+// eslint-disable-next-line no-restricted-imports
+import { SEED_SETTINGS } from '#lib/server/test/settings.ts';
 
 const DAY = '2027-01-12';
 const SEASONS = [{ startDate: '2027-01-09', endDate: '2027-03-31' }];
-const SETTINGS: Settings = { changeoverMin: 15, openMinute: 960, closeMinute: 1320, horizonDays: 14, preheatMinMin: 30, preheatMaxMin: 40 };
+const SETTINGS: Settings = { ...SEED_SETTINGS, openMinute: 960 };
 const at = (hhmm: string, date = DAY) => {
 	const [h, m] = hhmm.split(':').map(Number);
 	return toInstant(date, h * 60 + m);

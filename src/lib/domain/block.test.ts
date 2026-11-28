@@ -5,6 +5,9 @@ import { formatTime, toInstant, type Instant } from '#lib/time/index.ts';
 import { blockConflict } from './block.ts';
 import type { Booking, Settings } from './heat.ts';
 import { offeredStartTimes } from './start-times.ts';
+// The shared test fixtures, not app code.
+// eslint-disable-next-line no-restricted-imports
+import { SEED_SEASONS, SEED_SETTINGS } from '#lib/server/test/settings.ts';
 
 const DAY = '2027-01-11';
 const at = (hhmm: string): Instant => {
@@ -91,21 +94,14 @@ describe('blockConflict: Adjacent', () => {
 });
 
 describe('FR-19: a block never heats and needs no changeover', () => {
-	const settings: Settings = {
-		changeoverMin: 15,
-		openMinute: 600,
-		closeMinute: 1320,
-		horizonDays: 14,
-		preheatMinMin: 30,
-		preheatMaxMin: 40
-	};
+	const settings: Settings = SEED_SETTINGS;
 	it('offers 11:30 as a cold start after a block ending 11:10, and no kind-2 time from the block end', () => {
 		const offered = offeredStartTimes({
 			date: DAY,
 			bookings: [],
 			blocks: [block('09:00', '11:10')],
 			settings,
-			seasons: [{ startDate: '2027-01-09', endDate: '2027-04-30' }],
+			seasons: SEED_SEASONS,
 			now: '2027-01-11T07:00:00Z'
 		});
 		const times = offered.map((o) => formatTime(o.start));

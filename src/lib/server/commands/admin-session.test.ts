@@ -1,13 +1,7 @@
 // Story 3.1 matrix, command rows: no hash, sign in, wrong, limit, expiry, sign out, password set and
 // reset; Story 3.7 matrix "Password": the password card's change. A temp-file database; `now` is explicit (Tue 12 Jan 2027, 10:00 Zurich).
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import type Database from 'better-sqlite3';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addMinutes } from '#lib/time/index.ts';
-import { createDb, openDatabase, type Db } from '../db/index.ts';
-import { applyMigrations, MIGRATIONS_FOLDER } from '../db/migrate.ts';
 import { hashPassword } from '../password.ts';
 import {
 	changeAdminPassword,
@@ -20,6 +14,7 @@ import {
 	signOut,
 	touchSession
 } from './admin-session.ts';
+import { fileDb, removeFileDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
 
 const NOW = '2027-01-12T09:00:00Z';
 const PASSWORD = 'correct horse battery';
@@ -27,7 +22,7 @@ let HASH: string;
 let OTHER_HASH: string;
 
 let dir: string;
-let sqlite: Database.Database;
+let sqlite: Sqlite;
 let db: Db;
 
 beforeAll(async () => {
@@ -36,17 +31,13 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-	dir = mkdtempSync(join(tmpdir(), 'sauna-admin-'));
-	sqlite = openDatabase(join(dir, 'app.sqlite'));
-	db = createDb(sqlite);
-	applyMigrations(db, MIGRATIONS_FOLDER);
+	({ dir, sqlite, db } = fileDb('sauna-admin-'));
 	resetSignInAttempts();
 });
 
 afterEach(() => {
 	vi.restoreAllMocks();
-	sqlite.close();
-	rmSync(dir, { recursive: true, force: true });
+	removeFileDb({ dir, sqlite });
 });
 
 const sessions = () => sqlite.prepare('select id, created_at, expires_at from admin_session order by created_at').all();

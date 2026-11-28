@@ -1,6 +1,8 @@
 // Development only: inserts sample bookings and blocks for one day, for trying the calendar by hand.
 //   npm run db:fixtures              → the first day of the first season
 //   npm run db:fixtures -- 2027-01-12
+// "Now" is DEV_NOW when it is set (as in the app), so the bookings are made before it and before
+// their starts. The day keeps at least one free hot start time: one changeover after the 17:00 pair.
 // Writes directly to the dev database (not through commands): it is a test-data tool, never app code.
 // Wall-clock to instant conversion goes through src/lib/time like everywhere else, and each booking's
 // notice (stored as notice at booking and last-told notice) comes from src/lib/domain.
@@ -8,7 +10,8 @@ import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { bookingNotice, serializeNotice, type Block, type Booking } from '#lib/domain/index.ts';
-import { isValidDate, toInstant } from '#lib/time/index.ts';
+import { parseEnv } from '#lib/server/env-parse.ts';
+import { addMinutes, compareInstants, isValidDate, toInstant } from '#lib/time/index.ts';
 
 function fail(message: string): never {
 	console.error(message);
@@ -17,6 +20,17 @@ function fail(message: string): never {
 
 if (process.env.NODE_ENV === 'production') fail('db:fixtures refuses to run with NODE_ENV=production.');
 if (existsSync('.env')) process.loadEnvFile('.env');
+
+/** DEV_NOW, parsed by the app's own env parser (the other values only satisfy it), or the real time. */
+function readNow(): string {
+	try {
+		const { devNow } = parseEnv({ DATABASE_PATH: '-', GUEST_KEY_SECRET: '-', DEV_NOW: process.env.DEV_NOW }, 'development');
+		return devNow ?? Temporal.Now.instant().toString({ smallestUnit: 'second' });
+	} catch (error) {
+		fail((error as Error).message);
+	}
+}
+const now = readNow();
 
 const path = process.env.DATABASE_PATH;
 if (!path || !existsSync(path)) {
@@ -55,9 +69,6 @@ const at = (hhmm: string) => {
 	const [h, m] = hhmm.split(':').map(Number);
 	return toInstant(date, h * 60 + m);
 };
-const madeAt = Temporal.Now.instant().round({ smallestUnit: 'second', roundingMode: 'floor' });
-/** The fixtures are booked one minute apart, in list order, so their order is real. */
-const createdAt = (index: number) => madeAt.add({ minutes: index }).toString({ smallestUnit: 'second' });
 const changeover = setting.changeover_min;
 
 const insertBookingRow = db.prepare(
@@ -69,14 +80,24 @@ const insertBlock = db.prepare('insert into block (start_at, end_at, reason) val
 /** Public id and submit token as the app makes them: 128 random bits, base64url. */
 const randomId = () => randomBytes(16).toString('base64url');
 
-// A cleaning block at midday, a hot pair (17:00, then one changeover after 18:00) and a lone
-// cold start at 20:00, booked in that order.
+// A cleaning block at midday, a lone cold start at 14:00 and a hot pair (17:00, then one changeover
+// after 18:00). After the pair the evening is free, so one more hot start time is offered.
 const blocks: Block[] = [{ start: at('12:00'), end: at('13:00') }];
-const bookings: Booking[] = [
-	{ id: 1, start: at('17:00'), durationMin: 60, changeoverMin: changeover, createdAt: createdAt(0) },
-	{ id: 2, start: toInstant(date, 18 * 60 + changeover), durationMin: 60, changeoverMin: changeover, createdAt: createdAt(1) },
-	{ id: 3, start: at('20:00'), durationMin: 90, changeoverMin: changeover, createdAt: createdAt(2) }
+const planned = [
+	{ start: at('14:00'), durationMin: 90 },
+	{ start: at('17:00'), durationMin: 60 },
+	{ start: toInstant(date, 18 * 60 + changeover), durationMin: 60 }
 ];
+// Booked one minute apart, in list order, so their order is real: the last one a minute before now,
+// or before the first start when that is earlier.
+const firstStart = planned[0].start;
+const madeBefore = compareInstants(now, firstStart) < 0 ? now : firstStart;
+const bookings: Booking[] = planned.map((booking, index) => ({
+	...booking,
+	id: index + 1,
+	changeoverMin: changeover,
+	createdAt: addMinutes(madeBefore, index - planned.length)
+}));
 const preheat = { minMin: setting.preheat_min_min, maxMin: setting.preheat_max_min };
 
 db.transaction(() => {

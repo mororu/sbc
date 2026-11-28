@@ -1,17 +1,12 @@
 // Story 3.1 matrix, "Health": the admin home's worker warning at Tue 12 Jan 2027, 10:00 Zurich.
 // Story 3.2 matrix, "Home" and "Flag": the next bookings (Heute/Morgen) and the home flags.
 // Story 3.4 matrix, "Home list" and "Empty": the home's reply reminders on an in-memory database.
-// The test migrates and edits its own in-memory database.
-// eslint-disable-next-line no-restricted-imports
-import type Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-// eslint-disable-next-line no-restricted-imports
-import { createDb, openDatabase, type Db } from '#lib/server/db/index.ts';
-// eslint-disable-next-line no-restricted-imports
-import { applyMigrations, MIGRATIONS_FOLDER } from '#lib/server/db/migrate.ts';
 import { countReplyReminders, type AdminBooking } from '#lib/server/db/queries/index.ts';
 import type { AdminRowContext } from './admin-day-view.ts';
 import { buildHomeFlags, buildNextBookings, loadAdminHome, workerWarning } from './admin-view.ts';
+import { memoryDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { insertBookingRow } from '#lib/server/test/rows.ts';
 
 const NOW = '2027-01-12T09:00:00Z';
 
@@ -150,28 +145,17 @@ describe('buildHomeFlags', () => {
 });
 
 describe('loadAdminHome: replies (Story 3.4)', () => {
-	let sqlite: Database.Database;
+	let sqlite: Sqlite;
 	let db: Db;
-	let n = 0;
 
 	beforeEach(() => {
-		sqlite = openDatabase(':memory:');
-		db = createDb(sqlite);
-		applyMigrations(db, MIGRATIONS_FOLDER);
+		({ sqlite, db } = memoryDb());
 	});
 
 	afterEach(() => sqlite.close());
 
-	const insert = (name: string, locale: string, email: string | null, deletedAt: string | null, replyDoneAt: string | null = null) => {
-		const id = `HM${String(++n).padStart(20, '0')}`;
-		return Number(
-			sqlite
-				.prepare(
-					"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, public_id, submit_token, name, email, deleted_at, reply_done_at) values ('2027-01-12T15:00:00Z', 60, 15, '2027-01-07T10:00:00Z', 1, 2, ?, ?, ?, ?, ?, ?, ?)"
-				)
-				.run(locale, id, id, name, email, deletedAt, replyDoneAt).lastInsertRowid
-		);
-	};
+	const insert = (name: string, locale: 'de' | 'en', email: string | null, deletedAt: string | null, replyDoneAt: string | null = null) =>
+		insertBookingRow(sqlite, { start: '2027-01-12T15:00:00Z', locale, name, email, deletedAt, replyDoneAt });
 
 	it('lists Ben then Anna (oldest deletion first); the count is the nav count (Home list)', () => {
 		insert('Anna Meier', 'de', 'anna@example.ch', '2027-01-12T08:00:00Z');

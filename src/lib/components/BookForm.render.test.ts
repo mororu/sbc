@@ -6,8 +6,9 @@ import { offeredStartTimes, type Settings } from '#lib/domain/index.ts';
 import { buildBookView, type BookView } from '#lib/server/book-view.ts';
 import { toInstant } from '#lib/time/index.ts';
 import BookForm from './BookForm.svelte';
+import { SEED_SEASONS, SEED_SETTINGS } from '#lib/server/test/settings.ts';
 
-const settings: Settings = { changeoverMin: 15, openMinute: 600, closeMinute: 1320, horizonDays: 14, preheatMinMin: 30, preheatMaxMin: 40 };
+const settings: Settings = SEED_SETTINGS;
 const DAY = '2027-01-12';
 const NOW = '2027-01-12T08:00:00Z';
 const TOKEN = 'AAAAAAAAAAAAAAAAAAAAAA';
@@ -19,7 +20,7 @@ function view(): BookView {
 		bookings: [],
 		blocks: [],
 		settings,
-		seasons: [{ startDate: '2027-01-09', endDate: '2027-04-30' }],
+		seasons: SEED_SEASONS,
 		now: NOW
 	}).find((o) => o.start === start);
 	if (!offer) throw new Error('18:00 is not offered');

@@ -2,15 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Block, Booking, Settings } from '#lib/domain/index.ts';
 import { toInstant } from '#lib/time/index.ts';
-// The test sets up its own in-memory database; app code reaches the db only through queries.
-// eslint-disable-next-line no-restricted-imports
-import { createDb, openDatabase, type Db } from './db/index.ts';
-// eslint-disable-next-line no-restricted-imports
-import { applyMigrations, MIGRATIONS_FOLDER } from './db/migrate.ts';
 import { buildDayView, buildSeasonView, loadDayView, type DayView, type FreeRow } from './day-view.ts';
+import { memoryDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { insertBlockRow, insertBookingRow } from '#lib/server/test/rows.ts';
+import { SEED_SEASONS, SEED_SETTINGS } from '#lib/server/test/settings.ts';
 
-const settings: Settings = { changeoverMin: 15, openMinute: 600, closeMinute: 1320, horizonDays: 14, preheatMinMin: 30, preheatMaxMin: 40 };
-const seasons = [{ startDate: '2027-01-09', endDate: '2027-04-30' }];
+const settings: Settings = SEED_SETTINGS;
+const seasons = SEED_SEASONS;
 const DAY = '2027-01-12';
 /** 10:00 in Zurich on 12 January. */
 const NOW = '2027-01-12T09:00:00Z';
@@ -525,21 +523,14 @@ describe('buildSeasonView', () => {
 });
 
 describe('loadDayView', () => {
-	let sqlite: ReturnType<typeof openDatabase>;
+	let sqlite: Sqlite;
 	let db: Db;
 
 	beforeEach(() => {
-		sqlite = openDatabase(':memory:');
-		db = createDb(sqlite);
-		applyMigrations(db, MIGRATIONS_FOLDER);
-		const insertBooking = sqlite.prepare(
-			"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, public_id, submit_token) values (?, 60, 15, '2027-01-05T08:00:00Z', 1, 2, 'de', lower(hex(randomblob(16))), lower(hex(randomblob(16))))"
-		);
-		insertBooking.run(at('17:00'));
-		insertBooking.run(at('21:30', '2027-01-11')); // the day before: needs no row today
-		sqlite
-			.prepare("insert into block (start_at, end_at, reason) values (?, ?, 'private_use')")
-			.run(at('12:00'), at('13:00'));
+		({ sqlite, db } = memoryDb());
+		insertBookingRow(sqlite, { start: at('17:00'), createdAt: '2027-01-05T08:00:00Z' });
+		insertBookingRow(sqlite, { start: at('21:30', '2027-01-11'), createdAt: '2027-01-05T08:00:00Z' }); // the day before: needs no row today
+		insertBlockRow(sqlite, at('12:00'), at('13:00'), 'private_use');
 	});
 
 	afterEach(() => {

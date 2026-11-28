@@ -9,16 +9,7 @@ import { getDb } from '#lib/server/db/index.ts';
 import * as endpoint from './+server.ts';
 import { POST } from './+server.ts';
 
-vi.mock('#lib/server/env.ts', () => ({
-	getEnv: () => ({
-		production: false,
-		databasePath: ':memory:',
-		guestKeySecret: 'test-only',
-		mailTransport: 'sink',
-		smtp: null,
-		devNow: '2027-01-12T08:00:00Z'
-	})
-}));
+vi.mock('#lib/server/env.ts', async () => (await import('#lib/server/test/env.ts')).mockEnv(() => '2027-01-12T08:00:00Z'));
 
 const LIVE = { publicId: 'PUBLICLIVE000000000000', token: 'TOKENLIVE0000000000000' };
 const DELETED = { publicId: 'PUBLICGONE000000000000', token: 'TOKENGONE0000000000000' };

@@ -1,15 +1,12 @@
 // Story 4.2: purgeContacts on a temp-file database; the season ends 31 March 2027.
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createDb, openDatabase, type Db } from '../db/index.ts';
-import { applyMigrations, MIGRATIONS_FOLDER } from '../db/migrate.ts';
 import { countReplyReminders, getReplyReminders } from '../db/queries/index.ts';
-import { randomId } from '../ids.ts';
 import { purgeContacts } from './purge-contacts.ts';
 import { snapshotAnalytics } from './snapshot-analytics.ts';
+import { fileDb, removeFileDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { insertBookingRow } from '#lib/server/test/rows.ts';
 
 const START = '2027-01-12T17:00:00Z';
 /** 29 and 30 April 2027, 10:00 Zurich. */
@@ -17,30 +14,31 @@ const BEFORE = '2027-04-29T08:00:00Z';
 const DUE = '2027-04-30T08:00:00Z';
 
 let dir: string;
-let sqlite: Database.Database;
+let sqlite: Sqlite;
 let db: Db;
 
 beforeEach(() => {
-	dir = mkdtempSync(join(tmpdir(), 'sauna-purge-'));
-	sqlite = openDatabase(join(dir, 'app.sqlite'));
-	db = createDb(sqlite);
-	applyMigrations(db, MIGRATIONS_FOLDER);
+	({ dir, sqlite, db } = fileDb('sauna-purge-'));
 	sqlite.exec("update season set end_date = '2027-03-31'");
 });
 
 afterEach(() => {
-	sqlite.close();
-	rmSync(dir, { recursive: true, force: true });
+	removeFileDb({ dir, sqlite });
 });
 
 const insert = (start = START, deletedAt: string | null = null) =>
-	Number(
-		sqlite
-			.prepare(
-				"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, deleted_at, party_size, locale, name, email, mobile, public_id, submit_token, notice_at_booking, last_told_notice) values (?, 60, 15, '2027-01-05T08:00:00Z', 1, ?, 3, 'en', 'Lena Muster', 'lena@example.ch', '+41791234567', ?, ?, '{}', '{}')"
-			)
-			.run(start, deletedAt, randomId(), randomId()).lastInsertRowid
-	);
+	insertBookingRow(sqlite, {
+		start,
+		createdAt: '2027-01-05T08:00:00Z',
+		deletedAt,
+		partySize: 3,
+		locale: 'en',
+		name: 'Lena Muster',
+		email: 'lena@example.ch',
+		mobile: '+41791234567',
+		noticeAtBooking: '{}',
+		lastTold: '{}'
+	});
 const row = (id: number) => sqlite.prepare('select * from booking where id = ?').get(id) as Record<string, unknown>;
 const dump = (table: string) => sqlite.prepare(`select * from ${table}`).all();
 const run = (now: string) => purgeContacts({ now, db }).purged;

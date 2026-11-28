@@ -23,6 +23,7 @@ import { actions as dayActions, load as loadDay } from './(portal)/day/[date]/+p
 import { actions as bookingActions, load as loadBooking } from './(portal)/booking/[id]/+page.server.ts';
 import { actions as blocksActions, load as loadBlocks } from './(portal)/blocks/+page.server.ts';
 import { actions as newBlockActions, load as loadNewBlock } from './(portal)/blocks/new/+page.server.ts';
+import { insertBlockRow, insertBookingRow } from '#lib/server/test/rows.ts';
 
 const clock = vi.hoisted(() => ({ now: '2027-01-12T09:00:00Z', locale: 'de' as 'de' | 'en', busy: false, createInvalid: false }));
 
@@ -68,16 +69,7 @@ vi.mock('#lib/paraglide/runtime.js', async (importOriginal) => ({
 	getLocale: () => clock.locale
 }));
 
-vi.mock('#lib/server/env.ts', () => ({
-	getEnv: () => ({
-		production: false,
-		databasePath: ':memory:',
-		guestKeySecret: 'test-only',
-		mailTransport: 'sink',
-		smtp: null,
-		devNow: clock.now
-	})
-}));
+vi.mock('#lib/server/env.ts', async () => (await import('#lib/server/test/env.ts')).mockEnv(() => clock.now));
 
 const PASSWORD = 'correct horse battery';
 
@@ -232,13 +224,11 @@ describe('admin shell and home', () => {
 	it('counts call-list entries and open replies, 0 when empty', async () => {
 		expect(await shell({ adminSession: { id: 'x', expiresAt: '2027-02-11T09:00:00Z' } })).toEqual({ data: { counts: { calls: 0, replies: 0 } } });
 		const sqlite = getDb().$client;
-		const insert = sqlite.prepare(
-			"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, public_id, submit_token, email, deleted_at, last_told_notice) values (?, 90, 15, '2027-01-07T10:00:00Z', 1, 2, 'de', ?, ?, 'lena@example.ch', ?, ?)"
-		);
 		// Told hot, now cold, keybox email sent: a call. A deleted booking with an email: a reply.
-		const told = insert.run('2027-01-12T17:00:00Z', 'P1', 'T1', null, '{"heat":"hot","earliest":null,"latest":null}');
-		sqlite.prepare("insert into outbox (booking_id, kind, state, due_at) values (?, 'keybox', 'accepted', '2027-01-11T17:00:00Z')").run(told.lastInsertRowid);
-		insert.run('2027-01-13T17:00:00Z', 'P2', 'T2', '2027-01-10T08:00:00Z', null);
+		const row = { durationMin: 90, email: 'lena@example.ch' };
+		const told = insertBookingRow(sqlite, { ...row, start: '2027-01-12T17:00:00Z', lastTold: '{"heat":"hot","earliest":null,"latest":null}' });
+		sqlite.prepare("insert into outbox (booking_id, kind, state, due_at) values (?, 'keybox', 'accepted', '2027-01-11T17:00:00Z')").run(told);
+		insertBookingRow(sqlite, { ...row, start: '2027-01-13T17:00:00Z', deletedAt: '2027-01-10T08:00:00Z' });
 		expect(await shell({ adminSession: { id: 'x', expiresAt: '2027-02-11T09:00:00Z' } })).toEqual({ data: { counts: { calls: 1, replies: 1 } } });
 		sqlite.exec('delete from outbox; delete from booking');
 	});
@@ -260,17 +250,8 @@ describe('admin shell and home', () => {
 
 describe('admin day and booking routes', () => {
 	const sqlite = () => getDb().$client;
-	let n = 0;
-	const insertBooking = (start: string, over: { deletedAt?: string; durationMin?: number } = {}) => {
-		const id = `RT${String(++n).padStart(20, '0')}`;
-		return Number(
-			sqlite()
-				.prepare(
-					"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, public_id, submit_token, name, email, deleted_at) values (?, ?, 15, '2027-01-07T10:00:00Z', 1, 2, 'de', ?, ?, 'Tom Brunner', 'tom@example.ch', ?)"
-				)
-				.run(start, over.durationMin ?? 60, id, id, over.deletedAt ?? null).lastInsertRowid
-		);
-	};
+	const insertBooking = (start: string, over: { deletedAt?: string; durationMin?: number } = {}) =>
+		insertBookingRow(sqlite(), { ...over, start, name: 'Tom Brunner', email: 'tom@example.ch' });
 	const day = (date: string) => run(() => (loadDay as (e: unknown) => unknown)({ params: { date } }));
 	const detail = (id: string) => run(() => (loadBooking as (e: unknown) => unknown)({ params: { id } }));
 	const home = () => run(() => (loadHome as (e: unknown) => unknown)({})) as Promise<{ data: { home: Record<string, never> } }>;
@@ -292,7 +273,7 @@ describe('admin day and booking routes', () => {
 
 	it('accepts a past season day and a block-only day; anything else is an admin 404', async () => {
 		sqlite().exec("insert into season (id, start_date, end_date) values (2, '2026-11-20', '2026-12-20')");
-		sqlite().exec("insert into block (start_at, end_at, reason) values ('2027-04-05T07:00:00Z', '2027-04-05T09:00:00Z', 'cleaning')");
+		insertBlockRow(sqlite(), '2027-04-05T07:00:00Z', '2027-04-05T09:00:00Z');
 		expect(await day('2026-12-01')).toMatchObject({ data: { view: { kind: 'admin-day', date: '2026-12-01' } } });
 		expect(await day('2027-04-05')).toMatchObject({ data: { view: { kind: 'admin-day', date: '2027-04-05' } } });
 		for (const date of ['2027-05-01', '2027-13-01', 'x']) expect(await day(date)).toEqual({ error: 404 });
@@ -531,7 +512,7 @@ describe('admin day and booking routes', () => {
 				data: { view: { rows: { id: number; text: string; delete: { token: string } | null }[]; empty: string | null; status: string | null } };
 			}>;
 		const insertBlock = (start: string, end: string) =>
-			Number(sqlite().prepare("insert into block (start_at, end_at, reason) values (?, ?, 'cleaning')").run(start, end).lastInsertRowid);
+			insertBlockRow(sqlite(), start, end);
 		const blockCount = () => (sqlite().prepare('select count(*) as c from block').get() as { c: number }).c;
 		const form = (fields: Record<string, string>) => new URLSearchParams(fields);
 		const postNew = (action: 'check' | 'save', fields: Record<string, string>) => {

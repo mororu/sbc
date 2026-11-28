@@ -1,14 +1,7 @@
 // Story 3.2 matrix: the admin day view and the booking detail. `now` Tue 12 Jan 2027, 10:00 Zurich;
 // season 2027-01-09…2027-03-31; hours 16:00–22:00; keybox code 4711. Pure builders on fixtures, the
 // loaders on an in-memory database.
-// The test migrates and edits its own in-memory database.
-// eslint-disable-next-line no-restricted-imports
-import type Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-// eslint-disable-next-line no-restricted-imports
-import { createDb, openDatabase, type Db } from '#lib/server/db/index.ts';
-// eslint-disable-next-line no-restricted-imports
-import { applyMigrations, MIGRATIONS_FOLDER } from '#lib/server/db/migrate.ts';
 import { getDeletionImpact, type AdminBooking, type AdminKeyboxRow } from '#lib/server/db/queries/index.ts';
 import { deleteBooking, markReplyDone } from '#lib/server/commands/index.ts';
 import { buildReplies } from './reply-view.ts';
@@ -26,6 +19,8 @@ import {
 	type AdminDayView,
 	type AdminRowContext
 } from './admin-day-view.ts';
+import { memoryDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { insertBlockRow, insertBookingRow } from '#lib/server/test/rows.ts';
 
 const NOW = '2027-01-12T09:00:00Z';
 const SEASONS = [{ startDate: '2027-01-09', endDate: '2027-03-31' }];
@@ -325,29 +320,18 @@ describe('buildAdminBookingView', () => {
 });
 
 describe('loaders', () => {
-	let sqlite: Database.Database;
+	let sqlite: Sqlite;
 	let db: Db;
 
 	beforeEach(() => {
-		sqlite = openDatabase(':memory:');
-		db = createDb(sqlite);
-		applyMigrations(db, MIGRATIONS_FOLDER);
+		({ sqlite, db } = memoryDb());
 		sqlite.exec("update season set end_date = '2027-03-31'; update setting set open_minute = 960, close_minute = 1320, keybox_code = '4711'");
 	});
 
 	afterEach(() => sqlite.close());
 
-	let n = 0;
-	const insertBooking = (start: string, deletedAt: string | null = null) => {
-		const id = `ID${String(++n).padStart(20, '0')}`;
-		return Number(
-			sqlite
-				.prepare(
-					"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, public_id, submit_token, name, deleted_at) values (?, 60, 15, '2027-01-07T10:00:00Z', 1, 2, 'de', ?, ?, 'Tom Brunner', ?)"
-				)
-				.run(start, id, id, deletedAt).lastInsertRowid
-		);
-	};
+	const insertBooking = (start: string, deletedAt: string | null = null) =>
+		insertBookingRow(sqlite, { start, name: 'Tom Brunner', deletedAt });
 	const opts = () => ({ now: NOW, db });
 
 	it('redirects /admin/day to today, the next season start, or today', () => {
@@ -360,7 +344,7 @@ describe('loaders', () => {
 
 	it('accepts a past season day, a block-only day and today; refuses the rest', () => {
 		sqlite.exec("insert into season (id, start_date, end_date) values (2, '2026-11-20', '2026-12-20')");
-		sqlite.exec("insert into block (start_at, end_at, reason) values ('2027-04-05T07:00:00Z', '2027-04-05T09:00:00Z', 'cleaning')");
+		insertBlockRow(sqlite, '2027-04-05T07:00:00Z', '2027-04-05T09:00:00Z');
 		expect(loadAdminDayView('2026-12-01', 'de', opts())?.date).toBe('2026-12-01');
 		expect(loadAdminDayView('2027-04-05', 'de', opts())?.date).toBe('2027-04-05');
 		for (const date of ['2027-05-01', '2027-13-01', 'x']) expect(loadAdminDayView(date, 'de', opts())).toBeNull();

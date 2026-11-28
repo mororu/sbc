@@ -2,11 +2,8 @@
 // row of the matrix) and the password hash read; (Story 3.2) the bookings by day and the detail, the
 // accepted admin days, the strip's extra dates and the flag candidates; (Story 3.6) the feed's booking
 // filter and the call contacts. Raw inserts on an in-memory database.
-import type Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { deriveCallList } from '#lib/domain/index.ts';
-import { createDb, openDatabase, type Db } from '../index.ts';
-import { applyMigrations, MIGRATIONS_FOLDER } from '../migrate.ts';
 import {
 	adminDayAccepted,
 	countReplyReminders,
@@ -21,20 +18,19 @@ import {
 	getReplyReminders
 } from './admin.ts';
 import { getSendProblemRows } from './outbox.ts';
+import { memoryDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { insertBlockRow, insertBookingRow } from '#lib/server/test/rows.ts';
 
 /** Tue 12 Jan 2027, 10:00 Zurich. */
 const NOW = '2027-01-12T09:00:00Z';
 const HOT = '{"heat":"hot","earliest":null,"latest":null}';
 const COLD_1800 = '{"heat":"cold","earliest":"2027-01-12T16:20:00Z","latest":"2027-01-12T16:30:00Z"}';
 
-let sqlite: Database.Database;
+let sqlite: Sqlite;
 let db: Db;
-let count = 0;
 
 beforeEach(() => {
-	sqlite = openDatabase(':memory:');
-	db = createDb(sqlite);
-	applyMigrations(db, MIGRATIONS_FOLDER);
+	({ sqlite, db } = memoryDb());
 });
 
 afterEach(() => {
@@ -50,26 +46,15 @@ type Row = {
 	replyDoneAt?: string | null;
 };
 
-const insertBooking = (row: Row = {}): number => {
-	const id = `ID${String(++count).padStart(20, '0')}`;
-	const result = sqlite
-		.prepare(
-			'insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, public_id, submit_token, email, deleted_at, reply_done_at, last_told_notice) values (?, ?, 15, ?, 1, 2, ?, ?, ?, ?, ?, ?, ?)'
-		)
-		.run(
-			row.start ?? '2027-01-12T17:00:00Z',
-			row.durationMin ?? 90,
-			'2027-01-07T10:00:00Z',
-			'de',
-			id,
-			id,
-			row.email === undefined ? 'lena@example.ch' : row.email,
-			row.deletedAt ?? null,
-			row.replyDoneAt ?? null,
-			row.lastTold === undefined ? COLD_1800 : row.lastTold
-		);
-	return Number(result.lastInsertRowid);
-};
+const insertBooking = (row: Row = {}): number =>
+	insertBookingRow(sqlite, {
+		start: row.start ?? '2027-01-12T17:00:00Z',
+		durationMin: row.durationMin ?? 90,
+		email: row.email === undefined ? 'lena@example.ch' : row.email,
+		deletedAt: row.deletedAt,
+		replyDoneAt: row.replyDoneAt,
+		lastTold: row.lastTold === undefined ? COLD_1800 : row.lastTold
+	});
 
 const insertRow = (bookingId: number, kind: string, state: string) =>
 	sqlite.prepare("insert into outbox (booking_id, kind, state, due_at) values (?, ?, ?, '2027-01-11T17:00:00Z')").run(bookingId, kind, state);
@@ -247,7 +232,7 @@ const insertOutbox = (bookingId: number, kind: string, state: string, f: OutboxF
 		);
 
 const insertBlock = (start: string, end: string) =>
-	sqlite.prepare("insert into block (start_at, end_at, reason) values (?, ?, 'cleaning')").run(start, end);
+	insertBlockRow(sqlite, start, end);
 
 const DAY_FROM = '2027-01-11T23:00:00Z';
 const DAY_TO = '2027-01-12T23:00:00Z';

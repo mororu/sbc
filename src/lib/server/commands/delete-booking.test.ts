@@ -2,20 +2,16 @@
 // 15, pre-heat 30–40). Bookings are made through createBooking on Thu 7 Jan; the deletion runs on
 // Tue 12 Jan 2027, 10:00 Zurich. Anna 16:00–17:00, Tom 17:15–18:15 (hot, told "Schon heiss um 17:15.").
 // Blocks, pre-heat changes and outbox states are written directly, as the spec allows.
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import type Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { deriveCallList, impactToken, offeredStartTimes, type Notice } from '#lib/domain/index.ts';
 import { toInstant } from '#lib/time/index.ts';
-import { createDb, openDatabase, type Db } from '../db/index.ts';
-import { applyMigrations, MIGRATIONS_FOLDER } from '../db/migrate.ts';
 import { getAdminBookings, getCallFeed, getDayData, getDeletionImpact, getFutureFlagCandidates } from '../db/queries/index.ts';
 import { randomId } from '../ids.ts';
 import { createBooking, type CreateBookingInput } from './create-booking.ts';
 import { deleteBooking } from './delete-booking.ts';
 import { claimDueRow, recordSendOutcome } from './outbox.ts';
+import { fileDb, removeFileDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { insertBlockRow, insertBookingRow } from '#lib/server/test/rows.ts';
 
 const DAY = '2027-01-12';
 const BOOK_NOW = '2027-01-07T10:00:00Z';
@@ -29,19 +25,15 @@ const HOT: Notice = { heat: 'hot', earliest: null, latest: null };
 const HOT_JSON = '{"heat":"hot","earliest":null,"latest":null}';
 
 let dir: string;
-let sqlite: Database.Database;
+let sqlite: Sqlite;
 let db: Db;
 
 beforeEach(() => {
-	dir = mkdtempSync(join(tmpdir(), 'sauna-delete-'));
-	sqlite = openDatabase(join(dir, 'app.sqlite'));
-	db = createDb(sqlite);
-	applyMigrations(db, MIGRATIONS_FOLDER);
+	({ dir, sqlite, db } = fileDb('sauna-delete-'));
 });
 
 afterEach(() => {
-	sqlite.close();
-	rmSync(dir, { recursive: true, force: true });
+	removeFileDb({ dir, sqlite });
 });
 
 /** Books and returns the booking id. */
@@ -86,16 +78,9 @@ const setKeybox = (bookingId: number, state: string) =>
 		.prepare("update outbox set state = ?, claimed_at = ? where kind = 'keybox' and booking_id = ?")
 		.run(state, state === 'in_flight' ? NOW : null, bookingId);
 const bookingRow = (id: number) => sqlite.prepare('select * from booking where id = ?').get(id) as Record<string, unknown>;
-let n = 0;
 /** A booking written directly (no offer check), with an optional last-told notice; returns its id. */
 const insertBooking = (start: string, name: string, lastTold: string | null = null) =>
-	Number(
-		sqlite
-			.prepare(
-				"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, public_id, submit_token, name, last_told_notice) values (?, 60, 15, ?, 1, 2, 'de', ?, ?, ?, ?)"
-			)
-			.run(start, BOOK_NOW, `PX${++n}`, `TX${n}`, name, lastTold).lastInsertRowid
-	);
+	insertBookingRow(sqlite, { start, createdAt: BOOK_NOW, name, lastTold });
 /** Everything the command can write, to check that a refusal writes nothing. */
 const snapshot = () => JSON.stringify([sqlite.prepare('select * from booking').all(), sqlite.prepare('select * from outbox').all()]);
 
@@ -274,7 +259,7 @@ describe('deleteBooking: No effect', () => {
 
 	it('enqueues nothing when a block sits between (the next booking stays as told)', () => {
 		const anna = book(at('16:00'));
-		sqlite.prepare("insert into block (start_at, end_at, reason) values (?, ?, 'cleaning')").run(at('17:05'), at('17:35'));
+		insertBlockRow(sqlite, at('17:05'), at('17:35'));
 		// Ben 17:50 is cold from the block's end: collapsed to 17:35, with or without Anna.
 		const ben = insertBooking(at('17:50'), 'Ben', '{"heat":"cold","earliest":"2027-01-12T16:35:00Z","latest":null}');
 		const deletion = getDeletionImpact(anna, NOW, db);
@@ -305,7 +290,7 @@ describe('deleteBooking: Stale', () => {
 	it('refuses after a block changed the impact, and writes nothing', () => {
 		const { anna } = annaAndTom();
 		const token = tokenFor(anna);
-		sqlite.prepare("insert into block (start_at, end_at, reason) values (?, ?, 'cleaning')").run(at('17:00'), at('17:10'));
+		insertBlockRow(sqlite, at('17:00'), at('17:10'));
 		const before = snapshot();
 		expect(del(anna, token)).toEqual({ ok: false, code: 'stale' });
 		expect(snapshot()).toBe(before);

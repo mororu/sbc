@@ -2,18 +2,14 @@
 // (season 9 Jan – 30 Apr 2027, changeover 15, pre-heat 30–40); the Epic 3 triggers (a block, a
 // deletion, a pre-heat change) are set up with plain SQL, then the helper runs in a transaction the
 // test opens, as a command would. `now` is explicit everywhere.
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import type Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Notice } from '#lib/domain/index.ts';
 import { toInstant } from '#lib/time/index.ts';
-import { createDb, openDatabase, type Db } from '../db/index.ts';
-import { applyMigrations, MIGRATIONS_FOLDER } from '../db/migrate.ts';
 import { randomId } from '../ids.ts';
 import { createBooking, type CreateBookingInput } from './create-booking.ts';
 import { enqueueHeatChanges } from './heat-change.ts';
+import { fileDb, removeFileDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { insertBlockRow } from '#lib/server/test/rows.ts';
 
 const DAY = '2027-01-12';
 /** Thu 7 Jan 11:00 in Zurich: well before every keybox cutoff on 12 January. */
@@ -26,19 +22,15 @@ const at = (hhmm: string, date = DAY) => {
 const COLD_1800: Notice = { heat: 'cold', earliest: '2027-01-12T16:20:00Z', latest: '2027-01-12T16:30:00Z' };
 
 let dir: string;
-let sqlite: Database.Database;
+let sqlite: Sqlite;
 let db: Db;
 
 beforeEach(() => {
-	dir = mkdtempSync(join(tmpdir(), 'sauna-heat-'));
-	sqlite = openDatabase(join(dir, 'app.sqlite'));
-	db = createDb(sqlite);
-	applyMigrations(db, MIGRATIONS_FOLDER);
+	({ dir, sqlite, db } = fileDb('sauna-heat-'));
 });
 
 afterEach(() => {
-	sqlite.close();
-	rmSync(dir, { recursive: true, force: true });
+	removeFileDb({ dir, sqlite });
 });
 
 /** Books and returns the booking id. */
@@ -74,7 +66,7 @@ const setKeyboxState = (bookingId: number, state: string) =>
 		.prepare("update outbox set state = ?, claimed_at = ? where kind = 'keybox' and booking_id = ?")
 		.run(state, state === 'in_flight' ? NOW : null, bookingId);
 const addBlock = (from: string, to: string) =>
-	sqlite.prepare("insert into block (start_at, end_at, reason) values (?, ?, 'cleaning')").run(at(from), at(to));
+	insertBlockRow(sqlite, at(from), at(to));
 
 describe('enqueueHeatChanges', () => {
 	it('upserts one pending row, due after the settle delay, for a block that moves the earliest arrival later', () => {

@@ -3,15 +3,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { offeredStartTimes, type Block, type Booking, type Settings } from '#lib/domain/index.ts';
 import { toInstant } from '#lib/time/index.ts';
-// The test sets up its own in-memory database; app code reaches the db only through queries.
-// eslint-disable-next-line no-restricted-imports
-import { createDb, openDatabase, type Db } from './db/index.ts';
-// eslint-disable-next-line no-restricted-imports
-import { applyMigrations, MIGRATIONS_FOLDER } from './db/migrate.ts';
 import { buildBookView, invalidUrlTarget, loadBookView, parseStart, unavailableNote, type BookView } from './book-view.ts';
+import { memoryDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { insertBookingRow } from '#lib/server/test/rows.ts';
+import { SEED_SEASONS, SEED_SETTINGS } from '#lib/server/test/settings.ts';
 
-const settings: Settings = { changeoverMin: 15, openMinute: 600, closeMinute: 1320, horizonDays: 14, preheatMinMin: 30, preheatMaxMin: 40 };
-const seasons = [{ startDate: '2027-01-09', endDate: '2027-04-30' }];
+const settings: Settings = SEED_SETTINGS;
+const seasons = SEED_SEASONS;
 const DAY = '2027-01-12';
 /** 09:00 in Zurich. */
 const NOW = '2027-01-12T08:00:00Z';
@@ -174,18 +172,18 @@ describe('invalidUrlTarget', () => {
 });
 
 describe('loadBookView', () => {
-	let sqlite: ReturnType<typeof openDatabase>;
+	let sqlite: Sqlite;
 	let db: Db;
 
 	beforeEach(() => {
-		sqlite = openDatabase(':memory:');
-		db = createDb(sqlite);
-		applyMigrations(db, MIGRATIONS_FOLDER);
-		sqlite
-			.prepare(
-				"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, name, email, mobile, public_id, submit_token) values (?, 60, 15, '2027-01-05T08:00:00Z', 1, 2, 'de', 'Anna', 'anna@example.ch', '+41791111111', 'pub', 'tok')"
-			)
-			.run(at('17:00'));
+		({ sqlite, db } = memoryDb());
+		insertBookingRow(sqlite, {
+			start: at('17:00'),
+			createdAt: '2027-01-05T08:00:00Z',
+			name: 'Anna',
+			email: 'anna@example.ch',
+			mobile: '+41791111111'
+		});
 	});
 
 	afterEach(() => {

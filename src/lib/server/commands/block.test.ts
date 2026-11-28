@@ -2,20 +2,16 @@
 // changeover 15, pre-heat 30–40). `now` is Mon 11 Jan 2027, 08:00 Zurich. Bookings, blocks, told
 // notices and keybox rows are written directly, as the spec allows; the tokens come from the same
 // queries the dialogs use (`getBlockCheck`, `getBlockDeletion`).
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import type Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { impactToken, offeredStartTimes } from '#lib/domain/index.ts';
 import { toInstant } from '#lib/time/index.ts';
-import { createDb, openDatabase, type Db } from '../db/index.ts';
-import { applyMigrations, MIGRATIONS_FOLDER } from '../db/migrate.ts';
 import { getBlockCheck, getBlockDeletion, getDayData, getDeletionImpact } from '../db/queries/index.ts';
 import { loadDayView } from '../day-view.ts';
 import { createBlock } from './create-block.ts';
 import { deleteBlock } from './delete-block.ts';
 import { deleteBooking } from './delete-booking.ts';
+import { fileDb, removeFileDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { insertBlockRow, insertBookingRow } from '#lib/server/test/rows.ts';
 
 const DAY = '2027-01-11';
 /** Mon 11 Jan, 08:00 Zurich. */
@@ -28,35 +24,24 @@ const cold = (earliest: string, latest: string | null) =>
 	JSON.stringify({ heat: 'cold', earliest: at(earliest), latest: latest === null ? null : at(latest) });
 
 let dir: string;
-let sqlite: Database.Database;
+let sqlite: Sqlite;
 let db: Db;
 
 beforeEach(() => {
-	dir = mkdtempSync(join(tmpdir(), 'sauna-block-'));
-	sqlite = openDatabase(join(dir, 'app.sqlite'));
-	db = createDb(sqlite);
-	applyMigrations(db, MIGRATIONS_FOLDER);
+	({ dir, sqlite, db } = fileDb('sauna-block-'));
 });
 
 afterEach(() => {
-	sqlite.close();
-	rmSync(dir, { recursive: true, force: true });
+	removeFileDb({ dir, sqlite });
 });
 
-let n = 0;
 /** A booking written directly, with an optional last-told notice and keybox row; returns its id. */
 const insertBooking = (
 	start: string,
 	name: string,
 	over: { lastTold?: string | null; keybox?: string | null; createdAt?: string } = {}
 ) => {
-	const id = Number(
-		sqlite
-			.prepare(
-				"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, public_id, submit_token, name, last_told_notice) values (?, 60, 15, ?, 1, 2, 'de', ?, ?, ?, ?)"
-			)
-			.run(start, over.createdAt ?? '2027-01-07T10:00:00Z', `PB${++n}`, `TB${n}`, name, over.lastTold ?? null).lastInsertRowid
-	);
+	const id = insertBookingRow(sqlite, { start, createdAt: over.createdAt, name, lastTold: over.lastTold });
 	if (over.keybox) {
 		sqlite
 			.prepare("insert into outbox (booking_id, kind, state, due_at, claimed_at) values (?, 'keybox', ?, '2027-01-10T18:00:00Z', ?)")
@@ -65,7 +50,7 @@ const insertBooking = (
 	return id;
 };
 const insertBlock = (start: string, end: string, reason = 'cleaning') =>
-	Number(sqlite.prepare('insert into block (start_at, end_at, reason) values (?, ?, ?)').run(start, end, reason).lastInsertRowid);
+	insertBlockRow(sqlite, start, end, reason);
 const blocks = () => sqlite.prepare('select start_at, end_at, reason from block order by id').all();
 const heatRows = (bookingId: number) =>
 	sqlite.prepare("select * from outbox where booking_id = ? and kind = 'heat_change' order by id").all(bookingId) as Record<string, unknown>[];

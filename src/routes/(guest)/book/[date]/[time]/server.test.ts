@@ -19,16 +19,7 @@ vi.mock('#lib/paraglide/runtime.js', async (importOriginal) => ({
 	getLocale: () => clock.locale
 }));
 
-vi.mock('#lib/server/env.ts', () => ({
-	getEnv: () => ({
-		production: false,
-		databasePath: ':memory:',
-		guestKeySecret: 'test-only',
-		mailTransport: 'sink',
-		smtp: null,
-		devNow: clock.now
-	})
-}));
+vi.mock('#lib/server/env.ts', async () => (await import('#lib/server/test/env.ts')).mockEnv(() => clock.now));
 
 beforeAll(() => {
 	applyMigrations();
