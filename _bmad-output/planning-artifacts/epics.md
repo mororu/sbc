@@ -1817,6 +1817,45 @@ So that the operators keep my data no longer than the privacy statement promises
 
 The app runs on its own Infomaniak VPS behind Caddy with HTTPS, is built on the box without endangering the running app, sends authenticated email from sauna-luegisee.ch, is backed up nightly to Swiss Backup with a tested restore that includes the env secrets, and is hardened so it can sit idle for months and come back on its own. A launch readiness check makes sure no setting or operator text is still missing or at its placeholder before guests are let in. No FR is delivered directly; this epic makes Epics 1–4 reachable by real guests and keeps their data safe (NFR-5, NFR-6, NFR-7, NFR-8, NFR-9).
 
+### Story 5.6: Launch groundwork: documents, test fixtures and browser tests (retro P8)
+
+As an operator,
+I want the planning documents to match the app, and the key flows to be tested in a real browser,
+So that we launch on documents we can trust and notice a broken booking before a guest does.
+
+**Runs first in Epic 5, before Story 5.1.** Added after the Epic 4 retrospective (2026-11-28, action item P10): the pass P8 was decided for "before Epic 4" and skipped. It is numbered 5.6 so that references to Stories 5.1–5.5 stay valid. It covers the retro items S1–S6, A10 and P3; their full text is in `sprint-status.yaml` and the retros.
+
+**Acceptance Criteria:**
+
+**Given** the reconciliation items S1, S2, S4, S5 and S6
+**When** the spine and the epics are compared with the code
+**Then** each listed point is either brought in line with the as-built app or recorded as a deliberate deviation with its source, and each item's status is updated
+**And** no accepted behavior of the app changes in this pass; a point where the code looks wrong becomes a deferred-work entry or a question to the user, not a silent edit (S1, S2, S4–S6)
+
+**Given** the sections "Drafted copy for operator review" in the README
+**When** the pass is done
+**Then** every drafted string stands once in one list in EXPERIENCE.md or the epics' "Copy not yet in the UX catalogue", with its key, DE and EN, for the operators to review, and the README only links to it (S3)
+
+**Given** `npm run db:fixtures` with `DEV_NOW` set
+**When** it runs
+**Then** the fixture bookings have `created_at` values in line with `DEV_NOW`, and the fixture day offers at least one free hot start time (A10)
+
+**Given** the local `insertBooking` helpers, settings literals and env mocks copied across test files
+**When** the shared test fixture module exists
+**Then** those tests use it, the number of tests does not drop, and no test's expectation changes (A10)
+
+**Given** a browser test suite with its own npm script, running against a built app with a temporary database, a fixed clock and the local mail sink
+**When** it runs on the dev machine
+**Then** it covers at least: a guest books a start time and sees the confirmation, also in English and at 360 px; an admin signs in, deletes a booking through the impact dialog (focus starts on Abbrechen, Esc cancels, focus returns); an admin works a call-list entry with "Angerufen", and focus moves on
+**And** it reads no production data, sends no real mail, and needs no service outside the machine
+**And** the tool (Playwright unless the user decides otherwise) is confirmed by the user before it is added as a dev dependency (P3)
+
+**Given** the whole pass
+**When** it is finished
+**Then** `npm test`, `check`, `lint`, `build` and the browser tests are clean, the README explains how to run the browser tests, and Story 5.5's launch steps name them
+
+**Covers:** NFR-1, NFR-10; retro S1–S6, A10, P3, P8, P10
+
 ### Story 5.1: The app runs on the VPS behind Caddy with HTTPS
 
 As an operator,
