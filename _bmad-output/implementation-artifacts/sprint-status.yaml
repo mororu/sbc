@@ -349,7 +349,7 @@ action_items:
     action: "D1: Close the Epic 4 test gaps: a later block on an earlier day, a blank
       email, the worker guest-key secret against the real HMAC"
     owner: "dev"
-    status: in-progress
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-11-28.md"
   - id: "epic-4-retro-item-39-d2-amend-story-6-2-to-count-used-time-pe"
     epic: 4
