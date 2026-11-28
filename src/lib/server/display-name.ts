@@ -1,6 +1,7 @@
 // The guest's full name as a heading or row text in the admin views (Story 3.9, retro D5): the day
 // rows and the detail, the admin home, the call list and the reply reminders, with one fallback for
-// a name that is erased (null) or blank. The delete dialog keeps its own no-name sentence, and the
+// a name that is erased (null) or blank. The day rows and
+// the detail show "gelöscht" for an erased name instead (Story 4.2). The delete dialog keeps its own no-name sentence, and the
 // first-name helpers (`firstName`) are separate.
 import { m } from '#lib/paraglide/messages.js';
 import type { Locale } from '#lib/time/index.ts';

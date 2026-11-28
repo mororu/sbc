@@ -105,6 +105,30 @@ describe('tick', () => {
 		expect(jobLines).toHaveLength(1);
 	});
 
+	it('purges after the snapshot, so a catch-up keeps the guest key, and logs the count only (Story 4.2)', async () => {
+		book();
+		const late = '2027-09-01T10:00:00Z';
+		await tick({ ...deps(), now: () => late });
+		expect(jobLines).toEqual(['[worker] analytics bookings=1 days=112', '[worker] purge bookings=1']);
+		expect(sqlite.prepare('select name, email, mobile from booking').get()).toEqual({ name: null, email: null, mobile: null });
+		expect(sqlite.prepare('select length(guest_key) as n from analytics_booking').get()).toEqual({ n: 64 });
+		await tick({ ...deps(), now: () => late });
+		expect(jobLines).toHaveLength(2);
+	});
+
+	it('purges even when the snapshot fails, and goes on when the purge fails (Story 4.2)', async () => {
+		book();
+		sqlite.exec('drop table analytics_day');
+		sqlite.exec("create trigger no_purge before update of email on booking begin select raise(abort, 'nope'); end");
+		const late = { ...deps(), now: () => '2027-09-01T10:00:00Z' };
+		await tick(late);
+		expect(jobLines).toEqual(['[worker] analytics failed: SQLITE_ERROR', '[worker] purge failed: SQLITE_CONSTRAINT_TRIGGER']);
+		expect(sqlite.prepare('select beat_at from worker_heartbeat').get()).toEqual({ beat_at: '2027-09-01T10:00:00Z' });
+		sqlite.exec('drop trigger no_purge');
+		await tick(late);
+		expect(jobLines.at(-1)).toBe('[worker] purge bookings=1');
+	});
+
 	it('records the heartbeat when the snapshot fails (Story 4.1)', async () => {
 		sqlite.exec('drop table analytics_day');
 		await tick(deps());

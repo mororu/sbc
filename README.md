@@ -792,6 +792,22 @@ On every tick, after the outbox drain, the worker runs `snapshotAnalytics` (`src
 - **Guest key** (AD-22, `src/lib/server/guest-key.ts`): HMAC-SHA256 of the trimmed, lowercased email with `GUEST_KEY_SECRET`. The secret must never change. The key is null only when the email was already erased at snapshot time.
 - **Failures**: the job runs also when the drain failed. An error is logged as `[worker] analytics failed: <code>` and does not hold back the heartbeat, which is about mail. A successful run logs counts only.
 
+## Contact data purge (Story 4.2)
+
+On every tick, after the analytics snapshot, the worker runs `purgeContacts` (`src/lib/server/commands/purge-contacts.ts`, FR-28, AD-25): every booking, deleted ones included, whose purge date has come gets `name`, `email` and `mobile` set to NULL; nothing else changes.
+
+- **Rule** (`src/lib/domain/retention.ts`): the later of the booking's Zurich day and its season's current end, plus 30 days, due from local midnight. A season ending 31 March is purged from 30 April. Extending a season moves the date; a booking behind a shortened season counts from its own day.
+- **Catch-up**: overdue bookings are purged on the first tick after downtime; purged ones are skipped. The purge runs even when the snapshot failed. The log holds the count only (`[worker] purge bookings=3`), an error its code.
+- **Reply reminders** of purged deleted bookings disappear, because they need an email.
+- **Admin views**: an erased (NULL) name, email or mobile shows `admin_contact_erased` in the day rows, the table and the detail, without a link. A blank value keeps "(ohne Name)" or "–".
+- **Backups** still hold purged data until they expire (Story 5.3).
+
+### Drafted copy for operator review (Story 4.2)
+
+| Key | DE | EN |
+| --- | --- | --- |
+| `admin_contact_erased` (a purged name, email or mobile) | gelöscht | deleted |
+
 ## Scaffold decisions
 
 1. **Instants are UTC ISO 8601 text** with seconds and `Z`, e.g. `2027-01-12T17:00:00Z`, everywhere, including the notice JSON. It is readable in the database and in logs, sorts correctly as text, and round-trips through Temporal without loss. Wall-clock dates in URLs stay `yyyy-mm-dd`, times `hhmm`.

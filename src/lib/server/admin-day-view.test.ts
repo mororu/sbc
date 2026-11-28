@@ -304,12 +304,22 @@ describe('buildAdminBookingView', () => {
 		expect(buildAdminBookingView(booking({ name: '  ' }), context()).details[0]).toEqual({ term: 'Name', value: '(ohne Name)', href: null });
 	});
 
-	it('shows a dash for erased contact data, without a link', () => {
+	it('shows "gelöscht" / "deleted" for erased contact data, without a link (Story 4.2)', () => {
+		const erased = { name: null, email: null, mobile: null };
+		expect(buildAdminRow(booking(erased), context())).toMatchObject({
+			name: 'gelöscht',
+			email: null,
+			mobile: null,
+			emailText: 'gelöscht',
+			mobileText: 'gelöscht'
+		});
+		const en = buildAdminBookingView(booking(erased), context({ locale: 'en' }));
+		expect(en.details.slice(0, 3).map((d) => [d.value, d.href])).toEqual([['deleted', null], ['deleted', null], ['deleted', null]]);
 		const v = buildAdminBookingView(booking({ name: null, email: null, mobile: null }), context());
 		expect(v.details.slice(0, 3)).toEqual([
-			{ term: 'Name', value: '(ohne Name)', href: null },
-			{ term: 'E-Mail', value: '–', href: null },
-			{ term: 'Handy', value: '–', href: null }
+			{ term: 'Name', value: 'gelöscht', href: null },
+			{ term: 'E-Mail', value: 'gelöscht', href: null },
+			{ term: 'Handy', value: 'gelöscht', href: null }
 		]);
 	});
 });

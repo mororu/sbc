@@ -6,7 +6,9 @@
 // only after the current one has finished.
 // The scheduled jobs (AD-5, AD-12) run whether or not the drain succeeded, each catching and logging
 // its own error, and a failed job does not hold back the heartbeat (which is about mail):
-// - the analytics snapshot (Story 4.1).
+// - the analytics snapshot (Story 4.1);
+// - the contact purge (Story 4.2), after it, so a record caught up in the same tick still gets its
+//   guest key. It runs even when the snapshot failed: the retention promise comes first.
 // Both are idempotent and log counts only.
 // The heartbeat row says two things (`workerHealth`, Story 2.5):
 // - `beat_at` is the last tick whose drain did not throw, so an old one flags a worker that has
@@ -25,6 +27,7 @@
 import {
 	cancelInFlightOfDeleted,
 	claimDueRow,
+	purgeContacts,
 	recordHeartbeat,
 	recordSendOutcome,
 	releaseHeldKeybox,
@@ -214,6 +217,12 @@ function runJobs(ctx: Context, at: Instant): void {
 		}
 	} catch (error) {
 		ctx.log(`[worker] analytics failed: ${errorCode(error)}`);
+	}
+	try {
+		const { purged } = purgeContacts({ now: at, db: ctx.db });
+		if (purged > 0) ctx.log(`[worker] purge bookings=${purged}`);
+	} catch (error) {
+		ctx.log(`[worker] purge failed: ${errorCode(error)}`);
 	}
 }
 

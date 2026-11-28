@@ -70,7 +70,7 @@ development_status:
 
   epic-4: in-progress
   4-1-an-anonymous-analytics-record-is-kept-for-every-booking: in-progress
-  4-2-personal-data-is-purged-automatically: backlog
+  4-2-personal-data-is-purged-automatically: in-progress
   epic-4-retrospective: optional
 
   epic-5: backlog
