@@ -108,3 +108,12 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-1-anonymous-analytics-record.md`
   summary: A persistently failing analytics snapshot or purge shows only in the server log; consider an admin-home warning, at the latest with the launch readiness check (Story 5.5).
   evidence: Epic 4 review: the heartbeat is about mail, so the admin home stays green, while guest keys are lost for good once the purge has run.
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-6-launch-groundwork.md`
+  summary: AD-11 and the epics (cookies and client storage; Story 1.7) say `sessionStorage` holds only the guest form details, but since Story 1.10 it also holds the pending submit (form path and token).
+  evidence: Seen during the Story 5.6 reconciliation, not on its lists; `src/lib/day-nav.ts` `writePending`, Story 1.10's criteria and the README already describe it.
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-6-launch-groundwork.md`
+  summary: A comment in `src/lib/domain/outbox.ts` (`IN_FLIGHT_TIMEOUT_MIN`) still says "boot returns it to `pending`"; stale claims are released on every tick.
+  evidence: Story 5.6 reconciliation of AD-23 (S4); no app code may change in that story, so the comment was left.
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-6-launch-groundwork.md`
+  summary: Three drafted email lines differ from the EXPERIENCE.md catalogue (`mail_notice_may_change`, `mail_heat_now_cold`, `mail_heat_later_earliest`); the operators decide which wording stays.
+  evidence: Story 5.6 copy list (S3), marked in the Note column; the first one was already an Epic 2 retro observation.

@@ -60,12 +60,12 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `scripts/dev-fixtures.ts` (+ test) -- follow `DEV_NOW`, free hot time -- A10.
-- [ ] `src/lib/server/test/*` (new, test-only) and the test files -- shared database, booking, block, settings and env fixtures -- A10.
-- [ ] `vite.config.ts`, `package.json`, `browser/*` (new) -- browser-test mode, script, three flows -- P3.
-- [ ] `ARCHITECTURE-SPINE.md`, `epics.md`, specs 2.1, 2.2 and 2.4 -- S1, S2, S4–S6.
-- [ ] `README.md`, `epics.md` -- one copy list -- S3; how to run the browser tests; Story 5.5 names them.
-- [ ] `sprint-status.yaml` -- item statuses follow the evidence, `done` only after the merge.
+- [x] `scripts/dev-fixtures.ts` (+ test) -- follow `DEV_NOW`, free hot time -- A10.
+- [x] `src/lib/server/test/*` (new, test-only) and the test files -- shared database, booking, block, settings and env fixtures -- A10.
+- [x] `vite.config.ts`, `package.json`, `browser/*` (new) -- browser-test mode, script, three flows -- P3.
+- [x] `ARCHITECTURE-SPINE.md`, `epics.md`, specs 2.1, 2.2 and 2.4 -- S1, S2, S4–S6.
+- [x] `README.md`, `epics.md` -- one copy list -- S3; how to run the browser tests; Story 5.5 names them.
+- [x] `sprint-status.yaml` -- item statuses follow the evidence, `done` only after the merge.
 
 **Acceptance Criteria:**
 - Given the branch, when `npm test`, `check`, `lint`, `build` and `test:browser` run, then all are clean and every matrix row has a test.
@@ -73,6 +73,83 @@ context:
 - Given the reconciliation lists, when the pass is done, then each point has an outcome in the Spec Change Log.
 
 ## Spec Change Log
+
+**2026-11-28, implementation (no loopback).** Approved from "Ask First": `@playwright/test` (exact version), with `channel: 'chrome'` and no browser download. Nothing else on that list was done. Each point below was checked against the code before editing. "Aligned" means the document was brought in line with the code.
+
+*Reconciliation, S1 (spine)*
+
+| Point | Outcome |
+| --- | --- |
+| View-model modules, `clock`, `ids`, `/lang` in the layer table (Epic 1) | Aligned: layer table, diagram and source tree, from an import scan of `src/`. The table says which rows lint enforces |
+| Mail and `db/queries` import more than the table allows (Epic 2 delta) | Aligned: both import the domain; mail no longer reaches `db/queries` (it uses `notice-text.ts`). The missing lint rule is B4, not in this story |
+| Admin view models, `*-action.ts`, `*-outcome.ts` (Epic 3 delta) | Aligned (layer table); the missing lint rule is C6, not in this story |
+| Rules computed outside the core (Epics 1–3 deltas) | Keybox cutoff already in the domain (A7). The rest is named under the layer table and stays with B5 and C7 |
+| Conflict as a 303 redirect | Aligned: "Form action errors" |
+| Collapse at `>=` (AD-24) | Aligned (user decision, spec 1.6) |
+| Admin contact in the confirmation data (AD-26) | Aligned |
+| Result codes beyond the convention, HTTP mapping (Epic 3 divergence) | Aligned: "Command results" and a new row "HTTP status per result" (see S5) |
+
+*S2 (epics)*
+
+| Point | Outcome |
+| --- | --- |
+| Merged taken rows | Aligned: UX-DR15 and Story 1.4 |
+| The 303 conflict | Aligned: Story 1.7 |
+| Confirmation fields | Aligned: Story 1.8 and the public-data requirement |
+| `kit.paths.origin` wording (1.1) | Aligned: Story 1.1 (builds only), and AD-17, which named `svelte.config.js`. Spec 1.1 already says it outside its frozen block, which was left |
+
+*S3 (copy)*
+
+| Point | Outcome |
+| --- | --- |
+| Drafted strings of 18 README sections | Moved: 221 keys, once each, with DE and EN taken from `messages/`; the README links there. Checked by script: every key exists, none twice |
+| Strings drafted but in no README list | Added: `cold_notice_short` (singular), `booked_heading`, `booked_changed`, the Story 2.1 email lines (8 keys) and `settings_season_start_past` |
+| README rows that are catalogue copy | 8 keys dropped and named in the notes there |
+| README text behind the code | `privacy_tracking_body` lacked its Story 1.10 sentence in one of two rows; now one row, from the code |
+| Needed-strings table (#1–#36) | Kept with its numbers (stories cite them), now pointing to keys; #37 and #38 are not built yet and keep their texts |
+| App wording that differs from EXPERIENCE.md | Recorded, not changed: `mail_notice_may_change`, `mail_heat_now_cold`, `mail_heat_later_earliest` (Note column, deferred work) |
+
+*S4 (Epic 2)*
+
+| Point | Outcome |
+| --- | --- |
+| "2.2–2.3 add no snapshot migration" | Aligned: Story 2.1 criterion; 2.3 added `snapshot_last_told` (0006) |
+| Stale claims released on every tick | Aligned: AD-23, Story 2.1, the outbox requirement, spec 2.1. A code comment still says "boot" (deferred work) |
+| Heartbeat only after a successful drain | Aligned: AD-5, the worker requirement, Story 2.1; `failing_since` added |
+| Held keybox row logged once | Aligned: AD-23, Story 2.2 and spec 2.2's notes; spec 2.2's frozen matrix row stays, with a change-log entry there |
+| Spec 2.2 contradicts itself (blanked instructions) | Fixed: the row goes back to `pending`; the review order was right |
+| AD-23 diagram lacks `in_flight → cancelled` and `in_flight → pending` | Aligned, with their causes; `transient_failure → pending` (held) was missing too |
+| AD-21 keybox clamp | Aligned: AD-21 and Story 2.4 |
+| "Core unit tests for each AD-23 transition" | Accepted deviation: tested on a temporary database in `commands/outbox.test.ts`; AD-19 and Story 2.2 say so (source: Epic 2 retro) |
+| Spec hygiene: boxes of 2.1 and 2.4 | Ticked; the work is in the code |
+| Spec hygiene: 2.4 cites `worker/index.ts:616` | Fixed: names `sendClaimedRow` |
+
+*S5 (Epic 3)*
+
+| Point | Outcome |
+| --- | --- |
+| AD-3 "never `conflict`" (A8) | Aligned (spec 3.3) |
+| AD-20 blank email | Aligned: AD-20, the data-model requirement, Stories 3.1 and 3.4 |
+| AD-21 (b) `warning_overdue` | Aligned: AD-21, Stories 2.4 and 3.6 |
+| Result codes `rate_limited` and `field` | Aligned: "Command results" |
+| HTTP mapping per code | Accepted deviation: no epic-wide rule; the as-built mapping is recorded (source: Epic 3 retro) |
+| Admin view-model layer | Aligned (S1) |
+| Spine header date | Aligned |
+
+*S6 (Epic 4)*
+
+| Point | Outcome |
+| --- | --- |
+| AD-12: `start_kind`, null guest key, JSON clock-time columns | Aligned: AD-12 and the analytics requirement |
+| AD-5: job failure and the heartbeat, jobs after a failed drain | Aligned: AD-5 and the worker requirement |
+| AD-25: calendar days | Aligned as built (spec 4.2), also in Story 4.2. The retro's question whether this reading is intended is still the user's to answer |
+| `secure_delete` | Aligned: AD-25 and the purge requirement |
+
+*Not on the lists.* AD-6 and the debounce requirement now also name the retrying keybox row (Story 2.5), because the AD-23 change depends on it. AD-11 (`sessionStorage`) went to deferred work.
+
+*Fixtures (A10).* The lone cold start moved from 20:00 to 14:00, so the evening after the hot pair stays free. `snapshot-analytics.test.ts` and `clock.test.ts` keep their env mocks, which mean something else; `(guest)/booked/server.test.ts` keeps its raw rows and only shares the env mock; `calendar.test.ts` keeps the settings literal that is its expectation. `db.test.ts`, `set-admin-password.test.ts` and the domain tests' in-memory `booking()` builders are unchanged.
+
+*Browser tests (P3).* Each test runs its own server on port 0 rather than one for the run, so tests cannot disturb each other. adapter-node takes the scheme from a header without a fixed origin, so the tests send `x-forwarded-proto: http` (`PROTOCOL_HEADER`). Each flow was broken on purpose and its test failed; the first version of the focus-return check did not fail (the browser itself returns the focus before the page's handler runs), so it now waits for the dialog's close handler.
 
 ## Design Notes
 

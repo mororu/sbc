@@ -61,26 +61,26 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `src/lib/server/db/schema.ts` + `migrations/0004_*` -- add `outbox` and `worker_heartbeat`. `outbox` columns: `id`, `booking_id` FK, `kind`, `state`, `due_at`, `claimed_at`, `attempts` int default 0, `snapshot_notice`, `snapshot_keybox_code`, `snapshot_locale`, `snapshot_urgent` (int bool), `reason`, `outcome_at`, with CHECKs and an index on `(state, due_at)`. `worker_heartbeat`: `id = 1`, `beat_at`. Export `OUTBOX_KINDS`, `OUTBOX_STATES` -- one migration for the whole epic.
-- [ ] `src/lib/domain/outbox.ts` (+ test, barrel) -- pure: `KIND_ORDER`, `IN_FLIGHT_TIMEOUT_MIN = 10`, `retryAt(attempts, now)` with backoff 1, 2, 5, 10, then 15 min, and `isStale(claimedAt, now)` -- the worker-owned timings, unit-tested with an explicit `now`.
-- [ ] `src/lib/server/commands/create-booking.ts` -- insert the confirmation row in the same transaction -- AC 2.
-- [ ] `src/lib/server/commands/outbox.ts` (+ test, barrel) -- four commands, each its own tx:
+- [x] `src/lib/server/db/schema.ts` + `migrations/0004_*` -- add `outbox` and `worker_heartbeat`. `outbox` columns: `id`, `booking_id` FK, `kind`, `state`, `due_at`, `claimed_at`, `attempts` int default 0, `snapshot_notice`, `snapshot_keybox_code`, `snapshot_locale`, `snapshot_urgent` (int bool), `reason`, `outcome_at`, with CHECKs and an index on `(state, due_at)`. `worker_heartbeat`: `id = 1`, `beat_at`. Export `OUTBOX_KINDS`, `OUTBOX_STATES` -- one migration for the whole epic.
+- [x] `src/lib/domain/outbox.ts` (+ test, barrel) -- pure: `KIND_ORDER`, `IN_FLIGHT_TIMEOUT_MIN = 10`, `retryAt(attempts, now)` with backoff 1, 2, 5, 10, then 15 min, and `isStale(claimedAt, now)` -- the worker-owned timings, unit-tested with an explicit `now`.
+- [x] `src/lib/server/commands/create-booking.ts` -- insert the confirmation row in the same transaction -- AC 2.
+- [x] `src/lib/server/commands/outbox.ts` (+ test, barrel) -- four commands, each its own tx:
   - `releaseStaleClaims`
   - `claimDueRow`: expire, cancel deleted, then claim the first due row of a sendable kind (only `confirmation` for now), ordered by `due_at`, kind, id.
   - `recordSendOutcome(id, outcome, reason)`
   - `recordHeartbeat`
 
   Each takes `{ now, db }` options like `createBooking`, and the test covers every matrix row.
-- [ ] `src/lib/server/db/queries/outbox.ts` -- `getSendData(rowId)`: recipient email, start, duration, party size, `createdAt`, admin contact. These are immutable booking facts plus the address, read at send time.
-- [ ] `src/lib/server/mail/` -- three parts:
+- [x] `src/lib/server/db/queries/outbox.ts` -- `getSendData(rowId)`: recipient email, start, duration, party size, `createdAt`, admin contact. These are immutable booking facts plus the address, read at send time.
+- [x] `src/lib/server/mail/` -- three parts:
   - `layout.ts`: blocks → `{ subject, html, text }`, satisfying every format rule in the epic context's UX section.
   - `confirmation.ts`: pure, takes the snapshot + send data + `claimedAt`.
   - `transport.ts`: `createMailer(env)` → `send(message) → { outcome, smtpCode, reason }`, plus a pure `classifySendError`. Production is SMTP 587 with `requireTLS`, From `{ name: 'Sauna Luegisee', address: MAIL_FROM }`, `Reply-To` the admin contact, and `Content-Language` set. The sink is nodemailer `streamTransport`, writing `<rowId>-<kind>.eml` to `dirname(DATABASE_PATH)/mail-sink/`.
 
   Tests cover subjects DE/EN, plain/HTML parity, `lang`/meta, and `classifySendError`.
-- [ ] `src/lib/server/worker/index.ts` -- `startWorker()` behind a `globalThis` symbol guard. On start it calls `releaseStaleClaims` once. The loop is a `setTimeout` chain of about 60 s, unref'd, with the next tick scheduled in `finally`. `tick()` claims until `none`, sends each row, records the outcome and logs one line, then records the heartbeat. Any error is caught and logged.
-- [ ] `src/hooks.server.ts` -- `init`: `applyMigrations(); if (!building) startWorker();`.
-- [ ] `messages/de.json`, `messages/en.json` -- add `mail_*` keys:
+- [x] `src/lib/server/worker/index.ts` -- `startWorker()` behind a `globalThis` symbol guard. It calls `releaseStaleClaims` on every tick (changed from "once on start"; Story 5.6, retro S4). The loop is a `setTimeout` chain of about 60 s, unref'd, with the next tick scheduled in `finally`. `tick()` claims until `none`, sends each row, records the outcome and logs one line, then records the heartbeat. Any error is caught and logged.
+- [x] `src/hooks.server.ts` -- `init`: `applyMigrations(); if (!building) startWorker();`.
+- [x] `messages/de.json`, `messages/en.json` -- add `mail_*` keys:
   - the subject
   - the detail labels: date, start, duration, people
   - the notice-may-change line
