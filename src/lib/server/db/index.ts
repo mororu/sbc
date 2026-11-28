@@ -24,6 +24,8 @@ export function openDatabase(path: string): Database.Database {
 	}
 	sqlite.pragma(`busy_timeout = ${BUSY_TIMEOUT_MS}`);
 	sqlite.pragma('foreign_keys = ON');
+	// Erased contact data (FR-28, Story 4.2) is overwritten with zeros, not just unlinked.
+	sqlite.pragma('secure_delete = ON');
 	return sqlite;
 }
 

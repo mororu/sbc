@@ -83,14 +83,18 @@ export type AdminRow = {
 	/** "17:15–18:15" */
 	time: string;
 	datetime: Instant;
-	/** "Tom Brunner" ("(ohne Name)" once erased). */
+	/** "Tom Brunner"; "gelöscht" once erased, "(ohne Name)" when blank. */
 	name: string;
 	/** "2 Personen" */
 	party: string;
 	/** The party size as a number, for the table. */
 	partySize: number;
+	/** For the links; null when erased or blank. */
 	email: string | null;
 	mobile: string | null;
+	/** What the contact cells show: the value, "gelöscht" once erased (Story 4.2), "–" when blank. */
+	emailText: string;
+	mobileText: string;
 	/** The notice it has now, or null when it cannot be derived. */
 	notice: AdminNotice | null;
 	/** The notice the guest was last told, or null when none is stored. */
@@ -142,6 +146,10 @@ export function isFlagged(booking: { start: Instant; durationMin: number }, cont
 
 const blankToNull = (value: string | null): string | null => (value && value.trim() ? value : null);
 
+/** A contact value as text: erased (null) is "gelöscht" / "deleted", blank a dash. */
+const contactText = (value: string | null, locale: Locale): string =>
+	value === null ? m.admin_contact_erased({}, { locale }) : (blankToNull(value) ?? '–');
+
 /** `tel:` href for a stored mobile: only `+` and digits. */
 export const telHref = (mobile: string) => `tel:${mobile.replace(/[^+0-9]/g, '')}`;
 
@@ -161,11 +169,13 @@ export function buildAdminRow(booking: AdminBooking, context: AdminRowContext): 
 		href: adminBookingHref(booking.id),
 		time: `${formatTime(booking.start)}–${formatTime(end)}`,
 		datetime: booking.start,
-		name: displayName(booking.name, locale),
+		name: booking.name === null ? m.admin_contact_erased({}, { locale }) : displayName(booking.name, locale),
 		party: m.booked_people({ count: booking.partySize }, { locale }),
 		partySize: booking.partySize,
 		email: blankToNull(booking.email),
 		mobile: blankToNull(booking.mobile),
+		emailText: contactText(booking.email, locale),
+		mobileText: contactText(booking.mobile, locale),
 		notice: adminNotice(booking.current, booking.start, now, locale),
 		lastTold: adminNotice(booking.lastTold, booking.start, now, locale),
 		changed,
@@ -575,12 +585,12 @@ export function buildAdminBookingView(
 			{ term: m.admin_term_name({}, { locale }), value: row.name, href: null },
 			{
 				term: m.admin_term_email({}, { locale }),
-				value: row.email ?? dash,
+				value: row.emailText,
 				href: row.email ? mailtoHref(row.email) : null
 			},
 			{
 				term: m.admin_term_mobile({}, { locale }),
-				value: row.mobile ?? dash,
+				value: row.mobileText,
 				href: row.mobile ? telHref(row.mobile) : null
 			},
 			{ term: m.admin_term_people({}, { locale }), value: String(booking.partySize), href: null },

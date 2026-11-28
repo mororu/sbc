@@ -462,6 +462,18 @@ describe('admin day view', () => {
 		const headers = [...body.matchAll(/<th scope="col"[^>]*>(.*?)<\/th>/g)].map((h) => h[1]);
 		expect(headers).toEqual(['Zeit', 'Name', 'Personen', 'E-Mail', 'Handy', 'Hinweis jetzt', 'Zuletzt gesagt', 'Code verschickt']);
 		expect(body).toContain('tom@example.ch');
+		expect(body).toMatch(/<td class="contact num[^"]*">\+41/);
+	});
+
+	it('shows "gelöscht" in the row, the table cells and the detail for a purged booking, without links (Story 4.2)', () => {
+		const purged = booking({ name: null, email: null, mobile: null });
+		const { body } = page([purged]);
+		expect(body).toContain('gelöscht · 2 Personen');
+		const cells = [...body.matchAll(/<td[^>]*>(.*?)<\/td>/gs)].map((c) => c[1].trim());
+		expect(cells.filter((c) => c === 'gelöscht')).toHaveLength(3);
+		const detail = render(BookingPage, { props: { data: { view: buildAdminBookingView(purged, context) } } as never }).body;
+		expect(detail.match(/gelöscht/g)).toHaveLength(3);
+		for (const html of [body, detail]) expect(html).not.toMatch(/href="(mailto|tel):/);
 	});
 
 	it('shows the old-code tag instead of the code', () => {

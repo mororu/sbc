@@ -302,6 +302,7 @@
 	"admin_keybox_none": "none planned",
 	"admin_duration": "{minutes} minutes",
 	"admin_no_name": "(no name)",
+	"admin_contact_erased": "deleted",
 	"admin_notice_none": "not stored",
 	"admin_booking_title": "Booking {date}, {time}",
 	"admin_started": "Already started.",

@@ -58,8 +58,8 @@
 				<th class="time" scope="row"><a class="stretch" href={row.href}><time datetime={row.datetime}>{row.time}</time></a></th>
 				<td>{row.name}</td>
 				<td class="num">{row.partySize}</td>
-				<td class="contact">{row.email ?? '–'}</td>
-				<td class="contact num">{row.mobile ?? '–'}</td>
+				<td class="contact">{row.emailText}</td>
+				<td class="contact num">{row.mobileText}</td>
 				<td>
 					<span class="cell">
 						{@render state(row.notice)}
