@@ -75,6 +75,7 @@ development_status:
 
   epic-5: in-progress
   5-6-launch-groundwork-documents-test-fixtures-and-browser-tests: done
+  5-7-the-app-carries-the-lueg-i-see-sauna-brand: backlog
   5-1-the-app-runs-on-the-vps-behind-caddy-with-https: backlog
   5-2-emails-reach-mailboxes-from-sauna-luegisee-ch: backlog
   5-3-nightly-backups-go-to-swiss-backup-with-a-tested-restore: backlog

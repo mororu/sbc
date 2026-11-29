@@ -2111,6 +2111,38 @@ So that we launch on documents we can trust and notice a broken booking before a
 
 **Covers:** NFR-1, NFR-10; retro S1–S6, A10, P3, P8, P10
 
+### Story 5.7: The app carries the Lueg i See Sauna brand on buchen.luegiseesauna.ch
+
+As a guest,
+I want the booking app to look and sound like the sauna's website and live next to it,
+So that I recognise the place I book and find my way there.
+
+**Runs before Story 5.1.** Added on 2026-11-29 after the user's decision: the app goes live on `buchen.luegiseesauna.ch`, on the VPS that already serves the website `luegiseesauna.ch`. The content is the local branch `chore/brand-domain-ci` (`9a3aad9`, 2026-11-15), brought up to date.
+
+**Acceptance Criteria:**
+
+**Given** a production build
+**When** it is made
+**Then** `kit.paths.origin` is `https://buchen.luegiseesauna.ch` and the browser-test mode still omits it
+
+**Given** any page or email in German or English
+**When** it renders
+**Then** the name is "Lueg i See Sauna", pages show the logo in the header, the new favicons and the Manrope font from the app's own origin, and nothing is requested from another host
+
+**Given** the styleguide palette in light and dark mode
+**When** the contrast tests run
+**Then** every text role reaches 4.5:1 and every control boundary 3:1, and heat states are still never shown by colour alone
+
+**Given** a confirmation email
+**When** it is sent
+**Then** it also holds the operators' visit information (location, what to bring, rules outside) in the booking's language, and no keybox or gate code
+
+**Given** the planning documents
+**When** the story is done
+**Then** the PRD, the spine, the epics, DESIGN.md and EXPERIENCE.md name the new brand and domain, AD-17 and Story 5.1 describe one VPS and one Caddy for website and app, and Story 5.2 uses `luegiseesauna.ch`
+
+**Covers:** NFR-1, NFR-7, NFR-8, NFR-10, AD-11, AD-17, UX-DR1, UX-DR2, UX-DR3
+
 ### Story 5.1: The app runs on the VPS behind Caddy with HTTPS
 
 As an operator,
