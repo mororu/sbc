@@ -57,11 +57,11 @@ context: []
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Cherry-pick and resolve -- app, assets, tests.
-- [ ] `browser/*`, `scripts/*`, tests and README sections added since -- name and origin.
-- [ ] `browser/guest.spec.ts` -- title, logo, font from the own origin, header at 320 px.
-- [ ] `mail.test.ts` -- visit information per locale, no code, signature in every kind.
-- [ ] PRD, spine, epics, DESIGN.md, EXPERIENCE.md -- brand, domain, AD-17, Stories 5.1 and 5.2, copy list.
+- [x] Cherry-pick and resolve -- app, assets, tests.
+- [x] `browser/*`, `scripts/*`, tests and README sections added since -- name and origin.
+- [x] `browser/guest.spec.ts` -- title, logo, font from the own origin, header at 320 px.
+- [x] `mail.test.ts` -- visit information per locale, no code, signature in every kind.
+- [x] PRD, spine, epics, DESIGN.md, EXPERIENCE.md -- brand, domain, AD-17, Stories 5.1 and 5.2, copy list.
 
 **Acceptance Criteria:**
 - Given `npm test`, `check`, `lint`, `build` and `test:browser`, when they run, then all are clean and every matrix row has a test.

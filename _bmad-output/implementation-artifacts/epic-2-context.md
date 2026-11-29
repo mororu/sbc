@@ -72,7 +72,7 @@ Every booking gets a confirmation email. The keybox email arrives at the 24-hour
   - `multipart/alternative`, with a complete `text/plain` part that has the same content in the same order as the HTML.
   - The HTML root has `lang` (`de-CH`/`en`), the `Content-Language` header matches it, and `<meta name="color-scheme" content="light dark">` is set.
   - No wrapper background colours. Wherever a colour is set, text and background are set together.
-  - No images or tracking pixels. The admin contact is a `mailto:` link, any phone a `tel:+41…` link. Signed "Lueg i See Sauna".
+  - No images or tracking pixels. The admin contact is a `mailto:` link, any phone a `tel:+41…` link. Signed with the operators' two lines (`mail_signature`).
 - **Keybox code:** comes first, as real text in a heading with spaced digits ("Code: 4 7 1 1").
 - **Subjects (DE examples):** "Gebucht: Lueg i See Sauna, Di 12. Januar, 18:00" · "Schlüsselcode für Di 12. Januar, 18:00" · "Gute Nachricht: Sa 16. Januar, 18:30 ist schon heiss" · "Wichtig: Kaltstart Sa 16. Januar, 18:30, komm zwischen 17:50 und 18:00" · "Wichtig: neue Ankunftszeit für …".
 - **Copy:** the notice wording reuses the Epic 1 heat-state messages, so the guest reads the same message from day view to email. Some strings are not in the UX catalogue yet:

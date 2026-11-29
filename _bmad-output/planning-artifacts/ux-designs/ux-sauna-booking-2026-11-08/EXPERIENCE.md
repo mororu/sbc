@@ -411,7 +411,7 @@ Mirrors PRD §3.3 by id and names. Examples use a 15-minute changeover and a 30�
 
 ## Inspiration & Anti-patterns
 
-- **Picked: palette Lärche** ([`mockups/color-themes.html`](mockups/color-themes.html), variation 2): warm, oiled larch wood, light and dark.
+- **Picked: the Lueg i See Sauna styleguide palette and Manrope** (2026-11-15, shared with the website), light and dark. They replaced the first pick, palette Lärche ([`mockups/color-themes.html`](mockups/color-themes.html), variation 2), and the system font; the mocks still show the first pick.
 - **Picked: direction Fjord** ([`mockups/directions.html`](mockups/directions.html), direction B): calm Nordic minimal. Light large times, small spaced capitals for state, hairlines, 3px corners, date strip with underline, segmented controls, bordered start-time rows. Its three screens (day view, booking form, confirmation) are the composition reference for those surfaces.
 - **Rejected directions:** *Stube* (warm and handmade, heavier), *Fahrplan* (bold signage), *Liste* (compact list). Also the other palettes: Glut, Dämmerung, Lehm, Nordisch.
 - **Known wrong in the guest mocks (do not copy):**

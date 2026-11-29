@@ -31,10 +31,10 @@ npm run dev
 
 ## Browser tests
 
-`npm run test:browser` tests the key flows in a real browser (Playwright, Chromium only, at 360 px and 1280 px): a guest books in German and in English, a stale offer, an admin deletes a booking through the impact dialog, an admin works the call list. It takes a little over a minute, because the confirmation mail goes out with the worker's next tick.
+`npm run test:browser` tests the key flows in a real browser (Playwright, Chromium only, at 360 px and 1280 px): a guest books in German and in English, a stale offer, an admin deletes a booking through the impact dialog, an admin works the call list, and the brand (titles, logo, favicons, font from the own origin, the header at 320 px). It takes a little over a minute, because the confirmation mail goes out with the worker's next tick.
 
 - **Needs:** Google Chrome installed on the machine. The tests use it through Playwright's `channel: 'chrome'`; no browser is ever downloaded. Install the packages with `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci` to be sure.
-- **Build:** the script first removes `build-browser/`, so it can never test an old build, and then runs `vite build --mode browser`, which writes to `build-browser/` and leaves out `kit.paths.origin`, so form posts from localhost pass the CSRF check. Only this mode does that: every other build keeps `https://sauna-luegisee.ch` (`scripts/vite-config.test.ts`). `build-browser/` is ignored by git and must never be deployed.
+- **Build:** the script first removes `build-browser/`, so it can never test an old build, and then runs `vite build --mode browser`, which writes to `build-browser/` and leaves out `kit.paths.origin`, so form posts from localhost pass the CSRF check. Only this mode does that: every other build keeps `https://buchen.luegiseesauna.ch` (`scripts/vite-config.test.ts`). `build-browser/` is ignored by git and must never be deployed.
 - **Isolation:** every test starts its own server (`browser/app.ts`) on a free port, with its own temp folder (database and mail sink), `DEV_NOW` 2027-01-12T09:00:00Z, a fixed small env and an admin password generated for that run. It reads no production data and sends no real mail, and a request to any other host fails the test. The folder is removed afterwards, also when the server does not start; the failure then shows the server log. After a failed test, screenshots are in `browser/results/`.
 - One test or one size: `npx playwright test --config browser/playwright.config.ts -g "call list" --project phone-360` (uses the last build).
 
@@ -90,7 +90,7 @@ Computed by `src/lib/styles/tokens.test.ts` from `tokens.css` (WCAG 2.x relative
 
 ### Keybox instructions: draft for the settings
 
-The keybox email takes its access and return instructions from the settings `keybox_instructions_de` and `keybox_instructions_en` (Story 2.2; edited in the admin settings once Epic 3 is built). Without them the keybox email is not sent. Drafted from the operators' confirmation text of 2026-11-15. The gate code is **not** in the repository: the operators type it into the settings text where it says `[Code]`. The keybox code has its own setting.
+The keybox email takes its access and return instructions from the settings `keybox_instructions_de` and `keybox_instructions_en` (Story 2.2; edited on `/admin/settings`). Without them the keybox email is not sent. Drafted from the operators' confirmation text of 2026-11-15. The gate code is **not** in the repository: the operators type it into the settings text where it says `[Code]`. The keybox code has its own setting.
 
 DE:
 
@@ -293,7 +293,7 @@ Each slot has two messages in `messages/de.json` and `messages/en.json`: `{slot}
 
 - `src/routes/(guest)/[...path]/+page.server.ts` throws a 404 for any path no other route matches, so it renders `(guest)/+error.svelte` inside the guest shell (header, footer with the contact) in DE and EN instead of SvelteKit's bare English page. `/admin` gets the same 404 until Epic 3 adds its routes.
 - `src/routes/+error.svelte` is the fallback for errors outside the guest layout (for example when the guest layout's own load fails): header, the same message and calendar link, `noindex`, no footer.
-- `static/favicon.svg` (a flame in the Lärche palette, linked from `src/app.html`) and `static/favicon.ico` (32 px, the same drawing as a PNG inside an ICO) stop the `404 GET /favicon.ico` on every page load.
+- `static/favicon.png` (64 px, the Lueg i See Sauna logo) and `static/apple-touch-icon.png` (180 px) are linked from `src/app.html`; `static/favicon.ico` (32 px) answers browsers that ask for `/favicon.ico` (Story 5.7).
 
 ### Other fixes
 

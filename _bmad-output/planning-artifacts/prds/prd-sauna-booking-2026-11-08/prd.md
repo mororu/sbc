@@ -22,7 +22,7 @@ Terms in §4 Glossary are used exactly as defined. Requirements are numbered FR-
 
 A wood-fired sauna wagon stands at the public lake-shore swimming place in winter, and anyone
 may use it. This product is its booking calendar, published as *Lueg i See Sauna* at
-luegiseesauna.ch. It is a mobile-first page where a guest
+buchen.luegiseesauna.ch, next to the website luegiseesauna.ch. It is a mobile-first page where a guest
 sees the coming two weeks, takes the whole wagon for one to three hours, and gets the keybox
 code by email the day before.
 
@@ -599,7 +599,7 @@ cannot be measured by the app. It is judged by whether anyone complains.
 
 ## 10. Open Questions
 
-1. **Sender address.** The domain will be luegiseesauna.ch (decided 2026-11-08) but is not
+1. **Sender address.** The domain will be luegiseesauna.ch (corrected 2026-11-15) but is not
    registered yet. Which sender address will the emails come from? *Registration and sender
    needed before launch, not before architecture.*
 2. **Exact season dates.** When does the first season open and close? Admins can set and

@@ -7,7 +7,7 @@ paradigm: 'functional core, imperative shell + transactional outbox'
 scope: 'Lueg i See Sauna booking calendar v1: public guest booking, guest emails, admin portal, analytics record, retention, deployment on one Infomaniak VPS'
 status: final
 created: '2026-11-08'
-updated: '2026-11-28'
+updated: '2026-11-29'
 binds: [FR-1, FR-2, FR-3, FR-4, FR-5, FR-6, FR-7, FR-8, FR-9, FR-10, FR-11, FR-12, FR-13, FR-14, FR-15, FR-16, FR-17, FR-18, FR-19, FR-20, FR-21, FR-22, FR-23, FR-24, FR-25, FR-26, FR-27, FR-28, FR-29, FR-30, FR-31, NFR-1, NFR-2, NFR-3, NFR-4, NFR-5, NFR-6, NFR-7, NFR-8, NFR-9, NFR-10]
 sources:
   - ../../prds/prd-sauna-booking-2026-11-08/prd.md
@@ -190,7 +190,7 @@ flowchart TD
 
 - **Binds:** NFR-7, NFR-8, NFR-9
 - **Prevents:** A build OOM-killing the live app; an exposed app port; manual steps after a reboot; irreproducible builds.
-- **Rule:** One Infomaniak VPS Lite for this app and the static website of Lueg i See Sauna. Docker Compose runs `caddy` (`caddy:2.11.9-alpine`, publishes 80/443, automatic HTTPS for `buchen.luegiseesauna.ch` → `app:3000` and for `luegiseesauna.ch` / `www` → the static website, served read-only from a mounted folder; the `Caddyfile` lives with the website in `../Sauna-Luegisee/deploy`, cert data on a persistent volume, access logs disabled) and `app` (multi-stage image on `node:26.13.0-alpine3.24`, `npm ci` from the committed lockfile, non-root, port 3000 on the internal compose network only, SQLite on a named volume, memory-limited). Images are built on the VPS; the host has a 2 GB swapfile. Both services restart automatically after a reboot. The app reads the client address only from Caddy's forwarded header (`ADDRESS_HEADER=x-forwarded-for`, `XFF_DEPTH=1`); the origin is `kit.paths.origin = 'https://buchen.luegiseesauna.ch'` (set in `vite.config.ts` for builds only: in `vite dev` a fixed origin would make the CSRF check reject forms; the browser-test build leaves it out too, Story 5.6). The app owns no path on the apex domain.
+- **Rule:** One Infomaniak VPS Lite for this app and the static website of Lueg i See Sauna. Docker Compose runs `caddy` (`caddy:2.11.9-alpine`, publishes 80/443, automatic HTTPS for `buchen.luegiseesauna.ch` → `app:3000`, for `luegiseesauna.ch` → the static website, and for `www.luegiseesauna.ch` → a redirect to the apex; cert data on a persistent volume, access logs disabled) and `app` (multi-stage image on `node:26.13.0-alpine3.24`, `npm ci` from the committed lockfile, non-root, port 3000 on the internal compose network only, SQLite on a named volume, memory-limited). The `caddy` service is defined in the app's `docker-compose.yml`, which runs from `/opt/sauna-booking`; the website has no container of its own. Its folder is copied to `/opt/sauna-luegisee`, and `caddy` mounts `/opt/sauna-luegisee/deploy/Caddyfile` and `/opt/sauna-luegisee/site` (as `/srv/site`) read-only. The one `Caddyfile` for all three names lives with the website (`../Sauna-Luegisee/deploy`). At the first app deploy the website's interim compose project `sauna-website` is stopped. The app port is never published with `ports:`, because Docker bypasses the host firewall for published ports. Images are built on the VPS; the host has a 2 GB swapfile. Both services restart automatically after a reboot. The app reads the client address only from Caddy's forwarded header (`ADDRESS_HEADER=x-forwarded-for`, `XFF_DEPTH=1`); the origin is `kit.paths.origin = 'https://buchen.luegiseesauna.ch'` (set in `vite.config.ts` for builds only: in `vite dev` a fixed origin would make the CSRF check reject forms; the browser-test build leaves it out too, Story 5.6). The app owns no path on the apex domain.
 
 ### AD-18 — Backups and secrets leave the box [ADOPTED]
 
@@ -318,8 +318,8 @@ Deployment (production, single VPS):
 ```mermaid
 flowchart LR
   guest["Guest / admin browser"] -->|HTTPS 443| caddy
-  subgraph vps["Infomaniak VPS Lite (sauna only)"]
-    site[("static website<br/>luegiseesauna.ch")]
+  subgraph vps["Infomaniak VPS Lite (app and website)"]
+    site[("/opt/sauna-luegisee<br/>static website, Caddyfile")]
     subgraph compose["Docker Compose"]
       caddy["caddy 2.11.9<br/>auto HTTPS"]
       app["app (node 26.13.0-alpine)<br/>SvelteKit + worker<br/>:3000 internal"]
@@ -390,9 +390,8 @@ src/
     admin/                 # login, home (call list, reply reminders, worker warning), day/[date], booking/[id], blocks, settings, analytics
 messages/                  # de.json, en.json
 browser/                   # browser tests on the built app (npm run test:browser)
-docker-compose.yml         # caddy + app
+docker-compose.yml         # caddy (website and app) + app; the Caddyfile lives in ../Sauna-Luegisee/deploy
 Dockerfile                 # multi-stage, node:26.13.0-alpine3.24
-Caddyfile
 eslint.config.js           # import-boundary rules (AD-1, AD-2)
 scripts/backup.sh          # host cron: SQLite backup + encrypted secrets -> Swiss Backup
 ```
@@ -444,4 +443,4 @@ scripts/backup.sh          # host cron: SQLite backup + encrypted secrets -> Swi
 
 ### Open questions
 
-- **Domain, sender address and DNS** — luegiseesauna.ch must be registered, its A record pointed at the VPS, a sender address chosen (PRD OQ1) and SPF/DKIM/DMARC set before the first deploy, not before build.
+- **Domain, sender address and DNS** — luegiseesauna.ch must be registered, the A records of the apex, `www` and `buchen` pointed at the VPS, a sender address chosen (PRD OQ1) and SPF/DKIM/DMARC set before the first deploy, not before build.
