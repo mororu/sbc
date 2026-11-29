@@ -2,7 +2,7 @@
 title: 'Story 5.7: The app carries the Lueg i See Sauna brand on buchen.luegiseesauna.ch'
 type: 'feature'
 created: '2026-11-29'
-status: 'in-progress'
+status: 'done'
 baseline_commit: '0e539baf64921c58878bf85f794b74f171b3e124'
 review_loop_iteration: 0
 context: []
@@ -75,6 +75,8 @@ context: []
 - **Documents:** dark scrim in Story 1.2, the signature's exception to the voice rule, FR-10 with the visit information, the website served by IP and without HTTPS until DNS exists, two copy notes for the operators, the Caddyfile mounted as a directory (Story 5.1, AD-17).
 - **Deferred:** several `<h1>` in emails, Manrope's latin subset, and the day table, which long email addresses widen beyond 1024 px (also with the system font, so not restyled here).
 
+**2026-11-29, user decision after the review.** The header stays one row from 360 px up: below 400 px the logo is 32 px, the gap 8 px and the brand tracking 0.08em. Tested at 360, 375, 390, 399, 400 and 412 px; without the media query 360, 375 and 390 fail. At 320 px the logo expectation changed from 36 to 32 px. Open for the user: whether Story 5.5 also checks for a forgotten `[Code]` in the keybox instructions.
+
 ## Design Notes
 
 **Why cherry-pick:** the branch is one commit by the user with the operators' decisions; redoing it would lose its details, and its author.
@@ -82,3 +84,37 @@ context: []
 ## Verification
 
 - `npm test`, `npm run check`, `npm run lint`, `npm run build`, `npm run test:browser`; screenshots of home, booking, confirmation and admin in both themes at 360 and 1280 px.
+
+## Suggested Review Order
+
+**Brand on pages**
+
+- Entry point: the palette; contrast is tested.
+  [`tokens.css:12`](../../src/lib/styles/tokens.css#L12)
+
+- Logo and brand; tighter below 400 px for one row.
+  [`AppHeader.svelte:55`](../../src/lib/components/AppHeader.svelte#L55)
+
+- Manrope from the own origin.
+  [`app.css:7`](../../src/app.css#L7)
+
+**Domain**
+
+- Production origin; the browser mode omits it.
+  [`vite.config.ts:21`](../../vite.config.ts#L21)
+
+- One VPS, one Caddy for website and app.
+  [`ARCHITECTURE-SPINE.md:189`](../../_bmad-output/planning-artifacts/architecture/architecture-sauna-booking-2026-11-08/ARCHITECTURE-SPINE.md#L189)
+
+**Emails**
+
+- Visit information in every confirmation, no codes.
+  [`confirmation.ts:36`](../../src/lib/server/mail/confirmation.ts#L36)
+
+**Tests**
+
+- Header, font, titles and logo in the browser.
+  [`guest.spec.ts:284`](../../browser/guest.spec.ts#L284)
+
+- Contrast also on the pressed and hover fill.
+  [`tokens.test.ts:90`](../../src/lib/styles/tokens.test.ts#L90)

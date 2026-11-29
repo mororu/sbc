@@ -258,8 +258,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
 					expect(box.x).toBeGreaterThanOrEqual(0);
 					expect(box.x + box.width).toBeLessThanOrEqual(320);
 				}
-				expect(boxes[0].width).toBe(36);
-				expect(boxes[0].height).toBe(36);
+				// The smaller logo of narrow phones; never squeezed.
+				expect(boxes[0].width).toBe(32);
+				expect(boxes[0].height).toBe(32);
 				const apart = boxes.slice(1);
 				for (const [i, a] of apart.entries()) {
 					for (const b of apart.slice(i + 1)) {
@@ -277,4 +278,22 @@ for (const colorScheme of ['light', 'dark'] as const) {
 			await check();
 		});
 	}
+}
+
+for (const width of [360, 375, 390, 399, 400, 412]) {
+	test(`the header is one row at ${width} px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 740 });
+		for (const path of ['/', '/admin/login']) {
+			await page.goto(path);
+			await hydrated(page);
+			await page.evaluate(() => document.fonts.ready);
+			await expectNoSidewaysScroll(page);
+			const brand = (await page.locator('.app-header .brand').boundingBox())!;
+			const controls = (await page.locator('.app-header .controls').boundingBox())!;
+			// One row: their middles agree, and the switches stay to the right of the name.
+			expect(Math.abs(brand.y + brand.height / 2 - (controls.y + controls.height / 2))).toBeLessThan(6);
+			expect(controls.x).toBeGreaterThanOrEqual(brand.x + brand.width);
+			expect(controls.x + controls.width).toBeLessThanOrEqual(width);
+		}
+	});
 }

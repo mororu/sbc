@@ -51,4 +51,15 @@
 		gap: var(--space-2);
 		margin-inline-start: auto;
 	}
+	/* Phones: brand and switches on one row (measured from 360 px up); at 320 px they still wrap. */
+	@media (max-width: 399px) {
+		.brand {
+			gap: var(--space-2);
+			letter-spacing: 0.08em;
+		}
+		.logo {
+			width: 32px;
+			height: 32px;
+		}
+	}
 </style>

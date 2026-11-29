@@ -169,7 +169,7 @@ UX-DR7: Icon set — Line icons on a 24×24 grid, round caps/joins, `currentColo
 
 **Components (visual spec from DESIGN.md + behaviour from EXPERIENCE.md)**
 
-UX-DR8: App header — The decorative logo (36 px, round) and the brand "LUEG I SEE SAUNA" left; language switch then theme switch right, each item 44×44; on every guest and admin page.
+UX-DR8: App header — The decorative logo (36 px, 32 px below 400 px, round) and the brand "LUEG I SEE SAUNA" left; language switch then theme switch right, each item 44×44; on every guest and admin page.
 
 UX-DR9: Language switch — "DE | EN" as two links with accessible names "Deutsch" (`lang="de"`) / "English" (`lang="en"`), `hreflang`, `aria-current="true"` on active (switch-active type, text colour, 1.5 px underline offset 6 px; inactive muted). Switching reloads the same page in the other language, keeps the current day and form input, and stores the choice (language cookie).
 

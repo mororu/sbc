@@ -189,6 +189,9 @@ components:
     foreground: '{colors.text}'
     logo-size: 36px
     logo-gap: '{spacing.3}'
+    logo-size-phone: 32px       # below 400px
+    logo-gap-phone: '{spacing.2}'
+    brand-tracking-phone: 0.08em
   language-switch:
     item-size: '{spacing.target-min}'
     type: '{typography.switch}'
@@ -573,7 +576,7 @@ Icons are line icons on a 24 × 24 grid with round caps and joins, stroke `curre
 
 Visual specs only. Behaviour lives in EXPERIENCE.md, Component Patterns. Names match across both files. Guest composition: [`mockups/directions.html`](mockups/directions.html), direction B "Fjord" (day view, booking form, confirmation).
 
-- **App header** (`{components.app-header}`): the logo (36 px, decorative, empty `alt`) and the brand at left, one link. At right, the **language switch** "DE | EN", then the **theme switch** (sun or moon icon). Each item is 44 × 44. The active language uses `active-type`, `{colors.text}`, underlined. The inactive one is `{colors.muted}`.
+- **App header** (`{components.app-header}`): the logo (36 px, decorative, empty `alt`) and the brand at left, one link. Below 400 px the logo is 32 px, the gap `{spacing.2}` and the brand tracking 0.08em, so that the header stays one row from 360 px up (decided by Manuel on 2026-11-29); at 320 px or with large text it may wrap. At right, the **language switch** "DE | EN", then the **theme switch** (sun or moon icon). Each item is 44 × 44. The active language uses `active-type`, `{colors.text}`, underlined. The inactive one is `{colors.muted}`.
 - **Skip link** (`{components.skip-link}`): first element on the day views. Off-screen until focused, then shown at top left on `{colors.surface}` with a `line-strong` border.
 - **Admin nav** (`{components.admin-nav}`): a row of tabs under the header over a `{colors.line}` baseline: Übersicht, Buchungen, Blocks, Einstellungen, Auswertung, Abmelden. Inactive tabs `{colors.muted}`. The active tab is weight 600 in `{colors.text}` with a 2px `{colors.text}` underline over the baseline. `primary` is never used here. On phones the row scrolls horizontally. On laptops it is capped at `{spacing.admin-max}` and "Abmelden" sits at the far right. "Übersicht" carries **two** small count badges (`badge-padding`, `badge-min-width`): phone icon + call-list count, then mail icon + reply-reminder count. Never one summed number. Illustrated in [`mockups/key-admin-home.html`](mockups/key-admin-home.html) (its single badge is outdated).
 - **Date heading** (`{components.date-heading}`): eyebrow weekday above, date below. Previous and next day arrows (44 × 44 chevrons) sit at the right, aligned to the heading's baseline, and wrap below it at narrow widths.
