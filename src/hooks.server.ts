@@ -5,6 +5,7 @@ import { building } from '$app/env';
 import { m } from '#lib/paraglide/messages.js';
 import { extractLocaleFromRequest, getTextDirection } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
+import { closeDb } from '#lib/server/db/index.ts';
 import { applyMigrations } from '#lib/server/db/migrate.ts';
 import { htmlLang } from '#lib/i18n/locale-switch.ts';
 import {
@@ -17,12 +18,45 @@ import {
 	routedPath
 } from '#lib/server/admin-auth.ts';
 import { isLockTimeout, touchSession, type TouchSessionResult } from '#lib/server/commands/index.ts';
-import { startWorker } from '#lib/server/worker/index.ts';
+import { startWorker, stopWorker } from '#lib/server/worker/index.ts';
+
+/**
+ * How long a shutdown waits for the mail being sent. Together with adapter-node's `SHUTDOWN_TIMEOUT`
+ * (10 s in docker-compose.yml) and the database's busy timeout (5 s) it stays below the container's
+ * `stop_grace_period` (30 s).
+ */
+export const WORKER_STOP_TIMEOUT_MS = 10_000;
+
+/**
+ * Runs when adapter-node has answered its last request after SIGTERM or SIGINT (Story 5.1): the worker
+ * ends, the database is closed after its WAL checkpoint, and the process exits. A mail still on its way
+ * after the wait is cut off: its row stays `in_flight` and is released as stale later (AD-23).
+ */
+async function shutdown(): Promise<void> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const timeout = new Promise<void>((resolve) => {
+		timer = setTimeout(resolve, WORKER_STOP_TIMEOUT_MS);
+	});
+	await Promise.race([stopWorker(), timeout]);
+	clearTimeout(timer);
+	let exitCode = 0;
+	try {
+		closeDb();
+	} catch {
+		// The WAL stays and the next start replays it. No error text: it could name data.
+		console.error('[shutdown] the database was not closed cleanly');
+		exitCode = 1;
+	}
+	// An abandoned send would keep the process alive past the grace period.
+	process.exit(exitCode);
+}
 
 /** Runs once before the server handles its first request: migrate, then start the outbox worker. */
 export const init: ServerInit = () => {
 	applyMigrations();
-	if (!building) startWorker();
+	// Only the first start in a process adds the listener (dev HMR runs `init` again). Only
+	// adapter-node emits the event, so the dev server stops as before.
+	if (!building && startWorker()) process.once('sveltekit:shutdown', () => void shutdown());
 };
 
 /**

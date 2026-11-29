@@ -1,5 +1,5 @@
 // The SQLite connection. Importable only by src/lib/server/commands and src/lib/server/db/queries
-// (AD-2); the boot-time migration in hooks.server.ts is the one other user.
+// (AD-2); hooks.server.ts is the one other user: the boot-time migration, and `closeDb` at shutdown.
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import Database from 'better-sqlite3';
@@ -40,4 +40,20 @@ let cached: Db | undefined;
 export function getDb(): Db {
 	cached ??= createDb(openDatabase(getEnv().databasePath));
 	return cached;
+}
+
+/**
+ * Writes the WAL back into the database file and closes the connection, if one is open, so a clean
+ * stop leaves nothing to replay (Story 5.1). Closes even when the checkpoint fails; the WAL then stays
+ * and the next start replays it.
+ */
+export function closeDb(): void {
+	const db = cached;
+	if (!db) return;
+	cached = undefined;
+	try {
+		db.$client.pragma('wal_checkpoint(TRUNCATE)');
+	} finally {
+		db.$client.close();
+	}
 }

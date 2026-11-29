@@ -628,3 +628,72 @@ describe('startWorker', () => {
 		expect(lines[0]).toBe('[worker] released 1 stale claims, superseded 0');
 	});
 });
+
+describe('stopWorker', () => {
+	/** A mailer that holds its first send until `release` is called. */
+	const heldMailer = () => {
+		let release = () => {};
+		const sent: number[] = [];
+		const held: Mailer = {
+			send: async (message) => {
+				sent.push(message.rowId);
+				await new Promise<void>((resolve) => (release = resolve));
+				return { outcome: 'accepted', smtpCode: 250, reason: null };
+			}
+		};
+		return { held, sent, release: () => release() };
+	};
+
+	it('records the send under way, claims nothing more and runs no jobs, then resolves (Story 5.1)', async () => {
+		book();
+		book('2027-01-13T17:00:00Z');
+		const { held, sent, release } = heldMailer();
+		startWorker({ ...deps(), mailer: held });
+		await vi.waitFor(() => expect(sent).toHaveLength(1));
+
+		let ended = false;
+		const stopping = stopWorker().then(() => (ended = true));
+		await new Promise((resolve) => setImmediate(resolve));
+		expect(ended).toBe(false);
+		release();
+		await stopping;
+
+		expect(sent).toHaveLength(1);
+		expect(states().map((row) => row.state)).toEqual(['accepted', 'pending']);
+		expect(sqlite.prepare('select count(*) as n from worker_heartbeat where beat_at is not null').get()).toEqual({ n: 0 });
+		expect(jobLines).toEqual([]);
+	});
+
+	it('resolves when no tick is under way, and starts no further one', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		try {
+			startWorker(deps());
+			await vi.advanceTimersByTimeAsync(0);
+			await until(() => sqlite.prepare('select 1 from worker_heartbeat').get() !== undefined);
+			await stopWorker();
+			book();
+			await vi.advanceTimersByTimeAsync(2 * TICK_INTERVAL_MS);
+			expect(states()[0].state).toBe('pending');
+			await expect(stopWorker()).resolves.toBeUndefined();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('a tick that ends after the stop does not schedule the next one', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		try {
+			book();
+			const { held, sent, release } = heldMailer();
+			startWorker({ ...deps(), mailer: held });
+			await vi.advanceTimersByTimeAsync(0);
+			await until(() => sent.length === 1);
+			const stopping = stopWorker();
+			release();
+			await stopping;
+			expect(vi.getTimerCount()).toBe(0);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+});

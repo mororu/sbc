@@ -37,6 +37,8 @@ export type App = {
 	query: <T>(sql: string, ...values: unknown[]) => T[];
 	/** The emails in the sink, as they were written. */
 	mails: () => string[];
+	/** Sends SIGTERM, as `docker compose stop` does, and resolves with how the process ended. */
+	terminate: () => Promise<{ code: number | null; signal: NodeJS.Signals | null; ms: number }>;
 	stop: () => Promise<void>;
 };
 
@@ -58,7 +60,9 @@ function appEnv(databasePath: string): NodeJS.ProcessEnv {
 		SMTP_PASS: '',
 		MAIL_FROM: '',
 		// adapter-node assumes https without a proxy; the tests send this header (see test.ts).
-		PROTOCOL_HEADER: 'x-forwarded-proto'
+		PROTOCOL_HEADER: 'x-forwarded-proto',
+		// Seconds for requests still running at SIGTERM (compose sets 10).
+		SHUTDOWN_TIMEOUT: '2'
 	};
 }
 
@@ -91,8 +95,17 @@ function listening(server: ChildProcess, log: () => string): Promise<number> {
 	});
 }
 
+type StartOptions = {
+	port?: number;
+	prefix?: string;
+	/** Added to the fixed env. */
+	env?: Record<string, string>;
+	/** Runs on the migrated database before the server starts, so before the worker's first tick. */
+	prepare?: (db: Database.Database) => void;
+};
+
 /** Starts the app. On any failure the temp folder is gone again and the error carries the server log. */
-export async function startApp({ port = 0, prefix = 'sauna-browser-' }: { port?: number; prefix?: string } = {}): Promise<App> {
+export async function startApp({ port = 0, prefix = 'sauna-browser-', env: extraEnv = {}, prepare }: StartOptions = {}): Promise<App> {
 	if (!existsSync(ENTRY)) throw new Error(`${ENTRY} is missing: run the tests with npm run test:browser.`);
 	const dir = mkdtempSync(join(tmpdir(), prefix));
 	leftovers.add(dir);
@@ -100,6 +113,17 @@ export async function startApp({ port = 0, prefix = 'sauna-browser-' }: { port?:
 	let db: Database.Database | undefined;
 	let output = '';
 	const log = () => output;
+
+	const terminate = async () => {
+		// The app's connection is the last one then, as in production.
+		db?.close();
+		const from = performance.now();
+		const ended = new Promise<{ code: number | null; signal: NodeJS.Signals | null; ms: number }>((resolve) =>
+			server?.once('close', (code, signal) => resolve({ code, signal, ms: performance.now() - from }))
+		);
+		server?.kill('SIGTERM');
+		return ended;
+	};
 
 	const stop = async () => {
 		db?.close();
@@ -116,10 +140,18 @@ export async function startApp({ port = 0, prefix = 'sauna-browser-' }: { port?:
 
 	try {
 		const databasePath = join(dir, 'app.sqlite');
-		const env = appEnv(databasePath);
+		const env = { ...appEnv(databasePath), ...extraEnv };
 		const adminPassword = randomBytes(18).toString('base64url');
 		// Also creates and migrates the database.
 		setPassword(env, adminPassword);
+		if (prepare) {
+			const fresh = new Database(databasePath);
+			try {
+				prepare(fresh);
+			} finally {
+				fresh.close();
+			}
+		}
 
 		server = spawn(process.execPath, [ENTRY], {
 			env: { ...env, HOST: '127.0.0.1', PORT: String(port) },
@@ -145,6 +177,7 @@ export async function startApp({ port = 0, prefix = 'sauna-browser-' }: { port?:
 				sqlite.prepare('insert into outbox (booking_id, kind, state, due_at) values (?, ?, ?, ?)').run(bookingId, kind, state, dueAt),
 			query: <T>(sql: string, ...values: unknown[]) => sqlite.prepare(sql).all(...values) as T[],
 			mails: () => (existsSync(sink) ? readdirSync(sink).map((f) => readFileSync(join(sink, f), 'utf8')) : []),
+			terminate,
 			stop
 		};
 	} catch (error) {

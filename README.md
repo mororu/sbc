@@ -31,7 +31,7 @@ npm run dev
 
 ## Browser tests
 
-`npm run test:browser` tests the key flows in a real browser (Playwright, Chromium only, at 360 px and 1280 px): a guest books in German and in English, a stale offer, an admin deletes a booking through the impact dialog, an admin works the call list, and the brand (titles, logo, favicons, font from the own origin, the header at 320 px). It takes a little over a minute, because the confirmation mail goes out with the worker's next tick.
+`npm run test:browser` tests the key flows in a real browser (Playwright, Chromium only, at 360 px and 1280 px): a guest books in German and in English, a stale offer, an admin deletes a booking through the impact dialog, an admin works the call list, the clean stop on SIGTERM (Story 5.1), and the brand (titles, logo, favicons, font from the own origin, the header at 320 px). It takes a little over a minute, because the confirmation mail goes out with the worker's next tick.
 
 - **Needs:** Google Chrome installed on the machine. The tests use it through Playwright's `channel: 'chrome'`; no browser is ever downloaded. Install the packages with `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci` to be sure.
 - **Build:** the script first removes `build-browser/`, so it can never test an old build, and then runs `vite build --mode browser`, which writes to `build-browser/` and leaves out `kit.paths.origin`, so form posts from localhost pass the CSRF check. Only this mode does that: every other build keeps `https://buchen.luegiseesauna.ch` (`scripts/vite-config.test.ts`). `build-browser/` is ignored by git and must never be deployed.
@@ -45,7 +45,7 @@ npm run dev
 - `src/lib/domain` (pure core) imports only `src/lib/time`.
 - `src/lib/time` and `src/lib/schemas` import nothing from the app.
 - The pure layers never read the clock (`Date.now`, `Date()`, `performance.now`, `Temporal.Now`) or env, use only static imports, and do no I/O.
-- The db layer (everything directly in `src/lib/server/db` except `queries/`, plus `better-sqlite3` and `drizzle-orm`) is importable only by `src/lib/server/commands` and `src/lib/server/db/queries`. The one exception: `src/hooks.server.ts` imports `db/migrate.ts` to migrate at boot.
+- The db layer (everything directly in `src/lib/server/db` except `queries/`, plus `better-sqlite3` and `drizzle-orm`) is importable only by `src/lib/server/commands` and `src/lib/server/db/queries`. The one exception: `src/hooks.server.ts` imports `db/migrate.ts` to migrate at boot and `closeDb` from `db/index.ts` to close the database at shutdown (Story 5.1).
 - `process.env`, `import.meta.env` and `$env/*` are read only in `src/lib/server/env.ts`.
 
 Server view models and the core files they lean on:
@@ -534,6 +534,10 @@ On every tick, after the analytics snapshot, the worker runs `purgeContacts` (`s
 - Production means `NODE_ENV=production`, set in the Dockerfile (Epic 5). There, all seven variables (`DATABASE_PATH`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `GUEST_KEY_SECRET`) are required. The app fails at startup and names every missing variable.
 - Anything else is development. `SMTP_*` and `MAIL_FROM` are optional, and the mail transport is **always the local sink**, even if production-like SMTP values are present, so development can never email a real guest.
 - `.env.example` works for `npm run dev` as is. Its `GUEST_KEY_SECRET` is for development only and must never be used in production. Tests pass their own values to `parseEnv`.
+
+### Clean stop (Story 5.1)
+
+On SIGTERM or SIGINT adapter-node takes no new requests, lets the running ones finish (at most `SHUTDOWN_TIMEOUT` seconds) and emits `sveltekit:shutdown`. `src/hooks.server.ts` then stops the worker (the mail being sent is finished and recorded, nothing more is claimed, at most 10 s), closes the database after its WAL checkpoint (`closeDb`) and exits. A mail that takes longer is cut off; its row stays `in_flight` and is released as stale later, so it may be sent twice (AD-23). A hard stop (SIGKILL, power loss) loses no committed data: the next start replays the WAL. `browser/shutdown.spec.ts` checks this on the built app.
 
 ### Origin
 
