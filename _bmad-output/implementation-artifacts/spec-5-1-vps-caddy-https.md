@@ -1,0 +1,85 @@
+---
+title: 'Story 5.1: The app runs on the VPS behind Caddy with HTTPS'
+type: 'feature'
+created: '2026-11-29'
+status: 'draft'
+baseline_commit: '57f99ce63c5fb2d516c24bdd1c8ea60a308d1a4d'
+review_loop_iteration: 0
+context:
+  - '{project-root}/_bmad-output/planning-artifacts/epics.md'
+---
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** The app has no image, no compose file and no deploy notes; it must run on the VPS that already serves the website.
+
+**Approach:** Build and test everything that needs no server (image, compose, deploy notes, a local run behind Caddy). The operator does the deploy by the notes; the server criteria are checked there.
+
+## Boundaries & Constraints
+
+**Always:**
+- **Image:** multi-stage on `node:26.13.0-alpine3.24`; `npm ci` from the lockfile in the build stage, production dependencies only in the final one; `NODE_ENV=production`, non-root, port 3000, data directory owned by the app user. Build tools never reach the final stage. It holds what the app and `set-admin-password` need: `build/`, `src/` (with migrations), `scripts/`, `package.json`.
+- **No secrets in image or git:** `.dockerignore` excludes `.env*`, `data`, `_bmad*`, `.git`, `node_modules`, `build*`, `browser`.
+- **Compose:** `app` (no `ports:`, named volume, pinned memory limit, restart policy, `DATABASE_PATH=/data/app.sqlite`, `ADDRESS_HEADER=x-forwarded-for`, `XFF_DEPTH=1`, no `ORIGIN`) and `caddy` (`caddy:2.11.9-alpine`, 80 and 443, directories `/opt/sauna-luegisee/deploy` and `site` read-only, `ACME_EMAIL`, persistent volumes).
+- **Secrets (decided 2026-11-29):** `/opt/sauna-booking/.env`, owner root, mode 600, read by compose. `app` gets its seven named variables only, `caddy` gets `ACME_EMAIL` only. An example file lists the names without values and says how to quote `$`.
+- **Shutdown:** on SIGTERM the worker stops, the database closes after its WAL checkpoint, and the process ends within compose's grace period.
+- **Deploy notes** in `deploy/README.md`: folders, DNS, swap, firewall, first deploy, stopping `sauna-website`, updates, rollback, password, what to check on the server, and the dated results.
+- **Order:** production refuses to start without all `SMTP_*` values, so the notes name Story 5.2 as a precondition of the first start.
+
+**Ask First:** changes to the website's `deploy/` files; a Node, Alpine or Caddy tag that does not exist or does not work; more memory than the VPS can spare; anything run against the VPS.
+
+**Never:** SSH to the server, entering credentials, DNS changes; backups (5.3), CSP, log rotation and patching (5.4), readiness (5.5).
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|----------|--------------|---------------------------|----------------|
+| Image build | clean checkout, linux/amd64 and arm64 | builds; runs as non-root; no build tools, no `.env` | N/A |
+| Missing variable | one of seven unset or blank | exits at start, log names it | restart policy does not hide it |
+| Dev secret | `GUEST_KEY_SECRET=dev-only-…` | refuses to start | same |
+| Fresh volume | first start | migrates, serves `/` | N/A |
+| Restart | new image, same volume | pending migrations run, data kept | N/A |
+| SIGTERM | `docker compose stop` | exits in time, no WAL left to replay | hard stop loses nothing |
+| Password | fresh; again; `--reset` | stored; refused; replaced | N/A |
+| Rate limit | 5 wrong passwords via Caddy from address A | A is limited, B is not | spoofed `X-Forwarded-For` from outside is ignored |
+| HTTP | port 80 on `buchen` | redirect to HTTPS | N/A |
+| Logs | booking, sign-in, errors | no contact data, codes or access log | N/A |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `better-sqlite3` has no musl prebuild for Node 26 in the tree (compile in the build stage: `python3`, `make`, `g++`); `argon2` ships linux prebuilds (check musl).
+- `scripts/set-admin-password.ts` pulls 45 `src` files and no Paraglide output; `migrate.ts` needs `src/lib/server/db/migrations` relative to the working directory.
+- `build/server/adapter-index.js` -- `SHUTDOWN_TIMEOUT` (30 s), event `sveltekit:shutdown`. `worker/index.ts` `stopWorker`; `db/index.ts` `getDb`. Deferred work: close SQLite on SIGTERM (Story 1.1).
+- `adapter-node-handler.js` -- throws when `ADDRESS_HEADER` is set but absent: a direct request (health check) must not hit the sign-in path.
+- `env-parse.ts` -- the seven variables, secret length and dev-prefix check.
+- Website: `../Sauna-Luegisee/deploy/{Caddyfile,README.md}` -- one Caddy, `buchen` block with `reverse_proxy app:3000`. Its own compose files are only documentation here.
+
+## Tasks & Acceptance
+
+**Execution:**
+- [ ] `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `.env.production.example`.
+- [ ] `src/hooks.server.ts`, `worker/index.ts`, `db/index.ts` (+ tests) -- clean shutdown.
+- [ ] `deploy/README.md`, `README.md` -- notes.
+- [ ] `scripts/deploy-check.*` -- local run: compose with a test Caddyfile (internal TLS, no real certificates) covering the matrix.
+- [ ] `epics.md`, spine -- secrets decision, SMTP precondition.
+
+**Acceptance Criteria:**
+- Given Docker on the dev machine, when the local check runs, then every matrix row passes; rows that need the VPS are listed in the deploy notes as server checks.
+- Given `npm test`, `check`, `lint`, `build` and `test:browser`, when they run, then all are clean.
+- Given the server criteria of Story 5.1, when the operator has deployed, then each has a dated result in the notes; until then the story stays in review.
+
+## Spec Change Log
+
+## Design Notes
+
+**Why explicit variables:** `env_file` would hand every value in `.env`, including `ACME_EMAIL`, to the app.
+
+**Why the memory limit is measured:** a limit below the real need kills the app; above, it endangers the build. The local check records peak memory with argon2 running.
+
+## Verification
+
+- `npm test`, `npm run check`, `npm run lint`, `npm run build`, `npm run test:browser`, the local deploy check.
