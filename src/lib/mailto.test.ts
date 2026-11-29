@@ -3,7 +3,7 @@ import { mailtoHref } from './mailto.ts';
 
 describe('mailtoHref', () => {
 	it('keeps a plain address readable', () => {
-		expect(mailtoHref('platzhalter@sauna-luegisee.ch')).toBe('mailto:platzhalter@sauna-luegisee.ch');
+		expect(mailtoHref('sauna@luegiseesauna.ch')).toBe('mailto:sauna@luegiseesauna.ch');
 	});
 
 	it('encodes characters that would change the link', () => {

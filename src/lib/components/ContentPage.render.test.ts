@@ -83,7 +83,7 @@ describe('ContentPage (server render)', () => {
 });
 
 describe('AppFooter (server render)', () => {
-	const contact = { address: 'platzhalter@sauna-luegisee.ch', href: 'mailto:platzhalter@sauna-luegisee.ch' };
+	const contact = { address: 'sauna@luegiseesauna.ch', href: 'mailto:sauna@luegiseesauna.ch' };
 
 	it('ends with the admin contact as a mailto link, the address as visible text', () => {
 		const { body } = render(AppFooter, { props: { contact } });
@@ -91,7 +91,7 @@ describe('AppFooter (server render)', () => {
 		expect(items).toHaveLength(4);
 		expect(items[2]).toContain('Impressum');
 		expect(items[3]).toMatch(
-			/<a[^>]*href="mailto:platzhalter@sauna-luegisee.ch"[^>]*><span class="visually-hidden">Kontakt: <\/span>platzhalter@sauna-luegisee.ch<\/a>/
+			/<a[^>]*href="mailto:sauna@luegiseesauna.ch"[^>]*><span class="visually-hidden">Kontakt: <\/span>sauna@luegiseesauna.ch<\/a>/
 		);
 	});
 
