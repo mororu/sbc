@@ -123,7 +123,7 @@ NFR-10: Plain voice — Guest-facing text speaks like a neighbour: short, concre
 - **Cookies and client storage (AD-11):** exactly two cookies (language choice, admin session); `localStorage` holds only the theme choice, applied before first paint by an inline script; `sessionStorage` holds only guest name/email/mobile (written on input and submit, read by the booking form; re-asked without JS); guest details never in URLs, cookies or redirects; no third-party scripts, fonts, analytics or pixels on pages or in emails.
 - **Public data exposure (AD-13, AD-26):** confirmation route `/booked/[publicId]` with an unguessable id; no guest data in any http(s) URL or query string; row ids only in admin routes; admin-only `mailto:`/`tel:` may carry guest data. Loads/actions under `routes/(guest)` return only a view model (offered start times with durations, heat state, notice, taken intervals as start/end, season state; confirmation: date, start, duration, party size, notice at booking, keybox-email time, admin contact address); guest read queries never select contact columns or block reasons.
 - **Analytics records (AD-12, AD-22):** worker writes `analytics_booking` at each non-deleted booking's start time (unique on booking id: `season_id`, Zurich-local date, start `hhmm`, weekday, ISO week, duration, party size, heat state, recorded changeover, `start_kind`, guest key, NULL only when the email was already erased) and `analytics_day` once a season day has passed (unique on date: `season_id`, operating hours, blocks and unbooked kind-1/kind-2 start times with heat state as JSON Zurich clock times, using settings at snapshot time). Guest key = HMAC-SHA256(trimmed lowercased email, `GUEST_KEY_SECRET`); secret never changes; no plain hash stored. Analytics tables hold no contact data, are never purged; views read only analytics tables and group on stored local columns.
-- **Seasons and purge (AD-25, AD-20):** worker purges each booking (deleted included) 30 Zurich calendar days after the later of its own day and its season's current end, (calendar days: as built; confirmation by Manuel open), by setting name, email, mobile to NULL via the purge command (which also clears any open reply reminder); `secure_delete` and a WAL truncation remove the values from the database files.
+- **Seasons and purge (AD-25, AD-20):** worker purges each booking (deleted included) 30 Zurich calendar days after the later of its own day and its season's current end (calendar days: decided by Manuel on 2026-11-29), by setting name, email, mobile to NULL via the purge command (which also clears any open reply reminder); `secure_delete` and a WAL truncation remove the values from the database files.
 - **i18n strategy (AD-14):** Paraglide 2.29.3, locales `de` (base) and `en`; locale strategy cookie → preferred language → base locale; no URL prefixes. Every guest-facing string incl. email bodies and the FR-31 prepared reply text is a message in `messages/`; booking stores the locale active at submit and all its emails/prepared text render in it; keybox access and return instructions are DE/EN settings, not messages.
 - **Email transport (AD-15):** nodemailer over authenticated SMTP to Infomaniak (`mail.infomaniak.com`, 587, STARTTLS), sender on sauna-luegisee.ch with From name "Sauna Luegisee"; `Reply-To` = admin contact address setting at send time; every email has HTML and plain-text parts rendered from the snapshot and the same messages, with `lang` and `Content-Language` matching the booking; "accepted" = SMTP server accepted. Outside production the transport is a local sink or log, never real SMTP.
 - **Validation schemas (AD-16):** one schema per form in `src/lib/schemas`, shared by client (inline errors) and form action (before the command); error messages are i18n keys; booking schema trims email and normalises mobile to E.164; server result authoritative.
@@ -146,7 +146,7 @@ NFR-10: Plain voice — Guest-facing text speaks like a neighbour: short, concre
 - **Operator-authored content:** the Impressum, the "So funktioniert's" text, the privacy statement and the access instructions are written by the operators; stories provide the pages and editable or static slots, not the wording.
 - **Copy alignment:** the screen-reader text for a cold start reuses the catalogue's cold-start notice.
 - **Block deletion:** still recomputes (AD-6); the impact dialog may report no effect.
-- **Purge timing:** AD-25 (the later of the booking's day and the season end, plus 30 calendar days) governs. Calendar days are as built; confirmation by Manuel open.
+- **Purge timing:** AD-25 (the later of the booking's day and the season end, plus 30 calendar days) governs. Calendar days: decided by Manuel on 2026-11-29.
 - **Before first deploy:** security headers/CSP, OS patching plan, secrets mechanism, app memory limit and Docker log rotation become stories.
 
 ### UX Design Requirements
@@ -2039,12 +2039,12 @@ So that the operators keep my data no longer than the privacy statement promises
 **Acceptance Criteria:**
 
 **Given** a booking (deleted or not) in a season ending 31 March 2027
-**When** the worker tick runs its scheduled jobs on or after 30 April 2027 (30 Zurich calendar days after the later of the booking's day and its season's current end, from local midnight; calendar days as built, confirmation by Manuel open)
+**When** the worker tick runs its scheduled jobs on or after 30 April 2027 (30 Zurich calendar days after the later of the booking's day and its season's current end, from local midnight; calendar days, decided by Manuel on 2026-11-29)
 **Then** the purge command sets that booking's name, email and mobile to NULL and changes nothing else on the row.
 
 **Given** a booking whose start lies after its season's current end (season shortened later)
 **When** the purge time is computed
-**Then** it is the booking's Zurich day + 30 days (as built; confirmation by Manuel open), not the season end + 30 days.
+**Then** it is the booking's Zurich day + 30 days (calendar days, decided by Manuel on 2026-11-29), not the season end + 30 days.
 
 **Given** a season end extended after bookings were made
 **When** the purge time is computed
