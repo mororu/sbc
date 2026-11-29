@@ -61,11 +61,11 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `.env.production.example`.
-- [ ] `src/hooks.server.ts`, `worker/index.ts`, `db/index.ts` (+ tests) -- clean shutdown.
+- [x] `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `.env.production.example`.
+- [x] `src/hooks.server.ts`, `worker/index.ts`, `db/index.ts` (+ tests) -- clean shutdown.
 - [ ] `deploy/README.md`, `README.md` -- notes.
-- [ ] `scripts/deploy-check.*` -- local run: compose with a test Caddyfile (internal TLS, no real certificates) covering the matrix.
-- [ ] `epics.md`, spine -- secrets decision, SMTP precondition.
+- [x] `scripts/deploy-check.*` -- local run: compose with a test Caddyfile (internal TLS, no real certificates) covering the matrix.
+- [x] `epics.md`, spine -- secrets decision, SMTP precondition.
 
 **Acceptance Criteria:**
 - Given Docker on the dev machine, when the local check runs, then every matrix row passes; rows that need the VPS are listed in the deploy notes as server checks.
