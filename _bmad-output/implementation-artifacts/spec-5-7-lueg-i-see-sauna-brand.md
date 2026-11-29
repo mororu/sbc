@@ -2,7 +2,7 @@
 title: 'Story 5.7: The app carries the Lueg i See Sauna brand on buchen.luegiseesauna.ch'
 type: 'feature'
 created: '2026-11-29'
-status: 'draft'
+status: 'in-progress'
 baseline_commit: '0e539baf64921c58878bf85f794b74f171b3e124'
 review_loop_iteration: 0
 context: []
