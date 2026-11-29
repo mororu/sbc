@@ -2,7 +2,7 @@
 title: 'Story 5.1: The app runs on the VPS behind Caddy with HTTPS'
 type: 'feature'
 created: '2026-11-29'
-status: 'draft'
+status: 'in-progress'
 baseline_commit: '57f99ce63c5fb2d516c24bdd1c8ea60a308d1a4d'
 review_loop_iteration: 0
 context:
