@@ -661,7 +661,7 @@ The numbers are the ones the stories cite.
 
 | # | Needed by | Strings (DE and EN unless noted) |
 | --- | --- | --- |
-| 37 | 5.5 | Readiness warning on admin home: heading and one line per item (keybox code missing, instructions DE/EN missing, contact address missing or placeholder, operator texts still placeholders, season dates or operating hours not confirmed, admin password not set, production env value missing) |
+| 37 | 5.5 | Readiness warning on admin home: heading and one line per item (keybox code missing, instructions DE/EN missing, contact address missing or placeholder, operator texts still placeholders, season dates or operating hours not confirmed, admin password not set, production env value missing); warning on admin home for a failing analytics snapshot and for a failing contact purge, each with "since" time |
 | 38 | 6.1, 6.2 | Readings ("Am meisten los: Samstag ab 17 Uhr.", the FR-24 reading); week label "ab Mo 4. Januar"; "not enough data for a comparison" line; season selector label; figure and table headers (bookings, booked hours, unique guests, repeat share, empty share, hot / cold start unbooked / booked) |
 
 ## Epic List
@@ -2297,6 +2297,8 @@ As an operator,
 I want one check that lists every setting and text still missing or left at its placeholder,
 So that no guest gets a keybox email without a code or reads a privacy statement without our contact.
 
+The warning for failing background jobs was added after the Epic 4 retrospective (2026-11-28, finding E2, action item D3).
+
 **Acceptance Criteria:**
 
 **Given** the readiness function in `src/lib/server` (reading settings and seasons via `db/queries`, the message catalogues and the values from `src/lib/server/env.ts`)
@@ -2317,11 +2319,21 @@ So that no guest gets a keybox email without a code or reads a privacy statement
 **When** the admin home renders
 **Then** an error inline message at the top lists the open items, each linking to the settings card that fixes it where one exists (env and operator-text items name what to change instead), and it disappears once the check is clean (heading and item lines per "Copy not yet in the UX catalogue")
 
+**Given** the analytics snapshot or the contact purge (Stories 4.1 and 4.2) fails on a tick
+**When** the worker records the result of each job, in a transaction of its own
+**Then** the first failure since that job's last success is stored per job (this story's migration adds the nullable instants), a success clears it, and neither touches the heartbeat or the other job's value
+**And** if that write fails too, the tick goes on and logs it
+
+**Given** a job that has failed for at least 15 minutes, judged by a pure function in `src/lib/domain` with unit tests just before and at 15 minutes
+**When** the admin home renders
+**Then** it shows an error inline message per failing job that says since when it fails and what that means (the snapshot: the season's figures have gaps; the purge: guest data is kept longer than promised), next to the worker warning and never instead of it, and the message disappears after the next success (copy per "Copy not yet in the UX catalogue")
+**And** it holds no guest data and no error text, only the job and the time
+
 **Given** the first public deploy (Story 5.1) and every later season opening
 **When** the operators prepare to open the site to guests
 **Then** `npm run test:browser` passes on the dev machine for the commit that is deployed (README "Browser tests"), and `npm run readiness` exits 0 on the VPS, both first, before the site opens, and the date of both clean runs is recorded in the deploy notes
 
-**Covers:** FR-11, FR-20, FR-29, NFR-7, UX-DR25, UX-DR46, UX-DR66, AD-2, AD-21, Additional Requirements (Before first public deploy)
+**Covers:** FR-11, FR-20, FR-28, FR-29, FR-30, NFR-7, NFR-8, UX-DR25, UX-DR46, UX-DR66, AD-2, AD-5, AD-12, AD-21, AD-25, Additional Requirements (Before first public deploy); retro D3
 
 ## Epic 6: Operators see the season analytics
 
