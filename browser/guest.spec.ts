@@ -167,6 +167,20 @@ test('pages show the logo, the favicons and the Manrope font, all from the own o
 		expect(drawn.filter((font) => !font.web || !/^Manrope\b/.test(font.name))).toEqual([]);
 	}
 	expect(new Set(fonts)).toEqual(new Set([`200 ${app.url}`]));
+	// One variable file draws every weight of the design, none is made up by the browser.
+	expect(await page.evaluate(() => [...document.fonts].map((face) => `${face.family.replace(/["']/g, '')} ${face.weight} ${face.status}`))).toEqual(['Manrope 200 800 loaded']);
+	const widths = await page.evaluate(() =>
+		[200, 300, 400, 500, 600, 700, 800].map((weight) => {
+			const text = document.createElement('span');
+			text.style.cssText = `position: absolute; white-space: nowrap; font: ${weight} 100px var(--font)`;
+			text.textContent = 'Lueg i See Sauna';
+			document.body.append(text);
+			const { width } = text.getBoundingClientRect();
+			text.remove();
+			return width;
+		})
+	);
+	expect(new Set(widths).size).toBe(widths.length);
 
 	const icons = await page.locator('link[rel="icon"], link[rel="apple-touch-icon"]').evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href));
 	expect(icons.map((href) => new URL(href).pathname)).toEqual(['/favicon.png', '/apple-touch-icon.png']);

@@ -457,6 +457,21 @@ describe('the visit information and the signature', () => {
 		for (const line of other) for (const part of [text, html]) expect(part).not.toContain(line);
 	});
 
+	it.each(LOCALES)('the %s confirmation holds it when a retry is claimed past the cutoff, and without an admin contact', (locale) => {
+		const now = locale === 'de' ? 'Der Schlüsselcode folgt gleich in einer eigenen Mail.' : 'The keybox code follows right away in a separate email.';
+		const [before, after] = AROUND[locale];
+		const signature = SIGNATURE[locale].join('\n');
+		const visit = VISIT[locale];
+		// Booked before the cutoff (Mon 11 January, 18:00), claimed after it.
+		const late = (over: Partial<ConfirmationInput['booking']> = {}) => renderConfirmation({ ...input(over, locale), claimedAt: '2027-01-11T17:00:30Z' });
+		expect(late().text).toContain([now, ...visit, after].join('\n\n'));
+		const noContact = renderConfirmation(input({ adminContact: null }, locale));
+		expect(noContact.text.endsWith([before, ...visit, signature].join('\n\n') + '\n')).toBe(true);
+		const both = late({ adminContact: null });
+		expect(both.text.endsWith([now, ...visit, signature].join('\n\n') + '\n')).toBe(true);
+		for (const { text, html } of [late(), noContact, both]) expect(htmlBodyLines(html)).toBe(text);
+	});
+
 	it.each(LOCALES)('the %s confirmation holds no code: no digits but the date, times, counts and postal address', (locale) => {
 		for (const over of [{}, { createdAt: '2027-01-12T09:00:00Z' }]) {
 			const { subject, text, html } = renderConfirmation(input(over, locale));

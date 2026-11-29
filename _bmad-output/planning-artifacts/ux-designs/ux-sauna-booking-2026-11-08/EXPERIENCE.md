@@ -229,7 +229,7 @@ After a keybox code change: "3 kommende Buchungen haben ihre Schlüsselmail noch
 | "Schon heiss um 18:15." | "Voraussichtlich vorgeheizt." |
 | Clock times and weekdays with dates, in every subject | "Morgen um dieselbe Zeit", relative durations, subjects without a date |
 | *Zeit*, *Buchung*, *belegt* | "Slot", "Reservation", "Ressource", "Status: confirmed" |
-| Plain thanks and one exclamation at most ("Gebucht!") | Exclamation chains, emoji, marketing |
+| Plain thanks and one exclamation at most ("Gebucht!"). Exception: the operators' signature in emails ("Viel Spass und gut Schwitz!" / "Have fun and a good sweat!") is taken over as they wrote it | Exclamation chains, emoji, marketing |
 
 ## Component Patterns
 

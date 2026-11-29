@@ -301,7 +301,8 @@ keep the guest informed. After it, changes go to the call list. Realizes UJ-1, U
 #### FR-10: Confirmation email
 On booking, the guest receives an email with the date, start time, duration, party size, the
 notice at booking, a note that the notice can change and that the guest will be told, how to
-cancel (by email to the admins), and when the keybox code will arrive.
+cancel (by email to the admins), when the keybox code will arrive, and the visit information
+(location and getting there, what to bring, rules outside; never a code).
 
 #### FR-11: Keybox email
 At the 24-hour cutoff, the guest receives the keybox email. It contains the current keybox

@@ -120,3 +120,12 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-6-launch-groundwork.md`
   summary: Without a local `.env`, 20 unit tests in 2 files fail (`commands/admin-session.test.ts` 19, `commands/outbox.test.ts` 1), because code under test reads the real env.
   evidence: Story 5.6 review; the same 20 fail on the code before the story (`eab183b`). The shared `mockEnv` would cover them.
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-7-lueg-i-see-sauna-brand.md`
+  summary: Emails hold several `<h1>`: the email layout has one heading level, and the confirmation now has four headings; consider a second level for the sections.
+  evidence: Story 5.7 review; `blockHtml` in `src/lib/server/mail/layout.ts`.
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-7-lueg-i-see-sauna-brand.md`
+  summary: The self-hosted Manrope file is the latin subset: latin-ext letters (names like Kovač) and the arrow "→" are drawn with the system font; consider adding the latin-ext file with `unicode-range`.
+  evidence: Story 5.7 review; checked in Chrome: "č" and "→" are not drawn with Manrope.
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-7-lueg-i-see-sauna-brand.md`
+  summary: A long email address widens the admin day table beyond the page (sideways scrolling from 1024 px to about 1190 px): `overflow-wrap: break-word` does not lower the column's minimum width, although the component says the address breaks when it must.
+  evidence: Story 5.7 review, measured with `alexandra.brunnschweiler@example.ch` and a changed notice, German, at 1024 px: page 1137 px wide with Manrope and 1154 px with the system font, so it is not new with the brand. The page starts to scroll at about 27 characters with Manrope and 25 with the system font (short name, one changed notice); longer names or a sent code lower that.

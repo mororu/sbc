@@ -69,6 +69,12 @@ context: []
 
 ## Spec Change Log
 
+**2026-11-29, review patches (no loopback).** No blocker; every finding held.
+
+- **Tests:** visit information on a late claim and without an admin contact; Manrope's weight range 200–800; contrast of rows on `line-subtle`; the admin day table at 1024 px. Each was proven by a break.
+- **Documents:** dark scrim in Story 1.2, the signature's exception to the voice rule, FR-10 with the visit information, the website served by IP and without HTTPS until DNS exists, two copy notes for the operators, the Caddyfile mounted as a directory (Story 5.1, AD-17).
+- **Deferred:** several `<h1>` in emails, Manrope's latin subset, and the day table, which long email addresses widen beyond 1024 px (also with the system font, so not restyled here).
+
 ## Design Notes
 
 **Why cherry-pick:** the branch is one commit by the user with the operators' decisions; redoing it would lose its details, and its author.

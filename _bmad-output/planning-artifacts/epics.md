@@ -37,7 +37,7 @@ FR-8: Booking window — Bookings are accepted from now until the end of the boo
 
 FR-9: Privacy information — The booking form links to the privacy statement (FR-29) and says in one line why each field is collected; there is no consent checkbox.
 
-FR-10: Confirmation email — On booking, the guest receives an email with date, start time, duration, party size, the notice at booking, a note that the notice can change and the guest will be told, how to cancel (by email to the admins), and when the keybox code will arrive.
+FR-10: Confirmation email — On booking, the guest receives an email with date, start time, duration, party size, the notice at booking, a note that the notice can change and the guest will be told, how to cancel (by email to the admins), when the keybox code will arrive, and the visit information (location and getting there, what to bring, rules outside; never a code).
 
 FR-11: Keybox email — At the 24-hour cutoff the guest receives the keybox email with the current keybox code, the access and return instructions and the current notice. A booking made after its 24-hour cutoff gets it immediately after the confirmation; if accepted by the mail service its notice becomes the last-told notice; a deleted booking never receives one; if sending is delayed (e.g. downtime) it is still sent late, up to the start time.
 
@@ -257,7 +257,7 @@ UX-DR49: Impressum (`/imprint`) — DE/EN legal operator details, reached from f
 
 **Voice and microcopy**
 
-UX-DR50: Voice rules — All copy in `messages/` DE and EN; German informal *du*, Swiss spelling (*heiss*); English same voice, not literal; every notice gives a clock time and never hedges; vocabulary *Zeit*, *Buchung*, *belegt* (never "Slot", "Reservation", "Status: confirmed"); at most one exclamation ("Gebucht!"), no emoji or marketing; no temperature claims or "probably warm" wording.
+UX-DR50: Voice rules — All copy in `messages/` DE and EN; German informal *du*, Swiss spelling (*heiss*); English same voice, not literal; every notice gives a clock time and never hedges; vocabulary *Zeit*, *Buchung*, *belegt* (never "Slot", "Reservation", "Status: confirmed"); at most one exclamation ("Gebucht!"; the operators' signature in emails has its own, "Viel Spass und gut Schwitz!", taken over as they wrote it, Story 5.7), no emoji or marketing; no temperature claims or "probably warm" wording.
 
 UX-DR51: Heat-state message catalogue — Hot "Ofen läuft. Komm um 18:15." / "The stove's going. Come at 18:15."; cold start "Niemand vor dir: komm zwischen 17:20 und 17:30 und heiz ein." / "Nobody before you: …"; too little time "Nur 15 Minuten zum Einheizen: komm um 17:45. Die Sauna wärmt dann noch auf."; arrival past "Komm so bald wie möglich und heiz ein. Zum Start ist die Sauna noch nicht ganz heiss."; taken "bis 17:00"; limited durations "Nur 60 Min. · …" / "Bis 90 Min. · …"; confirmation badge "Schon heiss um 18:15." / "Kaltstart: komm zwischen … und heiz ein."; with EN equivalents.
 
@@ -464,7 +464,7 @@ Rules: each string must exist in `messages/` in DE and EN and follow the voice r
 | 2.1 | `mail_notice_may_change` | Falls sich das ändert, sagen wir es dir. | If that changes, we'll let you know. | DE, EN | EXPERIENCE has "Ändert sich das, sagen wir dir Bescheid."; the app differs (Epic 2 retro observation) |
 | 2.1 | `mail_keybox` | Den Schlüsselcode schicken wir dir am {at}. | We'll send you the keybox code on {at}. | EN | when the code comes; {at} as in `booked_keybox_at` |
 | 2.1 | `mail_keybox_now` | Der Schlüsselcode folgt gleich in einer eigenen Mail. | The keybox code follows right away in a separate email. | DE, EN | booked past the 24-hour cutoff |
-| 5.7 | `mail_confirmation_thanks` | Danke für deine Buchung. Hier ist alles Wichtige für deinen Besuch. | Thanks for booking. Here is everything you need for your visit. | DE, EN | **draft**; confirmation, under the heading |
+| 5.7 | `mail_confirmation_thanks` | Danke für deine Buchung. Hier ist alles Wichtige für deinen Besuch. | Thanks for booking. Here is everything you need for your visit. | DE, EN | **draft**; confirmation, under the heading. For the operators: it says "alles Wichtige" / "everything you need", but the keybox code follows later in its own email |
 | 5.7 | `mail_location_heading` | Standort und Anreise | Location and getting there | DE, EN | **draft**; confirmation, visit information |
 | 5.7 | `mail_location_address` | Badi Sempach, Seelandstrasse 2, 6204 Sempach | Badi Sempach, Seelandstrasse 2, 6204 Sempach | – | **from the operators** (confirmation text, 2026-11-15) |
 | 5.7 | `mail_location_car` | Mit dem Auto: kostenpflichtige Parkplätze bei Badi und Camping. | By car: paid parking at the lido and the campsite. | EN | DE **from the operators** (2026-11-15), EN **draft** |
@@ -484,6 +484,8 @@ Rules: each string must exist in `messages/` in DE and EN and follow the voice r
 | 2.3 | `mail_heat_longer_preheat` | Wir heizen jetzt länger vor. | We now pre-heat for longer. | EN | lead, earlier latest arrival |
 | 2.3 | `mail_heat_later_earliest` | Vor dir ist die Sauna länger belegt. | The sauna is booked for longer before you. | DE, EN | lead, later earliest arrival; EXPERIENCE has "Komm bitte erst ab 17:25, vorher ist die Sauna noch besetzt." |
 | 2.3 | `mail_heat_arrival` | Komm zwischen {earliest} und {latest} und heiz ein. | Come between {earliest} and {latest} and light the fire. | EN | |
+
+For the operators, not a message: the draft of the keybox instructions (README, "Keybox instructions: draft for the settings") says "Schlüsselkasten", the app says "Schlüsselbox" (`info_keybox_heading`, `info_keybox_body`, `admin_settings_keybox`). One word should be used in both.
 
 **Admin pages** (115 keys)
 
@@ -786,7 +788,7 @@ So that I can trust the site and read it on the shore in glare or in the dark.
 
 **Given** DESIGN.md frontmatter
 **When** the global stylesheet is built
-**Then** every light colour token (background `#FFF3EB`, surface `#FFFFFF`, text `#173B34`, muted `#4F615C`, primary `#3A5D57`, on-primary `#FFFFFF`, hot `#9A5233`, cold-start `#3A5D57`, taken `#5F6C68`, error `#B42318`, on-error `#FFFFFF`, focus `#173B34`, line 16 %, line-subtle 8 %, line-strong 55 %, scrim 40 % of text) and every dark twin (background `#0F2622`, surface `#173B34`, text `#FFF3EB`, muted `#D8C6BA`, primary `#EECAB6`, on-primary `#173B34`, hot `#E8A07F`, cold-start `#A9CFC6`, taken `#9FB0AB`, error `#F59B8F`, on-error `#0F2622`, focus `#EECAB6`, line 18 %, line-subtle 9 %, line-strong 40 %, scrim `#0D0A08` at 60 %) exists as a CSS custom property, and no hex value appears outside the token file
+**Then** every light colour token (background `#FFF3EB`, surface `#FFFFFF`, text `#173B34`, muted `#4F615C`, primary `#3A5D57`, on-primary `#FFFFFF`, hot `#9A5233`, cold-start `#3A5D57`, taken `#5F6C68`, error `#B42318`, on-error `#FFFFFF`, focus `#173B34`, line 16 %, line-subtle 8 %, line-strong 55 %, scrim 40 % of text) and every dark twin (background `#0F2622`, surface `#173B34`, text `#FFF3EB`, muted `#D8C6BA`, primary `#EECAB6`, on-primary `#173B34`, hot `#E8A07F`, cold-start `#A9CFC6`, taken `#9FB0AB`, error `#F59B8F`, on-error `#0F2622`, focus `#EECAB6`, line 18 %, line-subtle 9 %, line-strong 40 %, scrim `#050D0B` at 60 %) exists as a CSS custom property, and no hex value appears outside the token file
 **And** typography roles (Manrope, self-hosted, with the system sans stack as fallback; brand 12/500/0.22em uppercase through display 52/200 as listed in UX-DR4; clock times weight ≥ 300 with `tabular-nums`; meaningful text below 16 px at weight 400–500), spacing (4·8·12·16·20·24·28, gutter 24, target-min 44, field-height 48, button-height 54, content-max 560), radius 3 px (0 on the date strip and field underlines, no pills, no shadows) and the border semantics of UX-DR6 are tokens
 **And** a contrast check documented in the README shows every text role ≥ 4.5:1 and every control boundary (line-strong) ≥ 3:1 against background and surface in both modes
 
@@ -2126,7 +2128,7 @@ As a guest,
 I want the booking app to look and sound like the sauna's website and live next to it,
 So that I recognise the place I book and find my way there.
 
-**Runs before Story 5.1.** Added on 2026-11-29 after the user's decision: the app goes live on `buchen.luegiseesauna.ch`, on the VPS that already serves the website `luegiseesauna.ch`. The content is the local branch `chore/brand-domain-ci` (`9a3aad9`, 2026-11-15), brought up to date.
+**Runs before Story 5.1.** Added on 2026-11-29 after the user's decision: the app goes live on `buchen.luegiseesauna.ch`, on the VPS that already serves the website (by IP and without HTTPS until DNS for `luegiseesauna.ch` exists). The content is the local branch `chore/brand-domain-ci` (`9a3aad9`, 2026-11-15), brought up to date.
 
 **Acceptance Criteria:**
 
@@ -2155,19 +2157,19 @@ So that I recognise the place I book and find my way there.
 ### Story 5.1: The app runs on the VPS behind Caddy with HTTPS
 
 As an operator,
-I want the app running at https://buchen.luegiseesauna.ch, on the VPS that already serves the static website https://luegiseesauna.ch, built and restarted on the box,
+I want the app running at https://buchen.luegiseesauna.ch, on the VPS that already serves the static website (by IP and without HTTPS until DNS for luegiseesauna.ch exists, then at https://luegiseesauna.ch), built and restarted on the box,
 So that guests can reach the calendar over HTTPS and the app survives builds and reboots without anyone touching it.
 
 **Acceptance Criteria:**
 
-**Given** the domain luegiseesauna.ch is registered and the Infomaniak VPS Lite (1 vCPU, 2 GB RAM, 20 GB) already serves the website from `/opt/sauna-luegisee` as its own compose project `sauna-website`
+**Given** the domain luegiseesauna.ch is registered and the Infomaniak VPS Lite (1 vCPU, 2 GB RAM, 20 GB) already serves the website from `/opt/sauna-luegisee` as its own compose project `sauna-website` (by IP and without HTTPS while the domain has no DNS)
 **When** the operator sets the A records (and AAAA, if IPv6 is used) of `luegiseesauna.ch`, `www` and `buchen` to the VPS address
 **Then** all three names resolve to the VPS from public resolvers before Caddy is started
 **And** the host firewall accepts only SSH, 80 and 443 from outside; port 3000 is never published (no `ports:` on `app`: Docker bypasses the host firewall for published ports) and not reachable from the internet
 
 **Given** the repository's `Dockerfile` and `docker-compose.yml` in `/opt/sauna-booking`, and the website's `site/` and `deploy/Caddyfile` in `/opt/sauna-luegisee`
 **When** the `sauna-website` project is stopped and `docker compose up -d --build` runs on the VPS with Docker Compose 5.7.0
-**Then** one `caddy` service (`caddy:2.11.9-alpine`) for website and app, defined in the app's `docker-compose.yml`, publishes 80 and 443, mounts `/opt/sauna-luegisee/deploy/Caddyfile` and `/opt/sauna-luegisee/site` (as `/srv/site`) read-only, gets `ACME_EMAIL`, obtains certificates for luegiseesauna.ch, www.luegiseesauna.ch and buchen.luegiseesauna.ch automatically, stores certificate data on a persistent volume, reverse-proxies `buchen.luegiseesauna.ch` to `app:3000` on the internal compose network, and serves the website read-only on the apex (www redirects to it)
+**Then** one `caddy` service (`caddy:2.11.9-alpine`) for website and app, defined in the app's `docker-compose.yml`, publishes 80 and 443, mounts the directories `/opt/sauna-luegisee/deploy` (as `/etc/caddy`) and `/opt/sauna-luegisee/site` (as `/srv/site`) read-only (the `Caddyfile` never as a single file: the website's rsync replaces the file, a single-file mount would keep the old inode, and `caddy reload` would load the old configuration), gets `ACME_EMAIL`, obtains certificates for luegiseesauna.ch, www.luegiseesauna.ch and buchen.luegiseesauna.ch automatically, stores certificate data on a persistent volume, reverse-proxies `buchen.luegiseesauna.ch` to `app:3000` on the internal compose network, and serves the website read-only on the apex (www redirects to it)
 **And** the `app` service runs a multi-stage image on `node:26.13.0-alpine3.24`, installed with `npm ci` from the committed lockfile, running as a non-root user, exposing port 3000 only on the compose network, with the SQLite database on a named volume and a memory limit whose value is pinned in `docker-compose.yml`
 
 **Given** the site is up
