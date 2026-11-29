@@ -672,7 +672,7 @@ The numbers are the ones the stories cite.
 
 | # | Needed by | Strings (DE and EN unless noted) |
 | --- | --- | --- |
-| 37 | 5.5 | Readiness warning on admin home: heading and one line per item (keybox code missing, instructions DE/EN missing, contact address missing or placeholder, operator texts still placeholders, season dates or operating hours not confirmed, admin password not set, production env value missing); warning on admin home for a failing analytics snapshot and for a failing contact purge, each with "since" time |
+| 37 | 5.5 | Readiness warning on admin home: heading and one line per item (keybox code missing, instructions DE/EN missing or with a placeholder left, contact address missing or placeholder, operator texts still placeholders, season dates or operating hours not confirmed, admin password not set, production env value missing); warning on admin home for a failing analytics snapshot and for a failing contact purge, each with "since" time |
 | 38 | 6.1, 6.2 | Readings ("Am meisten los: Samstag ab 17 Uhr.", the FR-24 reading); week label "ab Mo 4. Januar"; "not enough data for a comparison" line; season selector label; figure and table headers (bookings, booked hours, unique guests, repeat share, empty share, hot / cold start unbooked / booked) |
 
 ## Epic List
@@ -2346,7 +2346,7 @@ The warning for failing background jobs was added after the Epic 4 retrospective
 
 **Given** the readiness function in `src/lib/server` (reading settings and seasons via `db/queries`, the message catalogues and the values from `src/lib/server/env.ts`)
 **When** it runs
-**Then** it returns one item for each of these that applies: keybox code empty; access and return instructions empty in DE or in EN; admin contact address empty or still the seeded placeholder `platzhalter@sauna-luegisee.ch` (Story 1.8); any `/info`, `/privacy` or `/imprint` message in DE or EN still containing the `[PLATZHALTER]` marker (Story 1.9); season dates still equal to the seeded placeholder season (Story 1.3) and not confirmed; operating hours still equal to the seeded 10:00–22:00 and not confirmed; no admin password hash set (Story 3.1); in production, `GUEST_KEY_SECRET` missing or equal to the dev-only value from `.env.example`, or any `SMTP_*` or `MAIL_FROM` value missing
+**Then** it returns one item for each of these that applies: keybox code empty; access and return instructions empty in DE or in EN, or still holding a bracketed placeholder such as `[Code]` from the README draft (any text in square brackets, reported without its surroundings); admin contact address empty or still the seeded placeholder `platzhalter@sauna-luegisee.ch` (Story 1.8); any `/info`, `/privacy` or `/imprint` message in DE or EN still containing the `[PLATZHALTER]` marker (Story 1.9); season dates still equal to the seeded placeholder season (Story 1.3) and not confirmed; operating hours still equal to the seeded 10:00–22:00 and not confirmed; no admin password hash set (Story 3.1); in production, `GUEST_KEY_SECRET` missing or equal to the dev-only value from `.env.example`, or any `SMTP_*` or `MAIL_FROM` value missing
 **And** no item ever contains a secret value, the keybox code or the password
 **And** unit tests cover each item and the clean case
 
