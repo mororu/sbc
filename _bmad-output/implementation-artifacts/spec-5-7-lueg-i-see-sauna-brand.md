@@ -75,7 +75,7 @@ context: []
 - **Documents:** dark scrim in Story 1.2, the signature's exception to the voice rule, FR-10 with the visit information, the website served by IP and without HTTPS until DNS exists, two copy notes for the operators, the Caddyfile mounted as a directory (Story 5.1, AD-17).
 - **Deferred:** several `<h1>` in emails, Manrope's latin subset, and the day table, which long email addresses widen beyond 1024 px (also with the system font, so not restyled here).
 
-**2026-11-29, user decision after the review.** The header stays one row from 360 px up: below 400 px the logo is 32 px, the gap 8 px and the brand tracking 0.08em. Tested at 360, 375, 390, 399, 400 and 412 px; without the media query 360, 375 and 390 fail. At 320 px the logo expectation changed from 36 to 32 px. Open for the user: whether Story 5.5 also checks for a forgotten `[Code]` in the keybox instructions.
+**2026-11-29, user decision after the review.** The header stays one row from 360 px up: below 400 px the logo is 32 px, the gap 8 px and the brand tracking 0.08em. Tested at 360, 375, 390, 399, 400 and 412 px; without the media query 360, 375 and 390 fail. At 320 px the logo expectation changed from 36 to 32 px. Decided by the user: Story 5.5 also checks for a forgotten `[Code]` in the keybox instructions (added to its criteria and copy list entry #37).
 
 ## Design Notes
 

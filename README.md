@@ -90,7 +90,7 @@ Computed by `src/lib/styles/tokens.test.ts` from `tokens.css` (WCAG 2.x relative
 
 ### Keybox instructions: draft for the settings
 
-The keybox email takes its access and return instructions from the settings `keybox_instructions_de` and `keybox_instructions_en` (Story 2.2; edited on `/admin/settings`). Without them the keybox email is not sent. Drafted from the operators' confirmation text of 2026-11-15. The gate code is **not** in the repository: the operators type it into the settings text where it says `[Code]`. The keybox code has its own setting.
+The keybox email takes its access and return instructions from the settings `keybox_instructions_de` and `keybox_instructions_en` (Story 2.2; edited on `/admin/settings`). Without them the keybox email is not sent. Drafted from the operators' confirmation text of 2026-11-15. The gate code is **not** in the repository: the operators type it into the settings text where it says `[Code]`. The keybox code has its own setting. Story 5.5's readiness check will report instructions that still hold a placeholder in square brackets.
 
 DE:
 
