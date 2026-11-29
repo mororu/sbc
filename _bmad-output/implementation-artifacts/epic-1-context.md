@@ -4,7 +4,7 @@
 
 ## Goal
 
-Guests open sauna-luegisee.ch on a phone, see the coming days with hot / cold start and arrival times for every free start time, and book the whole wagon without an account, in German or English, in light or dark mode. The epic lays the foundation everything else rests on: the project scaffold with enforced layering, the page shell, the pure time module and pure core (start times, heat state, arrival time, notice), seeded default settings and a first season, the booking flow with its confirmation, and the info, privacy and Impressum pages. Emails follow in Epic 2.
+Guests open buchen.luegiseesauna.ch on a phone, see the coming days with hot / cold start and arrival times for every free start time, and book the whole wagon without an account, in German or English, in light or dark mode. The epic lays the foundation everything else rests on: the project scaffold with enforced layering, the page shell, the pure time module and pure core (start times, heat state, arrival time, notice), seeded default settings and a first season, the booking flow with its confirmation, and the info, privacy and Impressum pages. Emails follow in Epic 2.
 
 ## Stories
 
@@ -32,7 +32,7 @@ Guests open sauna-luegisee.ch on a phone, see the coming days with hot / cold st
 ## Technical Decisions
 
 - **Stack (pinned):** Node 26.13.0, SvelteKit 3.1.1, Svelte 5.57.3, adapter-node 6.0.1, vite-plugin-svelte 7.3.1, Vite 8.3.6, TypeScript 6.0.3, svelte-check 4.7.8, Vitest 4.1.12, better-sqlite3 13.0.3, drizzle-orm 0.45.4, drizzle-kit 0.31.11, `@inlang/paraglide-js` 2.29.3 (later: nodemailer 10.4.0, argon2 0.45.2).
-- **SvelteKit 3 idioms:** `#lib/…` imports with explicit extensions, `$app/state` (never `$app/stores`), hook types from `@sveltejs/kit/hooks`, `kit.paths.origin = 'https://sauna-luegisee.ch'`.
+- **SvelteKit 3 idioms:** `#lib/…` imports with explicit extensions, `$app/state` (never `$app/stores`), hook types from `@sveltejs/kit/hooks`, `kit.paths.origin = 'https://buchen.luegiseesauna.ch'` (normal builds only).
 - **Layering (lint-enforced):** `domain` imports only `time`; `time` and `schemas` import nothing; db connection/schema only from `server/commands` and `server/db/queries`; routes write via commands and read via queries. `Date.now`, `new Date()` and `process.env` banned in `domain` and `time`; `now` is always a parameter.
 - **Env:** only `src/lib/server/env.ts` reads `DATABASE_PATH`, `SMTP_*`, `MAIL_FROM`, `GUEST_KEY_SECRET`; production (`NODE_ENV=production`) requires all; dev makes SMTP/MAIL_FROM optional and always uses a local mail sink.
 - **DB:** SQLite in WAL mode with busy timeout; tables snake_case singular; integer row ids admin-only; public ids/tokens random URL-safe ≥ 128 bits; drizzle-kit generated SQL migrations committed under `src/lib/server/db/migrations`, applied at boot.
@@ -46,7 +46,7 @@ Guests open sauna-luegisee.ch on a phone, see the coming days with hot / cold st
 
 ## UX & Interaction Patterns
 
-- Lärche colour tokens (light + dark) as CSS custom properties only; system font stack; radius 3 px, no shadows or pills; hot = solid border + flame, cold start = dashed border + snowflake, taken = hatched, struck through.
+- Styleguide colour tokens (light + dark) as CSS custom properties only; Manrope, self-hosted, with the system font stack as fallback; radius 3 px, no shadows or pills; hot = solid border + flame, cold start = dashed border + snowflake, taken = hatched, struck through.
 - Header: brand left, "DE | EN" then theme switch right; theme stored in `localStorage`, applied before first paint; skip link first.
 - Server-rendered pages that work without JavaScript; form input never lost on errors.
 

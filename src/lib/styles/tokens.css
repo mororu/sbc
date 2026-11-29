@@ -1,5 +1,6 @@
 /*
- * Design tokens: palette "Lärche", typography, spacing and shape (DESIGN.md frontmatter).
+ * Design tokens: palette from the Lueg i See Sauna brand styleguide (Apricot, Saunagrün, Leinen,
+ * Tiefwald, Tonerde; see ../Sauna-Luegisee/assets), typography, spacing and shape (DESIGN.md frontmatter).
  * The ONLY file in src/ that may contain hex colours. Everything else uses these properties.
  * Dark mode: an explicit stored choice (data-theme) wins; otherwise the device setting.
  */
@@ -8,25 +9,25 @@
 	color-scheme: light;
 
 	/* Colour, light */
-	--background: #f5eee2;
-	--surface: #fffcf6;
-	--text: #2b2118;
-	--muted: #665645;
-	--primary: #76461c;
+	--background: #fff3eb;
+	--surface: #ffffff;
+	--text: #173b34;
+	--muted: #4f615c;
+	--primary: #3a5d57;
 	--on-primary: #ffffff;
-	--hot: #9a4a12;
-	--cold-start: #2f6652;
-	--taken: #6f6152;
+	--hot: #9a5233;
+	--cold-start: #3a5d57;
+	--taken: #5f6c68;
 	--error: #b42318;
 	--on-error: #ffffff;
-	--focus: #2e5c8a;
-	--line: #2b211829; /* text at 16 % */
-	--line-subtle: #2b211814; /* text at 8 % */
-	--line-strong: #2b21188c; /* text at 55 %, >= 3:1 */
-	--scrim: #2b211866; /* text at 40 % */
+	--focus: #173b34; /* Tiefwald: the styleguide's dark contour; apricot fails 4.5:1 on Leinen */
+	--line: #173b3429; /* text at 16 % */
+	--line-subtle: #173b3414; /* text at 8 % */
+	--line-strong: #173b348c; /* text at 55 %, >= 3:1 */
+	--scrim: #173b3466; /* text at 40 % */
 
-	/* Typography: one family, the system sans stack. No web fonts. */
-	--font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+	/* Typography: one family, Manrope (styleguide web alternative to TT Chocolates), self-hosted. */
+	--font: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
 	--type-brand-size: 12px;
 	--type-brand-weight: 500;
@@ -144,42 +145,42 @@
 /* Dark twins: the same roles. */
 :root[data-theme='dark'] {
 	color-scheme: dark;
-	--background: #1d1712;
-	--surface: #2b231b;
-	--text: #f3eadc;
-	--muted: #bfae97;
-	--primary: #d9a066;
-	--on-primary: #1d1712;
-	--hot: #eba265;
-	--cold-start: #8fcbb2;
-	--taken: #9a8b79;
+	--background: #0f2622;
+	--surface: #173b34;
+	--text: #fff3eb;
+	--muted: #d8c6ba;
+	--primary: #eecab6;
+	--on-primary: #173b34;
+	--hot: #e8a07f;
+	--cold-start: #a9cfc6;
+	--taken: #9fb0ab;
 	--error: #f59b8f;
-	--on-error: #1d1712;
-	--focus: #9cc3ea;
-	--line: #f3eadc2e; /* text at 18 % */
-	--line-subtle: #f3eadc17; /* text at 9 % */
-	--line-strong: #f3eadc66; /* text at 40 %, >= 3:1 */
-	--scrim: #0d0a0899; /* near-black at 60 %; never a light scrim */
+	--on-error: #0f2622;
+	--focus: #eecab6;
+	--line: #fff3eb2e; /* text at 18 % */
+	--line-subtle: #fff3eb17; /* text at 9 % */
+	--line-strong: #fff3eb66; /* text at 40 %, >= 3:1 */
+	--scrim: #050d0b99; /* near-black at 60 %; never a light scrim */
 }
 
 @media (prefers-color-scheme: dark) {
 	:root:not([data-theme='light']) {
 		color-scheme: dark;
-		--background: #1d1712;
-		--surface: #2b231b;
-		--text: #f3eadc;
-		--muted: #bfae97;
-		--primary: #d9a066;
-		--on-primary: #1d1712;
-		--hot: #eba265;
-		--cold-start: #8fcbb2;
-		--taken: #9a8b79;
+		--background: #0f2622;
+		--surface: #173b34;
+		--text: #fff3eb;
+		--muted: #d8c6ba;
+		--primary: #eecab6;
+		--on-primary: #173b34;
+		--hot: #e8a07f;
+		--cold-start: #a9cfc6;
+		--taken: #9fb0ab;
 		--error: #f59b8f;
-		--on-error: #1d1712;
-		--focus: #9cc3ea;
-		--line: #f3eadc2e;
-		--line-subtle: #f3eadc17;
-		--line-strong: #f3eadc66;
-		--scrim: #0d0a0899;
+		--on-error: #0f2622;
+		--focus: #eecab6;
+		--line: #fff3eb2e;
+		--line-subtle: #fff3eb17;
+		--line-strong: #fff3eb66;
+		--scrim: #050d0b99;
 	}
 }

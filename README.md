@@ -1,6 +1,6 @@
-# Sauna Luegisee booking calendar
+# Lueg i See Sauna booking calendar
 
-Booking calendar for the Sauna Luegisee wagon at sauna-luegisee.ch. One SvelteKit (adapter-node) process, one SQLite file, one in-process worker. The architecture lives in `_bmad-output/planning-artifacts/architecture/`.
+Booking calendar for the Lueg i See Sauna wagon at buchen.luegiseesauna.ch (the website at luegiseesauna.ch lives in `../Sauna-Luegisee`). One SvelteKit (adapter-node) process, one SQLite file, one in-process worker. The architecture lives in `_bmad-output/planning-artifacts/architecture/`.
 
 ## Setup
 
@@ -31,10 +31,10 @@ npm run dev
 
 ## Browser tests
 
-`npm run test:browser` tests the key flows in a real browser (Playwright, Chromium only, at 360 px and 1280 px): a guest books in German and in English, a stale offer, an admin deletes a booking through the impact dialog, an admin works the call list. It takes a little over a minute, because the confirmation mail goes out with the worker's next tick.
+`npm run test:browser` tests the key flows in a real browser (Playwright, Chromium only, at 360 px and 1280 px): a guest books in German and in English, a stale offer, an admin deletes a booking through the impact dialog, an admin works the call list, and the brand (titles, logo, favicons, font from the own origin, the header at 320 px). It takes a little over a minute, because the confirmation mail goes out with the worker's next tick.
 
 - **Needs:** Google Chrome installed on the machine. The tests use it through Playwright's `channel: 'chrome'`; no browser is ever downloaded. Install the packages with `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci` to be sure.
-- **Build:** the script first removes `build-browser/`, so it can never test an old build, and then runs `vite build --mode browser`, which writes to `build-browser/` and leaves out `kit.paths.origin`, so form posts from localhost pass the CSRF check. Only this mode does that: every other build keeps `https://sauna-luegisee.ch` (`scripts/vite-config.test.ts`). `build-browser/` is ignored by git and must never be deployed.
+- **Build:** the script first removes `build-browser/`, so it can never test an old build, and then runs `vite build --mode browser`, which writes to `build-browser/` and leaves out `kit.paths.origin`, so form posts from localhost pass the CSRF check. Only this mode does that: every other build keeps `https://buchen.luegiseesauna.ch` (`scripts/vite-config.test.ts`). `build-browser/` is ignored by git and must never be deployed.
 - **Isolation:** every test starts its own server (`browser/app.ts`) on a free port, with its own temp folder (database and mail sink), `DEV_NOW` 2027-01-12T09:00:00Z, a fixed small env and an admin password generated for that run. It reads no production data and sends no real mail, and a request to any other host fails the test. The folder is removed afterwards, also when the server does not start; the failure then shows the server log. After a failed test, screenshots are in `browser/results/`.
 - One test or one size: `npx playwright test --config browser/playwright.config.ts -g "call list" --project phone-360` (uses the last build).
 
@@ -76,17 +76,45 @@ Computed by `src/lib/styles/tokens.test.ts` from `tokens.css` (WCAG 2.x relative
 
 | Role | Floor | Light on background | Light on surface | Dark on background | Dark on surface |
 | --- | --- | --- | --- | --- | --- |
-| `text` | 4.5:1 | 13.66:1 | 15.38:1 | 14.88:1 | 12.96:1 |
-| `muted` | 4.5:1 | 6.11:1 | 6.88:1 | 8.21:1 | 7.15:1 |
-| `primary` | 4.5:1 | 6.84:1 | 7.70:1 | 7.75:1 | 6.75:1 |
-| `hot` | 4.5:1 | 5.42:1 | 6.10:1 | 8.36:1 | 7.28:1 |
-| `cold-start` | 4.5:1 | 5.79:1 | 6.52:1 | 9.59:1 | 8.35:1 |
-| `taken` | 4.5:1 | 5.19:1 | 5.85:1 | 5.36:1 | 4.67:1 |
-| `error` | 4.5:1 | 5.70:1 | 6.42:1 | 8.42:1 | 7.33:1 |
-| `line-strong` (control boundary) | 3:1 | 3.49:1 | 3.62:1 | 3.40:1 | 3.29:1 |
-| `focus` (focus ring) | 4.5:1 | 6.04:1 | 6.80:1 | 9.64:1 | 8.39:1 |
-| `on-primary` on `primary` | 4.5:1 | 7.89:1 | – | 7.75:1 | – |
-| `on-error` on `error` | 4.5:1 | 6.57:1 | – | 8.42:1 | – |
+| `text` | 4.5:1 | 11.26:1 | 12.27:1 | 14.59:1 | 11.26:1 |
+| `muted` | 4.5:1 | 6.03:1 | 6.57:1 | 9.62:1 | 7.42:1 |
+| `primary` | 4.5:1 | 6.68:1 | 7.28:1 | 10.42:1 | 8.04:1 |
+| `hot` | 4.5:1 | 5.31:1 | 5.79:1 | 7.39:1 | 5.71:1 |
+| `cold-start` | 4.5:1 | 6.68:1 | 7.28:1 | 9.41:1 | 7.26:1 |
+| `taken` | 4.5:1 | 5.03:1 | 5.48:1 | 7.02:1 | 5.42:1 |
+| `error` | 4.5:1 | 6.03:1 | 6.57:1 | 7.55:1 | 5.82:1 |
+| `line-strong` (control boundary) | 3:1 | 3.15:1 | 3.23:1 | 3.49:1 | 3.14:1 |
+| `focus` (focus ring) | 4.5:1 | 11.26:1 | 12.27:1 | 10.42:1 | 8.04:1 |
+| `on-primary` on `primary` | 4.5:1 | 7.28:1 | – | 8.04:1 | – |
+| `on-error` on `error` | 4.5:1 | 6.57:1 | – | 7.55:1 | – |
+
+### Keybox instructions: draft for the settings
+
+The keybox email takes its access and return instructions from the settings `keybox_instructions_de` and `keybox_instructions_en` (Story 2.2; edited on `/admin/settings`). Without them the keybox email is not sent. Drafted from the operators' confirmation text of 2026-11-15. The gate code is **not** in the repository: the operators type it into the settings text where it says `[Code]`. The keybox code has its own setting.
+
+DE:
+
+```text
+Eingang: Das Tor zur Badi öffnest du mit dem Veloschloss, Code [Code]. Schliess das Tor hinter dir wieder ab.
+
+Schlüssel: Er liegt im Schlüsselkasten neben der Eingangstür der Sauna (Code oben).
+
+Einheizen: Leer vor dem ersten Einheizen den Aschekasten unter dem Feuerloch. Der Ascheeimer steht in der Garderobe.
+
+Nachher: Verlass Sauna und Gelände pünktlich. Lass den Saunaraum geschlossen, damit die Nächsten es schon warm haben. Schliess die Ofentür gut und stell den Aufgusseimer vor die Tür. Nimm deinen Abfall mit und wisch besenrein. Schliess die Saunatür ab, leg den Schlüssel zurück in den Kasten und schliess das Baditor ab.
+```
+
+EN:
+
+```text
+Entrance: open the gate to the lido with the bike lock, code [Code]. Lock the gate behind you again.
+
+Key: it is in the keybox next to the sauna's front door (code above).
+
+Lighting the fire: before you light it, empty the ash drawer under the firebox. The ash bucket is in the changing room.
+
+Afterwards: leave the sauna and the grounds on time. Keep the sauna room closed so the next guests find it warm. Close the stove door properly and put the water bucket outside the door. Take your rubbish with you and sweep up. Lock the sauna door, put the key back in the keybox and lock the lido gate.
+```
 
 ## Time and start-time core
 
@@ -220,7 +248,7 @@ Migration `0003_booking_notice.sql` adds `setting.admin_contact` and seeds it wi
 
 ### The pages
 
-- `/info`, `/privacy` and `/imprint` render `ContentPage.svelte`: the unique `<title>` ("So funktioniert's · Sauna Luegisee", "Datenschutz · Sauna Luegisee", "Impressum · Sauna Luegisee"; EN "How it works", "Privacy", "Imprint"), one `h1` and per slot an `h2` with its text. No guest data and no third-party embeds.
+- `/info`, `/privacy` and `/imprint` render `ContentPage.svelte`: the unique `<title>` ("So funktioniert's · Lueg i See Sauna", "Datenschutz · Lueg i See Sauna", "Impressum · Lueg i See Sauna"; EN "How it works", "Privacy", "Imprint"), one `h1` and per slot an `h2` with its text. No guest data and no third-party embeds.
 - Text layout: the text is trimmed; a blank line starts a new paragraph (runs of blank lines count once); a single newline is a line break, so a postal address keeps its lines.
 - `src/lib/content/pages.ts` is the one source of the page structure: `PAGES` lists each page's slots in order, `contentPage(id, locale)` builds them, and `placeholderSlots()` lists every slot key whose DE or EN heading or text still starts with `[PLATZHALTER]` or contains any bracketed gap such as `[Frist]` / `[period]` (for the launch readiness check, Story 5.5).
 
@@ -265,7 +293,7 @@ Each slot has two messages in `messages/de.json` and `messages/en.json`: `{slot}
 
 - `src/routes/(guest)/[...path]/+page.server.ts` throws a 404 for any path no other route matches, so it renders `(guest)/+error.svelte` inside the guest shell (header, footer with the contact) in DE and EN instead of SvelteKit's bare English page. `/admin` gets the same 404 until Epic 3 adds its routes.
 - `src/routes/+error.svelte` is the fallback for errors outside the guest layout (for example when the guest layout's own load fails): header, the same message and calendar link, `noindex`, no footer.
-- `static/favicon.svg` (a flame in the Lärche palette, linked from `src/app.html`) and `static/favicon.ico` (32 px, the same drawing as a PNG inside an ICO) stop the `404 GET /favicon.ico` on every page load.
+- `static/favicon.png` (64 px, the Lueg i See Sauna logo) and `static/apple-touch-icon.png` (180 px) are linked from `src/app.html`; `static/favicon.ico` (32 px) answers browsers that ask for `/favicon.ico` (Story 5.7).
 
 ### Other fixes
 
@@ -509,4 +537,4 @@ On every tick, after the analytics snapshot, the worker runs `purgeContacts` (`s
 
 ### Origin
 
-`kit.paths.origin` is `https://sauna-luegisee.ch` for builds only (except the browser-test build, see Browser tests). In `vite dev` the request origin is localhost, and a fixed origin would make SvelteKit's CSRF check reject form posts. As a result, `npm run preview` on localhost also rejects form posts.
+`kit.paths.origin` is `https://buchen.luegiseesauna.ch` for builds only (except the browser-test build, see Browser tests). The apex domain `luegiseesauna.ch` serves the static website from the same Caddy. In `vite dev` the request origin is localhost, and a fixed origin would make SvelteKit's CSRF check reject form posts. As a result, `npm run preview` on localhost also rejects form posts.

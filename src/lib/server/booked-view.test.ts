@@ -21,7 +21,7 @@ const confirmation = (over: Partial<Confirmation> = {}): Confirmation => ({
 	partySize: 3,
 	createdAt: BOOKED_AT,
 	noticeAtBooking: serializeNotice(COLD),
-	adminContact: 'platzhalter@sauna-luegisee.ch',
+	adminContact: 'sauna@luegiseesauna.ch',
 	...over
 });
 const view = (over: Partial<Confirmation> = {}, input: Partial<Parameters<typeof buildBookedView>[1]> = {}) =>
@@ -101,8 +101,8 @@ describe('buildBookedView', () => {
 				cancel: {
 					term: 'Absagen',
 					before: 'Schreib an ',
-					address: 'platzhalter@sauna-luegisee.ch',
-					href: 'mailto:platzhalter@sauna-luegisee.ch',
+					address: 'sauna@luegiseesauna.ch',
+					href: 'mailto:sauna@luegiseesauna.ch',
 					after: '.'
 				}
 			},
@@ -164,8 +164,8 @@ describe('buildBookedView', () => {
 			cancel: {
 				term: 'To cancel',
 				before: 'Email ',
-				address: 'platzhalter@sauna-luegisee.ch',
-				href: 'mailto:platzhalter@sauna-luegisee.ch',
+				address: 'sauna@luegiseesauna.ch',
+				href: 'mailto:sauna@luegiseesauna.ch',
 				after: '.'
 			}
 		});

@@ -87,6 +87,33 @@ describe.each([
 	});
 });
 
+// A pressed start-time row and a hovered row of the admin day table draw line-subtle over the page.
+const ROW_ROLES = ['text', 'muted', 'hot', 'cold-start'];
+
+describe.each([
+	['light', light],
+	['dark', dark],
+	['dark by device setting', darkMedia]
+])('rows on line-subtle, %s', (_mode, tokens) => {
+	it.each(ROW_ROLES)('%s is at least 4.5:1', (role) => {
+		const ground = over(hex(tokens['line-subtle']), hex(tokens.background));
+		expect(contrast(hex(tokens[role]), ground)).toBeGreaterThanOrEqual(4.5);
+	});
+});
+
+describe('row fill', () => {
+	it.each([
+		['StartTimeRow', /a\.row:active \{\s*background: var\(--line-subtle\);/],
+		['AdminDayTable', /tr:not\(\.block\):hover \{\s*background: var\(--line-subtle\);/]
+	])('%s uses line-subtle, and only the roles checked above or the taken role', (name, fill) => {
+		const source = readFileSync(`src/lib/components/${name}.svelte`, 'utf8');
+		expect(source).toMatch(fill);
+		const roles = [...source.matchAll(/[^-]color: var\(--([\w-]+)\)/g)].map((match) => match[1]);
+		// Taken rows are no links: they are never pressed.
+		expect(roles.filter((role) => ![...ROW_ROLES, 'taken'].includes(role))).toEqual([]);
+	});
+});
+
 describe('token file', () => {
 	it('declares the same colours for the stored dark choice and the device dark setting', () => {
 		expect(darkMedia).toEqual(dark);

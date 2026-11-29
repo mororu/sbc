@@ -34,7 +34,7 @@ describe('vite.config.ts', () => {
 	};
 
 	it.each(['production', 'development', 'staging', 'test', 'browser-test', ''])('keeps the production origin in a build with mode %j', async (mode) => {
-		expect(await origin('build', mode)).toBe('https://sauna-luegisee.ch');
+		expect(await origin('build', mode)).toBe('https://buchen.luegiseesauna.ch');
 	});
 
 	it('has no fixed origin in the browser-test build and in the dev server', async () => {

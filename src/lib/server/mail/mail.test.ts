@@ -48,16 +48,23 @@ const collapse = (text: string) => text.replace(/\s+/g, ' ').trim();
 describe('renderConfirmation', () => {
 	it('renders the EN subject and body', () => {
 		const email = renderConfirmation(input());
-		expect(email.subject).toBe('Booked: Sauna Luegisee, Tue 12 January, 18:00');
+		expect(email.subject).toBe('Booked: Lueg i See Sauna, Tue 12 January, 18:00');
 		expect(email.lang).toBe('en');
 		expect(email.text).toBe(
 			[
 				'Booked!',
+				'Thanks for booking. Here is everything you need for your visit.',
 				'Date: Tue 12 January\nStart: 18:00\nDuration: 90 minutes, until 19:30\nPeople: 3 people',
 				"Cold start: come between 17:20 and 17:30 and light the fire. If that changes, we'll let you know.",
 				"We'll send you the keybox code on Mon 11 January at 18:00.",
+				'Location and getting there',
+				'Badi Sempach, Seelandstrasse 2, 6204 Sempach\nBy car: paid parking at the lido and the campsite.\nBy public transport: stop Sempach Stadt Vogelwarte or Sempach Stadt Seesatz.',
+				'What to bring',
+				'Two towels (one to sit on in the sauna, one to dry off), a bathrobe, sandals, swimwear, drinks and a torch.',
+				'Outside',
+				'Outside the sauna, always wear a bathrobe, use the compost toilet only in an emergency and play no music.',
 				'To cancel: Email sauna+info@example.ch.',
-				'See you soon, Sauna Luegisee'
+				'Have fun and a good sweat!\nWarm regards, the Lueg i See Sauna team'
 			].join('\n\n') + '\n'
 		);
 		expect(email.html).toContain('<a href="mailto:sauna%2Binfo@example.ch">sauna+info@example.ch</a>');
@@ -65,13 +72,17 @@ describe('renderConfirmation', () => {
 
 	it('renders the DE subject and body', () => {
 		const email = renderConfirmation(input({}, 'de'));
-		expect(email.subject).toBe('Gebucht: Sauna Luegisee, Di 12. Januar, 18:00');
+		expect(email.subject).toBe('Gebucht: Lueg i See Sauna, Di 12. Januar, 18:00');
 		expect(email.lang).toBe('de-CH');
 		expect(email.text).toContain('Datum: Di 12. Januar\nBeginn: 18:00\nDauer: 90 Minuten, bis 19:30\nPersonen: 3 Personen');
 		expect(email.text).toContain('Kaltstart: komm zwischen 17:20 und 17:30 und heiz ein. Falls sich das ändert, sagen wir es dir.');
 		expect(email.text).toContain('Den Schlüsselcode schicken wir dir am Mo 11. Januar um 18:00.');
 		expect(email.text).toContain('Absagen: Schreib an sauna+info@example.ch.');
-		expect(email.text).toMatch(/Bis bald, Sauna Luegisee\n$/);
+		expect(email.text).toContain('Danke für deine Buchung. Hier ist alles Wichtige für deinen Besuch.');
+		expect(email.text).toContain('Standort und Anreise\n\nBadi Sempach, Seelandstrasse 2, 6204 Sempach\nMit dem Auto:');
+		expect(email.text).toContain('Mitnehmen\n\nZwei Badetücher');
+		expect(email.text).toContain('Draussen\n\nTrag ausserhalb der Sauna immer einen Bademantel');
+		expect(email.text).toMatch(/Herzlich, das Lueg i See Sauna-Team\n$/);
 	});
 
 	it('says the code follows right away when booked past the cutoff', () => {
@@ -100,10 +111,17 @@ describe('renderConfirmation', () => {
 		expect(email.text).toBe(
 			[
 				'Booked!',
+				'Thanks for booking. Here is everything you need for your visit.',
 				'Date: Tue 12 January\nStart: 18:00\nDuration: 90 minutes, until 19:30\nPeople: 3 people',
 				"We'll send you the keybox code on Mon 11 January at 18:00.",
+				'Location and getting there',
+				'Badi Sempach, Seelandstrasse 2, 6204 Sempach\nBy car: paid parking at the lido and the campsite.\nBy public transport: stop Sempach Stadt Vogelwarte or Sempach Stadt Seesatz.',
+				'What to bring',
+				'Two towels (one to sit on in the sauna, one to dry off), a bathrobe, sandals, swimwear, drinks and a torch.',
+				'Outside',
+				'Outside the sauna, always wear a bathrobe, use the compost toilet only in an emergency and play no music.',
 				'To cancel: Email sauna+info@example.ch.',
-				'See you soon, Sauna Luegisee'
+				'Have fun and a good sweat!\nWarm regards, the Lueg i See Sauna team'
 			].join('\n\n') + '\n'
 		);
 		expect(htmlBodyText(email.html)).toBe(collapse(email.text));
@@ -170,7 +188,7 @@ describe('renderKeybox', () => {
 				'Die Box hängt links an der Tür.\nDreh am Rad.',
 				'Leg den Schlüssel danach zurück.',
 				'Absagen: Schreib an sauna+info@example.ch.',
-				'Bis bald, Sauna Luegisee'
+				'Viel Spass und gut Schwitz!\nHerzlich, das Lueg i See Sauna-Team'
 			].join('\n\n') + '\n'
 		);
 		expect(email.html).toMatch(/<body>\n<h1>Code: 4 7 1 1<\/h1>/);
@@ -190,7 +208,7 @@ describe('renderKeybox', () => {
 				'Getting the key and bringing it back',
 				'Box on the left.',
 				'To cancel: Email sauna+info@example.ch.',
-				'See you soon, Sauna Luegisee'
+				'Have fun and a good sweat!\nWarm regards, the Lueg i See Sauna team'
 			].join('\n\n') + '\n'
 		);
 	});
@@ -203,7 +221,7 @@ describe('renderKeybox', () => {
 				'Datum: Di 12. Januar\nBeginn: 18:00',
 				'Schlüssel holen und zurückbringen',
 				'Box links.',
-				'Bis bald, Sauna Luegisee'
+				'Viel Spass und gut Schwitz!\nHerzlich, das Lueg i See Sauna-Team'
 			].join('\n\n') + '\n'
 		);
 		expect(email.html).not.toContain('mailto:');
@@ -264,8 +282,8 @@ describe('renderHeatChange', () => {
 		...over
 	});
 	const body = (lines: string[], cancel: string, signature: string) => [...lines, cancel, signature].join('\n\n') + '\n';
-	const DE_END = ['Absagen: Schreib an sauna+info@example.ch.', 'Bis bald, Sauna Luegisee'] as const;
-	const EN_END = ['To cancel: Email sauna+info@example.ch.', 'See you soon, Sauna Luegisee'] as const;
+	const DE_END = ['Absagen: Schreib an sauna+info@example.ch.', 'Viel Spass und gut Schwitz!\nHerzlich, das Lueg i See Sauna-Team'] as const;
+	const EN_END = ['To cancel: Email sauna+info@example.ch.', 'Have fun and a good sweat!\nWarm regards, the Lueg i See Sauna team'] as const;
 
 	const variants = {
 		'good news': heat('18:30', cold('17:50', '18:00'), HOT),
@@ -386,6 +404,113 @@ describe('renderHeatChange', () => {
 	});
 });
 
+/** Story 5.7: the operators' visit information, which only the confirmation holds, and their signature. */
+describe('the visit information and the signature', () => {
+	const HOT = '{"heat":"hot","earliest":null,"latest":null}';
+	const VISIT = {
+		de: [
+			'Standort und Anreise',
+			'Badi Sempach, Seelandstrasse 2, 6204 Sempach\nMit dem Auto: kostenpflichtige Parkplätze bei Badi und Camping.\nMit dem ÖV: Haltestelle Sempach Stadt Vogelwarte oder Sempach Stadt Seesatz.',
+			'Mitnehmen',
+			'Zwei Badetücher (eines zum Saunieren, eines zum Abtrocknen), Bademantel, Badeschuhe, Badesachen, Getränke und eine Taschenlampe.',
+			'Draussen',
+			'Trag ausserhalb der Sauna immer einen Bademantel, benutz das Kompotoi nur im Notfall und spiel keine Musik ab.'
+		],
+		en: [
+			'Location and getting there',
+			'Badi Sempach, Seelandstrasse 2, 6204 Sempach\nBy car: paid parking at the lido and the campsite.\nBy public transport: stop Sempach Stadt Vogelwarte or Sempach Stadt Seesatz.',
+			'What to bring',
+			'Two towels (one to sit on in the sauna, one to dry off), a bathrobe, sandals, swimwear, drinks and a torch.',
+			'Outside',
+			'Outside the sauna, always wear a bathrobe, use the compost toilet only in an emergency and play no music.'
+		]
+	};
+	const SIGNATURE = {
+		de: ['Viel Spass und gut Schwitz!', 'Herzlich, das Lueg i See Sauna-Team'],
+		en: ['Have fun and a good sweat!', 'Warm regards, the Lueg i See Sauna team']
+	};
+	/** The line before the visit information, and the one after it. */
+	const AROUND = {
+		de: ['Den Schlüsselcode schicken wir dir am Mo 11. Januar um 18:00.', 'Absagen: Schreib an sauna+info@example.ch.'],
+		en: ["We'll send you the keybox code on Mon 11 January at 18:00.", 'To cancel: Email sauna+info@example.ch.']
+	};
+	const booking = { start: '2027-01-12T17:00:00Z', adminContact: 'sauna+info@example.ch' };
+	const others = {
+		keybox: (locale: 'de' | 'en') =>
+			renderKeybox({
+				snapshot: { notice: COLD_1800_JSON, keyboxCode: '4711', locale },
+				booking: { ...booking, instructions: 'Box.' },
+				claimedAt: '2027-01-11T17:00:30Z'
+			}),
+		heat_change: (locale: 'de' | 'en') =>
+			renderHeatChange({ snapshot: { notice: HOT, lastTold: COLD_1800_JSON, locale }, booking, claimedAt: '2027-01-11T10:00:00Z' })
+	};
+	const kinds = { confirmation: (locale: 'de' | 'en') => renderConfirmation(input({}, locale)), ...others };
+	const LOCALES = ['de', 'en'] as const;
+
+	it.each(LOCALES)('the %s confirmation holds the visit information in its language, after the keybox line', (locale) => {
+		const { text, html } = renderConfirmation(input({}, locale));
+		const [before, after] = AROUND[locale];
+		expect(text).toContain([before, ...VISIT[locale], after].join('\n\n'));
+		for (const line of VISIT[locale]) expect(html).toContain(escapeHtml(line).replace(/\n/g, '<br>\n'));
+		const other = VISIT[locale === 'de' ? 'en' : 'de'];
+		for (const line of other) for (const part of [text, html]) expect(part).not.toContain(line);
+	});
+
+	it.each(LOCALES)('the %s confirmation holds it when a retry is claimed past the cutoff, and without an admin contact', (locale) => {
+		const now = locale === 'de' ? 'Der Schlüsselcode folgt gleich in einer eigenen Mail.' : 'The keybox code follows right away in a separate email.';
+		const [before, after] = AROUND[locale];
+		const signature = SIGNATURE[locale].join('\n');
+		const visit = VISIT[locale];
+		// Booked before the cutoff (Mon 11 January, 18:00), claimed after it.
+		const late = (over: Partial<ConfirmationInput['booking']> = {}) => renderConfirmation({ ...input(over, locale), claimedAt: '2027-01-11T17:00:30Z' });
+		expect(late().text).toContain([now, ...visit, after].join('\n\n'));
+		const noContact = renderConfirmation(input({ adminContact: null }, locale));
+		expect(noContact.text.endsWith([before, ...visit, signature].join('\n\n') + '\n')).toBe(true);
+		const both = late({ adminContact: null });
+		expect(both.text.endsWith([now, ...visit, signature].join('\n\n') + '\n')).toBe(true);
+		for (const { text, html } of [late(), noContact, both]) expect(htmlBodyLines(html)).toBe(text);
+	});
+
+	it.each(LOCALES)('the %s confirmation holds no code: no digits but the date, times, counts and postal address', (locale) => {
+		for (const over of [{}, { createdAt: '2027-01-12T09:00:00Z' }]) {
+			const { subject, text, html } = renderConfirmation(input(over, locale));
+			const start = text.indexOf(VISIT[locale][0]);
+			const end = text.indexOf(AROUND[locale][1]);
+			expect(text.slice(start, end).match(/\d+/g)).toEqual(['2', '6204']);
+			const allowed = ['12', '11', '18', '00', '90', '19', '30', '3', '17', '20', '2', '6204'];
+			for (const part of [subject, text, htmlBodyText(html)]) {
+				for (const digits of part.match(/\d+/g) ?? []) expect(allowed).toContain(digits);
+				expect(part).not.toMatch(/\[Code\]|Veloschloss|bike lock|\bTor\b|\bgate\b/i);
+			}
+		}
+	});
+
+	it.each(Object.entries(others).flatMap(([kind, email]) => LOCALES.map((locale) => [kind, locale, email] as const)))(
+		'the %s email (%s) holds no visit information',
+		(_kind, locale, render) => {
+			const { text, html } = render(locale);
+			for (const line of [...VISIT[locale].flatMap((l) => l.split('\n')), locale === 'de' ? 'Danke für deine Buchung' : 'Thanks for booking']) {
+				// The heading "Outside" is a plain word: only its whole block counts.
+				expect(text.split('\n')).not.toContain(line);
+				expect(html).not.toContain(`>${escapeHtml(line)}`);
+			}
+			expect(text).not.toContain('Sempach');
+		}
+	);
+
+	it.each(Object.entries(kinds).flatMap(([kind, email]) => LOCALES.map((locale) => [kind, locale, email] as const)))(
+		'the %s email (%s) ends with the two-line signature, in both parts',
+		(_kind, locale, render) => {
+			const { text, html } = render(locale);
+			const [first, second] = SIGNATURE[locale];
+			expect(text.endsWith(`\n\n${first}\n${second}\n`)).toBe(true);
+			expect(html).toContain(`<p>${first}<br>\n${second}</p>\n</body>`);
+			expect(`${text}${html}`).not.toMatch(/Bis bald|See you soon/);
+		}
+	);
+});
+
 describe('renderEmail', () => {
 	const email = renderEmail({
 		locale: 'de',
@@ -410,7 +535,7 @@ describe('renderEmail', () => {
 	});
 
 	it('signs every email', () => {
-		expect(email.text).toBe('Hi <there>\n\nCall +41 79 123 45 67.\n\nBis bald, Sauna Luegisee\n');
+		expect(email.text).toBe('Hi <there>\n\nCall +41 79 123 45 67.\n\nViel Spass und gut Schwitz!\nHerzlich, das Lueg i See Sauna-Team\n');
 	});
 
 	it('escapes every HTML special character', () => {
@@ -475,7 +600,7 @@ describe('the sink transport', () => {
 		expect(eml).toMatch(/^Content-Type: text\/html; charset=utf-8/m);
 		expect(eml).toMatch(/^Content-Language: de-CH$/m);
 		expect(eml).toMatch(/^Auto-Submitted: auto-generated$/m);
-		expect(eml).toMatch(/^From: Sauna Luegisee <noreply@sauna-luegisee\.ch>$/m);
+		expect(eml).toMatch(/^From: Lueg i See Sauna <noreply@luegiseesauna\.ch>$/m);
 		expect(eml).toMatch(/^Reply-To: admin@example\.ch$/m);
 		expect(eml).toMatch(/^To: lena@example\.ch$/m);
 		expect(eml).toMatch(/^Subject: /m);
@@ -501,7 +626,7 @@ describe('the sink transport', () => {
 
 	it('uses the sink outside production even with SMTP values set', async () => {
 		const mailer = createMailer(
-			env({ smtp: { host: 'mail.invalid', port: 587, user: 'u', pass: 'p', from: 'x@sauna-luegisee.ch' } })
+			env({ smtp: { host: 'mail.invalid', port: 587, user: 'u', pass: 'p', from: 'x@luegiseesauna.ch' } })
 		);
 		const email = renderConfirmation(input());
 		expect(await mailer.send({ rowId: 9, kind: 'confirmation', attempt: 1, to: 'lena@example.ch', replyTo: null, email })).toEqual({
@@ -509,12 +634,12 @@ describe('the sink transport', () => {
 			smtpCode: null,
 			reason: null
 		});
-		expect(readFileSync(join(dir, 'mail-sink', '9-confirmation-1.eml'), 'utf8')).toContain('noreply@sauna-luegisee.ch');
+		expect(readFileSync(join(dir, 'mail-sink', '9-confirmation-1.eml'), 'utf8')).toContain('noreply@luegiseesauna.ch');
 	});
 });
 
 describe('the SMTP transport', () => {
-	const SMTP = { host: 'mail.example.ch', port: 587, user: 'u', pass: 'p', from: 'sauna@sauna-luegisee.ch' };
+	const SMTP = { host: 'mail.example.ch', port: 587, user: 'u', pass: 'p', from: 'sauna@luegiseesauna.ch' };
 	const env: Env = {
 		production: true,
 		databasePath: '/data/app.sqlite',
@@ -566,7 +691,7 @@ describe('the SMTP transport', () => {
 		expect(await createMailer(env).send(message)).toEqual({ outcome: 'accepted', smtpCode: 250, reason: null });
 		expect(sendMail).toHaveBeenCalledWith(
 			expect.objectContaining({
-				from: { name: 'Sauna Luegisee', address: 'sauna@sauna-luegisee.ch' },
+				from: { name: 'Lueg i See Sauna', address: 'sauna@luegiseesauna.ch' },
 				to: 'lena@example.ch',
 				replyTo: 'admin@example.ch',
 				headers: { 'Content-Language': 'de-CH', 'Auto-Submitted': 'auto-generated' }

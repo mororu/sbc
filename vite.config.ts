@@ -18,10 +18,11 @@ export default defineConfig(({ command, mode }) => ({
 			// Its own folder, so a browser-test build never takes the place of the deployable one.
 			adapter: adapter(command === 'build' && mode === BROWSER_TEST_MODE ? { out: 'build-browser' } : {}),
 			paths: {
-				// The production origin. Only set for builds: in `vite dev` the request origin
+				// The production origin: the app lives on the subdomain buchen.luegiseesauna.ch,
+				// the apex domain serves the static website. Only set for builds: in `vite dev` the request origin
 				// is localhost, and a fixed origin would make SvelteKit's CSRF check reject forms. The same
 				// holds for the browser-test build; every other build keeps the production origin.
-				origin: command === 'build' && mode !== BROWSER_TEST_MODE ? 'https://sauna-luegisee.ch' : undefined
+				origin: command === 'build' && mode !== BROWSER_TEST_MODE ? 'https://buchen.luegiseesauna.ch' : undefined
 			}
 		}),
 

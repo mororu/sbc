@@ -1,160 +1,160 @@
 ---
-name: Sauna Luegisee
-description: Booking calendar for one wood-fired sauna wagon on a lake shore. Warm larch-wood palette (Lärche) in a calm Nordic-minimal layout (Fjord). Mobile-first web, light and dark.
+name: Lueg i See Sauna
+description: Booking calendar for one wood-fired sauna wagon on a lake shore. Brand palette Apricot / Saunagrün / Leinen / Tiefwald / Tonerde in a calm Nordic-minimal layout (Fjord). Mobile-first web, light and dark.
 status: final
 created: 2026-11-08
-updated: 2026-11-08
+updated: 2026-11-29
 colors:
-  # Palette "Lärche" (mockups/color-themes.html, variation 2). Light first, then -dark twins.
-  background: '#F5EEE2'
-  surface: '#FFFCF6'
-  text: '#2B2118'
-  muted: '#665645'
-  primary: '#76461C'
+  # Palette from the Lueg i See Sauna brand styleguide (2026-11-15, replaces "Lärche"). Light first, then -dark twins.
+  background: '#FFF3EB'
+  surface: '#FFFFFF'
+  text: '#173B34'
+  muted: '#4F615C'
+  primary: '#3A5D57'
   on-primary: '#FFFFFF'
-  hot: '#9A4A12'
-  cold-start: '#2F6652'
-  taken: '#6F6152'
+  hot: '#9A5233'
+  cold-start: '#3A5D57'
+  taken: '#5F6C68'
   error: '#B42318'
   on-error: '#FFFFFF'
-  focus: '#2E5C8A'
-  line: '#2B211829'          # text at 16 % alpha: decorative hairlines, hatch
-  line-subtle: '#2B211814'   # text at 8 % alpha: pressed fill, quiet dividers
-  line-strong: '#2B21188C'   # text at 55 % alpha: component boundaries (>= 3:1)
-  scrim: '#2B211866'         # text at 40 % alpha: dims the page behind a dialog
-  background-dark: '#1D1712'
-  surface-dark: '#2B231B'
-  text-dark: '#F3EADC'
-  muted-dark: '#BFAE97'
-  primary-dark: '#D9A066'
-  on-primary-dark: '#1D1712'
-  hot-dark: '#EBA265'
-  cold-start-dark: '#8FCBB2'
-  taken-dark: '#9A8B79'
+  focus: '#173B34'
+  line: '#173B3429'
+  line-subtle: '#173B3414'
+  line-strong: '#173B348C'
+  scrim: '#173B3466'
+  background-dark: '#0F2622'
+  surface-dark: '#173B34'
+  text-dark: '#FFF3EB'
+  muted-dark: '#D8C6BA'
+  primary-dark: '#EECAB6'
+  on-primary-dark: '#173B34'
+  hot-dark: '#E8A07F'
+  cold-start-dark: '#A9CFC6'
+  taken-dark: '#9FB0AB'
   error-dark: '#F59B8F'
-  on-error-dark: '#1D1712'
-  focus-dark: '#9CC3EA'
-  line-dark: '#F3EADC2E'        # text-dark at 18 % alpha
-  line-subtle-dark: '#F3EADC17' # text-dark at 9 % alpha
-  line-strong-dark: '#F3EADC66' # text-dark at 40 % alpha (>= 3:1)
-  scrim-dark: '#0D0A0899'       # near-black at 60 % alpha; never a light scrim
+  on-error-dark: '#0F2622'
+  focus-dark: '#EECAB6'
+  line-dark: '#FFF3EB2E'
+  line-subtle-dark: '#FFF3EB17'
+  line-strong-dark: '#FFF3EB66'
+  scrim-dark: '#050D0B99'
 typography:
-  # One family everywhere: the system sans stack. No web fonts.
+  # One family everywhere: Manrope (self-hosted), falling back to the system sans stack.
   brand:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 12px
     fontWeight: '500'
     letterSpacing: 0.22em
   date-heading:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 34px
     fontWeight: '300'
     lineHeight: '1.05'
     letterSpacing: -0.01em
   date-eyebrow:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 13px
     fontWeight: '400'
     letterSpacing: 0.14em
   strip-day:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 18px
     fontWeight: '300'
     lineHeight: '1.2'
   strip-weekday:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 11px
     fontWeight: '500'
     letterSpacing: 0.1em
   slot-time:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 26px
     fontWeight: '300'
     lineHeight: '1'
   slot-time-taken:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 18px
     fontWeight: '400'
     lineHeight: '1'
   state-label:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 13px
     fontWeight: '500'
     letterSpacing: 0.06em
   notice:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 13.5px
     fontWeight: '400'
     lineHeight: '1.4'
   section-label:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 12px
     fontWeight: '500'
     letterSpacing: 0.16em
   field-label:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 13.5px
     fontWeight: '500'
     lineHeight: '1.4'
   field-error:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 13.5px
     fontWeight: '500'
     lineHeight: '1.4'
   name:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 16px
     fontWeight: '400'
     lineHeight: '1.3'
   summary-time:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 44px
     fontWeight: '300'
     lineHeight: '1'
   display:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 52px
     fontWeight: '200'
     lineHeight: '1'
   body:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 16px
     fontWeight: '300'
     lineHeight: '1.55'
   body-sm:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 14px
     fontWeight: '300'
     lineHeight: '1.5'
   note:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 13.5px
     fontWeight: '400'
     lineHeight: '1.4'
   segment:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 15px
     fontWeight: '300'
   segment-selected:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 15px
     fontWeight: '500'
   field:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 16px
     fontWeight: '300'
   button:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 16px
     fontWeight: '500'
     letterSpacing: 0.04em
   switch:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 13px
     fontWeight: '400'
     letterSpacing: 0.08em
   switch-active:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: 13px
     fontWeight: '600'
     letterSpacing: 0.08em
@@ -187,6 +187,11 @@ components:
     brand-type: '{typography.brand}'
     brand-transform: uppercase
     foreground: '{colors.text}'
+    logo-size: 36px
+    logo-gap: '{spacing.3}'
+    logo-size-phone: 32px       # below 400px
+    logo-gap-phone: '{spacing.2}'
+    brand-tracking-phone: 0.08em
   language-switch:
     item-size: '{spacing.target-min}'
     type: '{typography.switch}'
@@ -465,9 +470,9 @@ components:
 
 ## Brand & Style
 
-**Sauna Luegisee** is a booking calendar for one wood-fired sauna wagon on a public lake shore, run by neighbours in their spare time. The page should feel like the wagon itself: oiled larch planks, a calm winter morning by the lake, nothing to sell. It is the opposite of a booking platform. No promotions, no urgency, no stock photography.
+**Lueg i See Sauna** is a booking calendar for one wood-fired sauna wagon on a public lake shore, run by neighbours in their spare time. The page should feel like the place itself: the wagon on the shore, a calm winter morning by the lake, nothing to sell. It is the opposite of a booking platform. No promotions, no urgency, no stock photography.
 
-Two picks define the look. The **Lärche** palette (oiled larch wood, warm and handmade) gives the colour. The **Fjord** direction (calm Nordic minimal) gives the form. Fjord means a lot of air, light type for the big numbers, hairlines instead of filled areas, almost no shadow, and near-square corners. The start time stands large and light. Its heat state sits beside it in small, spaced capitals. Labels and notices stay at 400–500, so they read in glare and in low light.
+Two picks define the look. The palette of the **Lueg i See Sauna styleguide** (Apricot, Saunagrün, Leinen, Tiefwald, Tonerde), shared with the website, gives the colour; it replaced "Lärche" on 2026-11-15. The dark twin is derived from it. The **Fjord** direction (calm Nordic minimal) gives the form. Fjord means a lot of air, light type for the big numbers, hairlines instead of filled areas, almost no shadow, and near-square corners. The start time stands large and light. Its heat state sits beside it in small, spaced capitals. Labels and notices stay at 400–500, so they read in glare and in low light.
 
 The one thing the visuals must carry is the **heat state**. Hot and cold start always differ in four ways at once: icon, border style, label text and colour. Colour is never the only signal.
 
@@ -475,24 +480,24 @@ The one thing the visuals must carry is the **heat state**. Hot and cold start a
 
 ## Colors
 
-Every role has a light and a `-dark` twin. Dark mode follows the device setting, and a switch on the page can override it (EXPERIENCE.md, Component Patterns). Ratios are WCAG contrast ratios; alpha tokens are measured blended over the actual background. Every text role meets WCAG 2.2 AA (4.5:1) and every component boundary meets 3:1, in both modes (NFR-1). Palette reference: [`mockups/color-themes.html`](mockups/color-themes.html), variation 2 "Lärche" only.
+Every role has a light and a `-dark` twin. Dark mode follows the device setting, and a switch on the page can override it (EXPERIENCE.md, Component Patterns). Ratios are WCAG contrast ratios; alpha tokens are measured blended over the actual background. Every text role meets WCAG 2.2 AA (4.5:1) and every component boundary meets 3:1, in both modes (NFR-1). Palette reference: the styleguide, kept with the website. [`mockups/color-themes.html`](mockups/color-themes.html) and all other mocks still show the earlier palette and name their colours by it; this file wins.
 
 | Role | Light | Dark | Contrast (light / dark) | Used for |
 |---|---|---|---|---|
-| `background` | `#F5EEE2` | `#1D1712` | n/a | Page canvas. Start-time rows and forms sit directly on it. |
-| `surface` | `#FFFCF6` | `#2B231B` | n/a | Raised areas only: impact dialog, settings cards, skip link. |
-| `text` | `#2B2118` | `#F3EADC` | 15.4 / 13.0 on surface; 13.7 / 14.9 on bg | All primary text, times, selected segment fill, active admin tab underline. |
-| `muted` | `#665645` | `#BFAE97` | 6.9 / 7.2 on surface; 6.1 / 8.2 on bg | Notices, eyebrows, field labels, weekday labels, helper text. |
-| `primary` | `#76461C` | `#D9A066` | `on-primary` on it: 7.9 / 7.7; as underline: 6.8 / 7.8 on bg | The "book" button, the confirm button in a non-destructive impact dialog, the sign-in button, the selected-day underline. Nothing else. |
-| `hot` | `#9A4A12` | `#EBA265` | 6.1 / 7.3 on surface; 5.4 / 8.4 on bg | Hot label, icon and solid border. |
-| `cold-start` | `#2F6652` | `#8FCBB2` | 6.5 / 8.4 on surface; 5.8 / 9.6 on bg | Cold-start label, icon and dashed border. Pine green, a cool counter-hue to `hot`. |
-| `taken` | `#6F6152` | `#9A8B79` | 5.8 / 4.7 on surface; 5.2 / 5.4 on bg | Taken rows (bookings and blocks alike). Always on plain `background`, never on the hatch. |
-| `error` | `#B42318` | `#F59B8F` | 6.4 / 7.3 on surface; `on-error` on it: 6.6 / 8.4 | Inline errors, the destructive button, the call-required marker. |
-| `focus` | `#2E5C8A` | `#9CC3EA` | 6.0 / 9.6 on bg | Focus ring and focused field underline. |
-| `line-strong` | `text` at 55 % | `text-dark` at 40 % | **3.5 / 3.4 on bg; 3.6 / 3.3 on surface** (non-text, ≥ 3:1) | Every boundary that identifies a control: text-field underline, segmented-control outline and dividers, secondary-button border, optional marker, reply-reminder outline, date-strip baseline, skip link. |
-| `line` | `text` at 16 % | `text-dark` at 18 % | 1.4 / 1.7, decorative only | Hairlines that carry no meaning on their own: section rules, booking-summary rule, taken-row border, dialog and card borders, admin nav baseline, taken hatch. |
+| `background` | `#FFF3EB` | `#0F2622` | n/a | Page canvas. Start-time rows and forms sit directly on it. |
+| `surface` | `#FFFFFF` | `#173B34` | n/a | Raised areas only: impact dialog, settings cards, skip link. |
+| `text` | `#173B34` | `#FFF3EB` | 12.3 / 11.3 on surface; 11.3 / 14.6 on bg | All primary text, times, selected segment fill, active admin tab underline. |
+| `muted` | `#4F615C` | `#D8C6BA` | 6.6 / 7.4 on surface; 6.0 / 9.6 on bg | Notices, eyebrows, field labels, weekday labels, helper text. |
+| `primary` | `#3A5D57` | `#EECAB6` | `on-primary` on it: 7.3 / 8.0; as underline: 6.7 / 10.4 on bg | The "book" button, the confirm button in a non-destructive impact dialog, the sign-in button, the selected-day underline. Nothing else. |
+| `hot` | `#9A5233` | `#E8A07F` | 5.8 / 5.7 on surface; 5.3 / 7.4 on bg | Hot label, icon and solid border. |
+| `cold-start` | `#3A5D57` | `#A9CFC6` | 7.3 / 7.3 on surface; 6.7 / 9.4 on bg | Cold-start label, icon and dashed border. Saunagrün, a cool counter-hue to `hot`. In light mode it has the same value as `primary`; the roles stay apart (see Rules), and the dashed border, snowflake and label carry the state. |
+| `taken` | `#5F6C68` | `#9FB0AB` | 5.5 / 5.4 on surface; 5.0 / 7.0 on bg | Taken rows (bookings and blocks alike). Always on plain `background`, never on the hatch. |
+| `error` | `#B42318` | `#F59B8F` | 6.6 / 5.8 on surface; 6.0 / 7.5 on bg; `on-error` on it: 6.6 / 7.5 | Inline errors, the destructive button, the call-required marker. |
+| `focus` | `#173B34` | `#EECAB6` | 11.3 / 10.4 on bg | Focus ring and focused field underline. |
+| `line-strong` | `text` at 55 % | `text-dark` at 40 % | **3.2 / 3.5 on bg; 3.2 / 3.1 on surface** (non-text, ≥ 3:1) | Every boundary that identifies a control: text-field underline, segmented-control outline and dividers, secondary-button border, optional marker, reply-reminder outline, date-strip baseline, skip link. |
+| `line` | `text` at 16 % | `text-dark` at 18 % | 1.3 / 1.7, decorative only | Hairlines that carry no meaning on their own: section rules, booking-summary rule, taken-row border, dialog and card borders, admin nav baseline, taken hatch. |
 | `line-subtle` | `text` at 8 % | `text-dark` at 9 % | decorative | Pressed-row fill, quiet dividers. |
-| `scrim` | `text` at 40 % | near-black `#0D0A08` at 60 % | n/a | Dims the page behind the impact dialog. Dark mode always uses its own dark scrim, never a light one. |
+| `scrim` | `text` at 40 % | near-black `#050D0B` at 60 % | n/a | Dims the page behind the impact dialog. Dark mode always uses its own dark scrim, never a light one. |
 
 Rules:
 
@@ -507,11 +512,11 @@ Rules:
 
 ## Typography
 
-One family: the **system sans stack** (`-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif`). No web fonts, so nothing extra loads on 4G at the lake (NFR-2). All clock times use `font-variant-numeric: tabular-nums`. Sizes, weights and spacing live in the frontmatter only. On drift, the frontmatter wins.
+One family: **Manrope**, the styleguide's web alternative to TT Chocolates (SIL OFL 1.1), as one variable woff2 of about 25 kB from the app's own origin, never from a font service (NFR-8). `font-display: swap` shows the system sans stack (`-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif`) until it is there, and keeps it when the font cannot load (NFR-2). All clock times use `font-variant-numeric: tabular-nums`. Sizes, weights and spacing live in the frontmatter only. On drift, the frontmatter wins.
 
 | Role | Token | Where |
 |---|---|---|
-| Brand | `{typography.brand}` (uppercase) | "SAUNA LUEGISEE" in the header; back link on booking detail |
+| Brand | `{typography.brand}` (uppercase) | "LUEG I SEE SAUNA" in the header; back link on booking detail |
 | Date heading | `{typography.date-heading}` | "12. Januar"; booking-detail time range |
 | Date eyebrow | `{typography.date-eyebrow}` (uppercase) | "DIENSTAG" above the date |
 | Strip day | `{typography.strip-day}` / `{typography.strip-weekday}` | Date strip number / weekday; admin booking-row time |
@@ -550,7 +555,7 @@ Fjord has almost no elevation. Hierarchy comes from type size, weight and hairli
 
 ## Shapes
 
-Corners are near-square: `{rounded.DEFAULT}` on every row, segment group, button, badge, tag, card and dialog. `{rounded.none}` on the date strip and field underlines. No pills, no circles, no soft cards. The 3px edge reads as planed wood, not as an app.
+Corners are near-square: `{rounded.DEFAULT}` on every row, segment group, button, badge, tag, card and dialog. `{rounded.none}` on the date strip and field underlines. No pills, no circles, no soft cards. The one exception is the round logo in the header. The 3px edge reads as planed wood, not as an app.
 
 Borders carry meaning:
 
@@ -571,7 +576,7 @@ Icons are line icons on a 24 × 24 grid with round caps and joins, stroke `curre
 
 Visual specs only. Behaviour lives in EXPERIENCE.md, Component Patterns. Names match across both files. Guest composition: [`mockups/directions.html`](mockups/directions.html), direction B "Fjord" (day view, booking form, confirmation).
 
-- **App header** (`{components.app-header}`): brand at left. At right, the **language switch** "DE | EN", then the **theme switch** (sun or moon icon). Each item is 44 × 44. The active language uses `active-type`, `{colors.text}`, underlined. The inactive one is `{colors.muted}`.
+- **App header** (`{components.app-header}`): the logo (36 px, decorative, empty `alt`) and the brand at left, one link. Below 400 px the logo is 32 px, the gap `{spacing.2}` and the brand tracking 0.08em, so that the header stays one row from 360 px up (decided by Manuel on 2026-11-29); at 320 px or with large text it may wrap. At right, the **language switch** "DE | EN", then the **theme switch** (sun or moon icon). Each item is 44 × 44. The active language uses `active-type`, `{colors.text}`, underlined. The inactive one is `{colors.muted}`.
 - **Skip link** (`{components.skip-link}`): first element on the day views. Off-screen until focused, then shown at top left on `{colors.surface}` with a `line-strong` border.
 - **Admin nav** (`{components.admin-nav}`): a row of tabs under the header over a `{colors.line}` baseline: Übersicht, Buchungen, Blocks, Einstellungen, Auswertung, Abmelden. Inactive tabs `{colors.muted}`. The active tab is weight 600 in `{colors.text}` with a 2px `{colors.text}` underline over the baseline. `primary` is never used here. On phones the row scrolls horizontally. On laptops it is capped at `{spacing.admin-max}` and "Abmelden" sits at the far right. "Übersicht" carries **two** small count badges (`badge-padding`, `badge-min-width`): phone icon + call-list count, then mail icon + reply-reminder count. Never one summed number. Illustrated in [`mockups/key-admin-home.html`](mockups/key-admin-home.html) (its single badge is outdated).
 - **Date heading** (`{components.date-heading}`): eyebrow weekday above, date below. Previous and next day arrows (44 × 44 chevrons) sit at the right, aligned to the heading's baseline, and wrap below it at narrow widths.
@@ -624,7 +629,7 @@ Visual specs only. Behaviour lives in EXPERIENCE.md, Component Patterns. Names m
 | One `{colors.primary}` action per screen | Use `primary`, `hot` or `cold-start` for decoration or the active admin tab |
 | A dark scrim in dark mode | A light scrim over a dark page |
 | 3px corners everywhere | Pills, rounded cards, soft shadows |
-| System sans stack, tabular numerals for every time | Web fonts or proportional digits in time columns |
+| Manrope from the own origin, tabular numerals for every time | Fonts from another host, or proportional digits in time columns |
 | Every tap target ≥ 44px, heights as minimums | Shrinking cells, fixed heights that clip enlarged text |
 | Same look for bookings and blocks on the guest side | Show names, reasons or block types to guests |
 | Light and dark from the same token roles | Hard-code a hex outside the frontmatter |

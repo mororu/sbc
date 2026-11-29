@@ -21,8 +21,8 @@ Terms in §4 Glossary are used exactly as defined. Requirements are numbered FR-
 ## 1. Vision
 
 A wood-fired sauna wagon stands at the public lake-shore swimming place in winter, and anyone
-may use it. This product is its booking calendar, published as *Sauna Luegisee* at
-sauna-luegisee.ch. It is a mobile-first page where a guest
+may use it. This product is its booking calendar, published as *Lueg i See Sauna* at
+buchen.luegiseesauna.ch, next to the website luegiseesauna.ch. It is a mobile-first page where a guest
 sees the coming two weeks, takes the whole wagon for one to three hours, and gets the keybox
 code by email the day before.
 
@@ -301,7 +301,8 @@ keep the guest informed. After it, changes go to the call list. Realizes UJ-1, U
 #### FR-10: Confirmation email
 On booking, the guest receives an email with the date, start time, duration, party size, the
 notice at booking, a note that the notice can change and that the guest will be told, how to
-cancel (by email to the admins), and when the keybox code will arrive.
+cancel (by email to the admins), when the keybox code will arrive, and the visit information
+(location and getting there, what to bring, rules outside; never a code).
 
 #### FR-11: Keybox email
 At the 24-hour cutoff, the guest receives the keybox email. It contains the current keybox
@@ -517,7 +518,7 @@ or third-party analytics are used.
 - **NFR-4 Timeliness of emails.** Keybox emails are sent within 15 minutes after the 24-hour
   cutoff. Heat-change emails are sent within 15 minutes after the settle delay.
 - **NFR-5 Deliverability.** Emails come from a sender on the project's own domain,
-  sauna-luegisee.ch, with standard authentication, so they reach common Swiss and international mailboxes rather than
+  luegiseesauna.ch, with standard authentication, so they reach common Swiss and international mailboxes rather than
   spam folders.
 - **NFR-6 No lost bookings.** Bookings are backed up daily to a location off the server. A
   restore is tested before the season opens.
@@ -599,7 +600,7 @@ cannot be measured by the app. It is judged by whether anyone complains.
 
 ## 10. Open Questions
 
-1. **Sender address.** The domain will be sauna-luegisee.ch (decided 2026-11-08) but is not
+1. **Sender address.** The domain will be luegiseesauna.ch (corrected 2026-11-15) but is not
    registered yet. Which sender address will the emails come from? *Registration and sender
    needed before launch, not before architecture.*
 2. **Exact season dates.** When does the first season open and close? Admins can set and

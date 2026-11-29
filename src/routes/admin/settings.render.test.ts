@@ -37,7 +37,7 @@ const input = (body: string, id: string) => body.match(new RegExp(`<input[^>]*id
 describe('settings page', () => {
 	it('has the title, a hidden h1 and one card per group in order, each with its h2 and "Speichern"', () => {
 		const { head, body } = page();
-		expect(head).toContain('<title>Einstellungen · Sauna Luegisee</title>');
+		expect(head).toContain('<title>Einstellungen · Lueg i See Sauna</title>');
 		expect(body).toMatch(/<h1 class="visually-hidden"[^>]*>Einstellungen<\/h1>/);
 		expect([...body.matchAll(/<h2 id="settings-([a-z]+)-title"[^>]*>(.*?)<\/h2>/g)].map((h) => [h[1], h[2]])).toEqual([
 			['season', 'Saison'],

@@ -60,7 +60,7 @@ const passwordInput = (body: string) => body.match(/<input[^>]*name="password"[^
 describe('sign-in page', () => {
 	it('has one h1, its title, a hidden username and a labelled password field', () => {
 		const { head, body } = login();
-		expect(head).toContain('<title>Anmelden · Sauna Luegisee</title>');
+		expect(head).toContain('<title>Anmelden · Lueg i See Sauna</title>');
 		expect(body.match(/<h1[\s>]/g)).toHaveLength(1);
 		expect(body).toMatch(/<h1[^>]*>Anmelden<\/h1>/);
 		expect(body).toMatch(/<input[^>]*type="text"[^>]*name="username"[^>]*value="admin"[^>]*hidden[^>]*>/);
@@ -107,7 +107,7 @@ describe('sign-in page', () => {
 		state.locale = 'en';
 		try {
 			const { head, body } = login({ error: 'password_wrong', values: { to: '/admin' } });
-			expect(head).toContain('<title>Sign in · Sauna Luegisee</title>');
+			expect(head).toContain('<title>Sign in · Lueg i See Sauna</title>');
 			expect(body).toContain("That password isn't right.");
 		} finally {
 			state.locale = 'de';
@@ -218,7 +218,7 @@ const textOf = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, '
 describe('admin home', () => {
 	it('has the h1, its title, the warning and the grid', () => {
 		const { head, body } = render(HomePage, { props: { data: { home: { ...emptyHome, warning: 'Der Versand läuft seit 09:55 nicht.' } } } as never });
-		expect(head).toContain('<title>Übersicht · Sauna Luegisee</title>');
+		expect(head).toContain('<title>Übersicht · Lueg i See Sauna</title>');
 		expect(body.match(/<h1[\s>]/g)).toHaveLength(1);
 		expect(body).toMatch(/<h1[^>]*>Übersicht<\/h1>/);
 		expect(body).toMatch(/role="alert"[^>]*>.*Der Versand läuft seit 09:55 nicht\./s);
@@ -271,7 +271,7 @@ describe('admin home: Antworten (Story 3.4)', () => {
 		const body = home(buildReplies([reminder()], 1, 'de'));
 		const link = body.match(/<a class="mail[^"]*" href="([^"]*)"[^>]*>(.*?)<\/a>/s);
 		expect(link?.[1]).toBe(
-			'mailto:anna%2Bsauna@example.ch?subject=Deine%20Sauna-Buchung%20ist%20gel%C3%B6scht&amp;body=Hallo%20Anna%2C%0D%0A%0D%0Awir%20haben%20deine%20Buchung%20vom%20Di%2012.%20Januar%2C%2016%3A00%20gel%C3%B6scht.%20Danke%20f%C3%BCr%20die%20Nachricht%2C%20bis%20bald%20an%20der%20Sauna!%0D%0A%0D%0ASauna%20Luegisee'
+			'mailto:anna%2Bsauna@example.ch?subject=Deine%20Sauna-Buchung%20ist%20gel%C3%B6scht&amp;body=Hallo%20Anna%2C%0D%0A%0D%0Awir%20haben%20deine%20Buchung%20vom%20Di%2012.%20Januar%2C%2016%3A00%20gel%C3%B6scht.%20Danke%20f%C3%BCr%20die%20Nachricht%2C%20bis%20bald%20an%20der%20Sauna!%0D%0A%0D%0ALueg%20i%20See%20Sauna'
 		);
 		expect(link?.[2]).toContain('aria-hidden="true"');
 		expect(textOf(link?.[2] ?? '')).toBe('anna+sauna@example.ch');
@@ -444,7 +444,7 @@ describe('admin day view', () => {
 
 	it('has a unique title, the h1, the strip with aria-current on the day and a flagged cell', () => {
 		const { head, body } = page();
-		expect(head).toContain('<title>Di, 12. Januar · Buchungen · Sauna Luegisee</title>');
+		expect(head).toContain('<title>Di, 12. Januar · Buchungen · Lueg i See Sauna</title>');
 		expect(body.match(/<h1[\s>]/g)).toHaveLength(1);
 		const current = body.match(/<a[^>]*aria-current="date"[^>]*>(.*?)<\/a>/s)?.[0] ?? '';
 		expect(current).toContain('href="/admin/day/2027-01-12"');
@@ -542,7 +542,7 @@ describe('admin day view', () => {
 				blocks: []
 			});
 			const { head, body } = render(DayPage, { props: { data: { view: v } } as never });
-			expect(head).toContain('<title>Wed, 13 January · Bookings · Sauna Luegisee</title>');
+			expect(head).toContain('<title>Wed, 13 January · Bookings · Lueg i See Sauna</title>');
 			expect(body).toMatch(/<h1[^>]*>.*Wednesday.*13 January.*<\/h1>/s);
 			expect([...body.matchAll(/<th scope="col"[^>]*>(.*?)<\/th>/g)].map((h) => h[1])).toEqual([
 				'Time',
@@ -567,7 +567,7 @@ describe('booking detail', () => {
 		try {
 			const view = buildAdminBookingView(booking({ start: '2027-01-12T20:30:00Z', durationMin: 90 }), { ...context, locale: 'en' });
 			const { head, body } = render(BookingPage, { props: { data: { view } } as never });
-			expect(head).toContain('<title>Booking Tue, 12 January, 21:30–23:00 · Sauna Luegisee</title>');
+			expect(head).toContain('<title>Booking Tue, 12 January, 21:30–23:00 · Lueg i See Sauna</title>');
 			expect([...body.matchAll(/<dt[^>]*>(.*?)<\/dt>/g)].map((t) => t[1])).toEqual(['Name', 'Email', 'Mobile', 'People', 'Duration', 'Keybox email']);
 			expect(body).toContain('sent Mon 16:00 · code 4711');
 			expect(body).toContain('Notice now');
@@ -582,7 +582,7 @@ describe('booking detail', () => {
 
 	it('has the back link, eyebrow, time-range h1, the term list with mailto/tel links and both notices', () => {
 		const { head, body } = detail(booking());
-		expect(head).toContain('<title>Buchung Di, 12. Januar, 17:15–18:15 · Sauna Luegisee</title>');
+		expect(head).toContain('<title>Buchung Di, 12. Januar, 17:15–18:15 · Lueg i See Sauna</title>');
 		expect(body).toMatch(/<a class="back[^"]*" href="\/admin\/day\/2027-01-12">.*Di, 12. Januar<\/a>/s);
 		expect(body).toMatch(/<h1[^>]*>.*17:15–18:15.*<\/h1>/s);
 		const terms = [...body.matchAll(/<dt[^>]*>(.*?)<\/dt>/g)].map((t) => t[1]);
@@ -680,7 +680,7 @@ describe('booking detail: delete (Story 3.3)', () => {
 
 	it('shows the gone view with the link to the day', () => {
 		const { head, body } = render(BookingPage, { props: { data: { view: buildAdminBookingGoneView('2027-01-12', 'de') } } as never });
-		expect(head).toContain('<title>Gelöschte Buchung · Sauna Luegisee</title>');
+		expect(head).toContain('<title>Gelöschte Buchung · Lueg i See Sauna</title>');
 		expect(body).toMatch(/<h1[^>]*tabindex="-1"[^>]*>Diese Buchung gibt es nicht mehr\.<\/h1>/);
 		expect(body).toMatch(/<a class="back[^"]*" href="\/admin\/day\/2027-01-12">.*Di, 12. Januar<\/a>/s);
 		expect(body).not.toContain('<dialog');
@@ -696,7 +696,7 @@ describe('Blocks (Story 3.5)', () => {
 
 	it('shows "Keine Blocks geplant." with the "Neuer Block" link, and the status', () => {
 		const { head, body } = list([], 'saved');
-		expect(head).toContain('<title>Blocks · Sauna Luegisee</title>');
+		expect(head).toContain('<title>Blocks · Lueg i See Sauna</title>');
 		expect(body).toMatch(/<h1[^>]*tabindex="-1"[^>]*>Blocks<\/h1>/);
 		expect(body).toContain('Keine Blocks geplant.');
 		expect(body).toMatch(/<a class="create[^"]*" href="\/admin\/blocks\/new">Neuer Block<\/a>/);
@@ -729,7 +729,7 @@ describe('Blocks (Story 3.5)', () => {
 
 	it('renders the form: labelled date and time fields in 5-minute steps, the reason fieldset, "Prüfen"', () => {
 		const { head, body } = formPage();
-		expect(head).toContain('<title>Neuer Block · Sauna Luegisee</title>');
+		expect(head).toContain('<title>Neuer Block · Lueg i See Sauna</title>');
 		expect(body).toMatch(/<form method="POST" action="\?\/check"/);
 		expect(body).toMatch(/<label for="block-date"[^>]*>Datum<\/label>/);
 		expect(body).toMatch(/<input id="block-date" value="2027-01-11" name="date" type="date"/);
@@ -804,7 +804,7 @@ describe('admin error page', () => {
 		state.page.status = 404;
 		try {
 			const { head, body } = render(AdminError);
-			expect(head).toContain('<title>Nicht gefunden · Sauna Luegisee</title>');
+			expect(head).toContain('<title>Nicht gefunden · Lueg i See Sauna</title>');
 			expect(body).toMatch(/<h1[^>]*>Diese Seite gibt es nicht\.<\/h1>/);
 			expect(body).toMatch(/<a href="\/admin\/day"[^>]*>Zu den Buchungen<\/a>/);
 		} finally {

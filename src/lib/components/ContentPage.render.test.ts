@@ -26,8 +26,8 @@ vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
 	const info_keybox_body = fixture(original.m.info_keybox_body, 'Die Box hängt links neben der Tür.', '');
 	const imprint_address_body = fixture(
 		original.m.imprint_address_body,
-		'  Verein Sauna Luegisee\nSeestrasse 1\n6000 Luzern\n\n\n\nSchweiz  ',
-		'Verein Sauna Luegisee\nSeestrasse 1\n6000 Lucerne\n\n\n\nSwitzerland'
+		'  Verein Lueg i See Sauna\nSeestrasse 1\n6000 Luzern\n\n\n\nSchweiz  ',
+		'Verein Lueg i See Sauna\nSeestrasse 1\n6000 Lucerne\n\n\n\nSwitzerland'
 	);
 	const overrides = { info_keybox_body, imprint_address_body };
 	return { ...original, ...overrides, m: { ...original.m, ...overrides } };
@@ -43,7 +43,7 @@ beforeEach(() => {
 describe('ContentPage (server render)', () => {
 	it('renders /info in German: title, one h1, five slots each with an h2 and text', () => {
 		const { head, body } = render(ContentPage, { props: { id: 'info' } });
-		expect(head).toContain("<title>So funktioniert's · Sauna Luegisee</title>");
+		expect(head).toContain("<title>So funktioniert's · Lueg i See Sauna</title>");
 		expect(count(body, /<h1[\s>]/g)).toBe(1);
 		expect(body).toMatch(/<h1[^>]*>So funktioniert's<\/h1>/);
 		expect(count(body, /<section[\s>]/g)).toBe(5);
@@ -53,15 +53,15 @@ describe('ContentPage (server render)', () => {
 	it('renders /privacy in English with six slots', () => {
 		state.locale = 'en';
 		const { head, body } = render(ContentPage, { props: { id: 'privacy' } });
-		expect(head).toContain('<title>Privacy · Sauna Luegisee</title>');
+		expect(head).toContain('<title>Privacy · Lueg i See Sauna</title>');
 		expect(body).toMatch(/<h1[^>]*>Privacy<\/h1>/);
 		expect(count(body, /<h2[\s>]/g)).toBe(6);
 	});
 
 	it('has the German and English imprint titles', () => {
-		expect(render(ContentPage, { props: { id: 'imprint' } }).head).toContain('<title>Impressum · Sauna Luegisee</title>');
+		expect(render(ContentPage, { props: { id: 'imprint' } }).head).toContain('<title>Impressum · Lueg i See Sauna</title>');
 		state.locale = 'en';
-		expect(render(ContentPage, { props: { id: 'imprint' } }).head).toContain('<title>Imprint · Sauna Luegisee</title>');
+		expect(render(ContentPage, { props: { id: 'imprint' } }).head).toContain('<title>Imprint · Lueg i See Sauna</title>');
 	});
 
 	it('shows the German text inside lang="de" when the English one is empty', () => {
@@ -78,12 +78,12 @@ describe('ContentPage (server render)', () => {
 		const { body } = render(ContentPage, { props: { id: 'imprint' } });
 		const section = body.match(/<section aria-labelledby="imprint_address".*?<\/section>/s)?.[0] ?? '';
 		const paras = [...section.matchAll(/<p[^>]*>(.*?)<\/p>/gs)].map((p) => p[1]);
-		expect(paras).toEqual(['Verein Sauna Luegisee\nSeestrasse 1\n6000 Luzern', 'Schweiz']);
+		expect(paras).toEqual(['Verein Lueg i See Sauna\nSeestrasse 1\n6000 Luzern', 'Schweiz']);
 	});
 });
 
 describe('AppFooter (server render)', () => {
-	const contact = { address: 'platzhalter@sauna-luegisee.ch', href: 'mailto:platzhalter@sauna-luegisee.ch' };
+	const contact = { address: 'sauna@luegiseesauna.ch', href: 'mailto:sauna@luegiseesauna.ch' };
 
 	it('ends with the admin contact as a mailto link, the address as visible text', () => {
 		const { body } = render(AppFooter, { props: { contact } });
@@ -91,7 +91,7 @@ describe('AppFooter (server render)', () => {
 		expect(items).toHaveLength(4);
 		expect(items[2]).toContain('Impressum');
 		expect(items[3]).toMatch(
-			/<a[^>]*href="mailto:platzhalter@sauna-luegisee.ch"[^>]*><span class="visually-hidden">Kontakt: <\/span>platzhalter@sauna-luegisee.ch<\/a>/
+			/<a[^>]*href="mailto:sauna@luegiseesauna.ch"[^>]*><span class="visually-hidden">Kontakt: <\/span>sauna@luegiseesauna.ch<\/a>/
 		);
 	});
 

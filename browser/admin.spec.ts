@@ -42,6 +42,27 @@ test('an admin signs in and deletes a booking through the impact dialog', async 
 	expect(app.query('select deleted_at from booking where id = ?', anna)).toEqual([{ deleted_at: '2027-01-12T09:00:00Z' }]);
 });
 
+test('the admin day table fits at 1024 px', async ({ app, page }) => {
+	await page.setViewportSize({ width: 1024, height: 768 });
+	// Ordinary lengths: a long email address widens the table beyond the page (deferred work, Story 5.7).
+	const lena = app.addBooking({ start: '2027-01-13T10:00:00Z', name: 'Lena Huber', email: 'lena@example.ch', mobile: '+41791234567', lastTold: HOT });
+	app.addOutbox(lena, 'keybox', 'accepted', '2027-01-12T10:00:00Z');
+	app.addBooking({ start: '2027-01-13T15:00:00Z', name: 'Anna Meier', email: 'anna.meier@example.ch', mobile: '+41791111111' });
+	app.addBooking({ start: '2027-01-13T16:15:00Z', name: 'Tom Brunner', email: 'tom@example.ch', mobile: '+41792222222', lastTold: HOT });
+	await signIn(page, app, '/admin/day/2027-01-13');
+	await page.evaluate(() => document.fonts.ready);
+	expect(await page.evaluate(() => [...document.fonts].map((face) => face.status))).toEqual(['loaded']);
+	const table = page.getByRole('table', { name: /^Buchungen am/ });
+	await expect(table).toBeVisible();
+	await expect(table.getByRole('row')).toHaveCount(4);
+	await expectNoSidewaysScroll(page);
+	// Not cut off or scrolling in a box of its own either.
+	const box = (await table.boundingBox())!;
+	expect(box.x).toBeGreaterThanOrEqual(0);
+	expect(box.x + box.width).toBeLessThanOrEqual(1024);
+	expect(await table.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+});
+
 test('an admin works the call list with "Angerufen"', async ({ app, page }) => {
 	// Today: Tom was told "hot" in an accepted keybox email; nobody is before him any more.
 	const tom = app.addBooking({ start: '2027-01-12T16:15:00Z', name: 'Tom Brunner', email: 'tom@example.ch', mobile: '+41794123581', lastTold: HOT });

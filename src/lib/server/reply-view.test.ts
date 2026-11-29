@@ -35,7 +35,7 @@ describe('buildReplyReminder', () => {
 		expect(address).toBe('lena@example.ch');
 		expect(subject).toBe('Deine Sauna-Buchung ist gelöscht');
 		expect(body).toBe(
-			'Hallo Lena,\r\n\r\nwir haben deine Buchung vom Di 12. Januar, 18:00 gelöscht. Danke für die Nachricht, bis bald an der Sauna!\r\n\r\nSauna Luegisee'
+			'Hallo Lena,\r\n\r\nwir haben deine Buchung vom Di 12. Januar, 18:00 gelöscht. Danke für die Nachricht, bis bald an der Sauna!\r\n\r\nLueg i See Sauna'
 		);
 		expect(view.href).not.toMatch(/[ \r\n,]/);
 	});
@@ -46,7 +46,7 @@ describe('buildReplyReminder', () => {
 		const { subject, body } = decode(view.href);
 		expect(subject).toBe('Your sauna booking is cancelled');
 		expect(body).toBe(
-			'Hello Ben,\r\n\r\nwe have cancelled your booking for Tue 12 January, 18:00. Thanks for letting us know, see you soon at the sauna!\r\n\r\nSauna Luegisee'
+			'Hello Ben,\r\n\r\nwe have cancelled your booking for Tue 12 January, 18:00. Thanks for letting us know, see you soon at the sauna!\r\n\r\nLueg i See Sauna'
 		);
 		expect(buildReplyReminder(reminder(), 'en').when).toBe('Tue 12 January, 18:00–19:00 · deleted');
 	});
@@ -61,7 +61,7 @@ describe('buildReplyReminder', () => {
 				'',
 				'wir haben deine Buchung vom Di 12. Januar, 18:00 gelöscht. Danke für die Nachricht, bis bald an der Sauna!',
 				'',
-				'Sauna Luegisee'
+				'Lueg i See Sauna'
 			].join('\n')
 		);
 	});

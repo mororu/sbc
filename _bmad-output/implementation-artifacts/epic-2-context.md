@@ -21,7 +21,7 @@ Every booking gets a confirmation email. The keybox email arrives at the 24-hour
 - **Failed sends:** a refused keybox or urgent heat-change email puts the booking on the call list as call required, with the reason. Other refusals are shown with the booking. A refused send never updates the last-told notice. Later bounces are out of scope.
 - **Timeliness:** keybox emails go out within 15 minutes of the cutoff, and heat-change emails within 15 minutes of the settle delay ending.
 - **Quiet off-season:** after downtime, the first tick catches up on every row that fell due.
-- **Deliverability:** sender on sauna-luegisee.ch, From name "Sauna Luegisee". DNS authentication is Epic 5.
+- **Deliverability:** sender on luegiseesauna.ch, From name "Lueg i See Sauna". DNS authentication is Epic 5.
 - **Privacy in logs:** log lines name the outbox row id, the outcome or state and the SMTP code. They never name a guest's name, email or mobile, or the keybox code.
 - **Voice:** plain neighbour voice, informal *du*, Swiss spelling (*heiss*). Clock times and dates only, never durations or "tomorrow". Every subject carries the weekday, date and time.
 
@@ -72,9 +72,9 @@ Every booking gets a confirmation email. The keybox email arrives at the 24-hour
   - `multipart/alternative`, with a complete `text/plain` part that has the same content in the same order as the HTML.
   - The HTML root has `lang` (`de-CH`/`en`), the `Content-Language` header matches it, and `<meta name="color-scheme" content="light dark">` is set.
   - No wrapper background colours. Wherever a colour is set, text and background are set together.
-  - No images or tracking pixels. The admin contact is a `mailto:` link, any phone a `tel:+41…` link. Signed "Sauna Luegisee".
+  - No images or tracking pixels. The admin contact is a `mailto:` link, any phone a `tel:+41…` link. Signed with the operators' two lines (`mail_signature`).
 - **Keybox code:** comes first, as real text in a heading with spaced digits ("Code: 4 7 1 1").
-- **Subjects (DE examples):** "Gebucht: Sauna Luegisee, Di 12. Januar, 18:00" · "Schlüsselcode für Di 12. Januar, 18:00" · "Gute Nachricht: Sa 16. Januar, 18:30 ist schon heiss" · "Wichtig: Kaltstart Sa 16. Januar, 18:30, komm zwischen 17:50 und 18:00" · "Wichtig: neue Ankunftszeit für …".
+- **Subjects (DE examples):** "Gebucht: Lueg i See Sauna, Di 12. Januar, 18:00" · "Schlüsselcode für Di 12. Januar, 18:00" · "Gute Nachricht: Sa 16. Januar, 18:30 ist schon heiss" · "Wichtig: Kaltstart Sa 16. Januar, 18:30, komm zwischen 17:50 und 18:00" · "Wichtig: neue Ankunftszeit für …".
 - **Copy:** the notice wording reuses the Epic 1 heat-state messages, so the guest reads the same message from day view to email. Some strings are not in the UX catalogue yet:
   - EN body lines for every email
   - the past-cutoff confirmation variant

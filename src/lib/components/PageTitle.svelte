@@ -1,4 +1,4 @@
-<!-- Unique <title> per route, always ending in "· Sauna Luegisee" (UX-DR45, UX-DR71). -->
+<!-- Unique <title> per route, always ending in "· Lueg i See Sauna" (UX-DR45, UX-DR71). -->
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 

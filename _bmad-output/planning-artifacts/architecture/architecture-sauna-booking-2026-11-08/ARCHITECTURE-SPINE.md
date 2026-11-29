@@ -1,13 +1,13 @@
 ---
-name: 'Sauna Luegisee booking calendar'
+name: 'Lueg i See Sauna booking calendar'
 type: architecture-spine
 purpose: build-substrate
 altitude: feature
 paradigm: 'functional core, imperative shell + transactional outbox'
-scope: 'Sauna Luegisee booking calendar v1: public guest booking, guest emails, admin portal, analytics record, retention, deployment on one Infomaniak VPS'
+scope: 'Lueg i See Sauna booking calendar v1: public guest booking, guest emails, admin portal, analytics record, retention, deployment on one Infomaniak VPS'
 status: final
 created: '2026-11-08'
-updated: '2026-11-28'
+updated: '2026-11-29'
 binds: [FR-1, FR-2, FR-3, FR-4, FR-5, FR-6, FR-7, FR-8, FR-9, FR-10, FR-11, FR-12, FR-13, FR-14, FR-15, FR-16, FR-17, FR-18, FR-19, FR-20, FR-21, FR-22, FR-23, FR-24, FR-25, FR-26, FR-27, FR-28, FR-29, FR-30, FR-31, NFR-1, NFR-2, NFR-3, NFR-4, NFR-5, NFR-6, NFR-7, NFR-8, NFR-9, NFR-10]
 sources:
   - ../../prds/prd-sauna-booking-2026-11-08/prd.md
@@ -17,7 +17,7 @@ sources:
 companions: []
 ---
 
-# Architecture Spine — Sauna Luegisee booking calendar
+# Architecture Spine — Lueg i See Sauna booking calendar
 
 PRD Glossary terms (start time, booking, block, changeover, back to back, heat state, hot, cold start, pre-heat window, arrival time, earliest/latest arrival, notice, last-told notice, heat change, affected booking, settle delay, keybox code, keybox email, 24-hour cutoff, call list, booking horizon, season, operating hours, guest, admin) are used exactly as the PRD defines them, in code identifiers as well as prose.
 
@@ -178,7 +178,7 @@ flowchart TD
 
 - **Binds:** FR-10, FR-11, FR-12, FR-18, FR-31, NFR-5, NFR-8
 - **Prevents:** A second mail provider; HTML-only mails; spam-foldering; guest replies landing in an unread mailbox; dev emailing real guests.
-- **Rule:** nodemailer over authenticated SMTP submission to Infomaniak (`mail.infomaniak.com`, port 587, STARTTLS), sender on sauna-luegisee.ch with From name "Sauna Luegisee" and SPF/DKIM/DMARC set on the domain. `Reply-To` of every guest email is the admin contact address setting at send time. Every email has an HTML part and a plain-text part rendered from the send snapshot (AD-23) and the same messages, with `lang` and `Content-Language` matching the booking. "Accepted" means the SMTP server accepted the message. Outside production the transport is a local sink or log, never the real SMTP server.
+- **Rule:** nodemailer over authenticated SMTP submission to Infomaniak (`mail.infomaniak.com`, port 587, STARTTLS), sender on luegiseesauna.ch with From name "Lueg i See Sauna" and SPF/DKIM/DMARC set on the domain. `Reply-To` of every guest email is the admin contact address setting at send time. Every email has an HTML part and a plain-text part rendered from the send snapshot (AD-23) and the same messages, with `lang` and `Content-Language` matching the booking. "Accepted" means the SMTP server accepted the message. Outside production the transport is a local sink or log, never the real SMTP server.
 
 ### AD-16 — Shared validation schemas [ADOPTED]
 
@@ -190,7 +190,7 @@ flowchart TD
 
 - **Binds:** NFR-7, NFR-8, NFR-9
 - **Prevents:** A build OOM-killing the live app; an exposed app port; manual steps after a reboot; irreproducible builds.
-- **Rule:** One Infomaniak VPS Lite for this app only. Docker Compose runs `caddy` (`caddy:2.11.9-alpine`, publishes 80/443, automatic HTTPS for sauna-luegisee.ch, cert data on a persistent volume, access logs disabled) and `app` (multi-stage image on `node:26.13.0-alpine3.24`, `npm ci` from the committed lockfile, non-root, port 3000 on the internal compose network only, SQLite on a named volume, memory-limited). Images are built on the VPS; the host has a 2 GB swapfile. Both services restart automatically after a reboot. The app reads the client address only from Caddy's forwarded header (`ADDRESS_HEADER=x-forwarded-for`, `XFF_DEPTH=1`); the origin is `kit.paths.origin = 'https://sauna-luegisee.ch'`, set in `vite.config.ts` for builds only (in `vite dev` a fixed origin would make the CSRF check reject forms; the browser-test build leaves it out too, Story 5.6).
+- **Rule:** One Infomaniak VPS Lite for this app and the static website of Lueg i See Sauna. Docker Compose runs `caddy` (`caddy:2.11.9-alpine`, publishes 80/443, automatic HTTPS for `buchen.luegiseesauna.ch` → `app:3000`, for `luegiseesauna.ch` → the static website, and for `www.luegiseesauna.ch` → a redirect to the apex; cert data on a persistent volume, access logs disabled) and `app` (multi-stage image on `node:26.13.0-alpine3.24`, `npm ci` from the committed lockfile, non-root, port 3000 on the internal compose network only, SQLite on a named volume, memory-limited). The `caddy` service is defined in the app's `docker-compose.yml`, which runs from `/opt/sauna-booking`; the website has no container of its own. Its folder is copied to `/opt/sauna-luegisee`, and `caddy` mounts the directories `/opt/sauna-luegisee/deploy` (as `/etc/caddy`) and `/opt/sauna-luegisee/site` (as `/srv/site`) read-only (never the `Caddyfile` as a single file: rsync replaces it, and a single-file mount keeps the old inode, so `caddy reload` would load the old configuration). The one `Caddyfile` for all three names lives with the website (`../Sauna-Luegisee/deploy`). Until DNS for the domain exists, the website is served by IP and without HTTPS from its interim compose project `sauna-website`, which is stopped at the first app deploy. The app port is never published with `ports:`, because Docker bypasses the host firewall for published ports. Images are built on the VPS; the host has a 2 GB swapfile. Both services restart automatically after a reboot. The app reads the client address only from Caddy's forwarded header (`ADDRESS_HEADER=x-forwarded-for`, `XFF_DEPTH=1`); the origin is `kit.paths.origin = 'https://buchen.luegiseesauna.ch'` (set in `vite.config.ts` for builds only: in `vite dev` a fixed origin would make the CSRF check reject forms; the browser-test build leaves it out too, Story 5.6). The app owns no path on the apex domain.
 
 ### AD-18 — Backups and secrets leave the box [ADOPTED]
 
@@ -318,7 +318,8 @@ Deployment (production, single VPS):
 ```mermaid
 flowchart LR
   guest["Guest / admin browser"] -->|HTTPS 443| caddy
-  subgraph vps["Infomaniak VPS Lite (sauna only)"]
+  subgraph vps["Infomaniak VPS Lite (app and website)"]
+    site[("/opt/sauna-luegisee<br/>static website, Caddyfile")]
     subgraph compose["Docker Compose"]
       caddy["caddy 2.11.9<br/>auto HTTPS"]
       app["app (node 26.13.0-alpine)<br/>SvelteKit + worker<br/>:3000 internal"]
@@ -327,7 +328,8 @@ flowchart LR
     end
     cron["host cron (nightly)<br/>backup script"]
   end
-  caddy -->|http :3000| app
+  caddy -->|buchen.luegiseesauna.ch<br/>http :3000| app
+  caddy -->|luegiseesauna.ch<br/>file_server| site
   caddy --- caddyvol
   app <--> dbvol
   app -->|SMTP 587 STARTTLS| smtp["Infomaniak Mail Service"]
@@ -388,9 +390,8 @@ src/
     admin/                 # login, home (call list, reply reminders, worker warning), day/[date], booking/[id], blocks, settings, analytics
 messages/                  # de.json, en.json
 browser/                   # browser tests on the built app (npm run test:browser)
-docker-compose.yml         # caddy + app
+docker-compose.yml         # caddy (website and app) + app; the Caddyfile lives in ../Sauna-Luegisee/deploy
 Dockerfile                 # multi-stage, node:26.13.0-alpine3.24
-Caddyfile
 eslint.config.js           # import-boundary rules (AD-1, AD-2)
 scripts/backup.sh          # host cron: SQLite backup + encrypted secrets -> Swiss Backup
 ```
@@ -442,4 +443,4 @@ scripts/backup.sh          # host cron: SQLite backup + encrypted secrets -> Swi
 
 ### Open questions
 
-- **Domain, sender address and DNS** — sauna-luegisee.ch must be registered, its A record pointed at the VPS, a sender address chosen (PRD OQ1) and SPF/DKIM/DMARC set before the first deploy, not before build.
+- **Domain, sender address and DNS** — luegiseesauna.ch must be registered, the A records of the apex, `www` and `buchen` pointed at the VPS, a sender address chosen (PRD OQ1) and SPF/DKIM/DMARC set before the first deploy, not before build.

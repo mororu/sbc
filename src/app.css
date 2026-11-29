@@ -1,6 +1,16 @@
 /* Global rules. Colours and sizes come only from src/lib/styles/tokens.css. */
 @import './lib/styles/tokens.css';
 
+/* Manrope, the styleguide's web alternative to TT Chocolates. Self-hosted (SIL OFL 1.1, see
+   src/lib/assets/fonts/OFL-Manrope.txt): no request leaves the origin. */
+@font-face {
+	font-family: 'Manrope';
+	font-style: normal;
+	font-weight: 200 800;
+	font-display: swap;
+	src: url('./lib/assets/fonts/manrope-latin-wght-normal.woff2') format('woff2');
+}
+
 *,
 *::before,
 *::after {

@@ -7,11 +7,11 @@ inputDocuments:
   - _bmad-output/planning-artifacts/architecture/architecture-sauna-booking-2026-11-08/ARCHITECTURE-SPINE.md
 ---
 
-# Sauna Luegisee booking calendar - Epic Breakdown
+# Lueg i See Sauna booking calendar - Epic Breakdown
 
 ## Overview
 
-This document provides the complete epic and story breakdown for Sauna Luegisee booking calendar, decomposing the requirements from the PRD, UX Design if it exists, and Architecture requirements into implementable stories.
+This document provides the complete epic and story breakdown for Lueg i See Sauna booking calendar, decomposing the requirements from the PRD, UX Design if it exists, and Architecture requirements into implementable stories.
 
 PRD §4 Glossary terms (wagon, operator, admin, season, operating hours, booking, guest, block, changeover, back to back, start time, heat state, hot, cold start, pre-heat window, arrival time, earliest arrival, latest arrival, notice, last-told notice, heat change, affected booking, settle delay, keybox code, keybox email, 24-hour cutoff, call list, booking horizon) are used exactly as defined there. Requirement ids keep the PRD's hyphenated form (FR-n, NFR-n) for exact traceability.
 
@@ -37,7 +37,7 @@ FR-8: Booking window — Bookings are accepted from now until the end of the boo
 
 FR-9: Privacy information — The booking form links to the privacy statement (FR-29) and says in one line why each field is collected; there is no consent checkbox.
 
-FR-10: Confirmation email — On booking, the guest receives an email with date, start time, duration, party size, the notice at booking, a note that the notice can change and the guest will be told, how to cancel (by email to the admins), and when the keybox code will arrive.
+FR-10: Confirmation email — On booking, the guest receives an email with date, start time, duration, party size, the notice at booking, a note that the notice can change and the guest will be told, how to cancel (by email to the admins), when the keybox code will arrive, and the visit information (location and getting there, what to bring, rules outside; never a code).
 
 FR-11: Keybox email — At the 24-hour cutoff the guest receives the keybox email with the current keybox code, the access and return instructions and the current notice. A booking made after its 24-hour cutoff gets it immediately after the confirmation; if accepted by the mail service its notice becomes the last-told notice; a deleted booking never receives one; if sending is delayed (e.g. downtime) it is still sent late, up to the start time.
 
@@ -91,7 +91,7 @@ NFR-3: Time — All times are Europe/Zurich wall-clock, including the summer-tim
 
 NFR-4: Timeliness of emails — Keybox emails are sent within 15 minutes after the 24-hour cutoff; heat-change emails within 15 minutes after the settle delay.
 
-NFR-5: Deliverability — Emails come from a sender on sauna-luegisee.ch with standard authentication (SPF/DKIM/DMARC), reaching common Swiss and international mailboxes rather than spam folders.
+NFR-5: Deliverability — Emails come from a sender on luegiseesauna.ch with standard authentication (SPF/DKIM/DMARC), reaching common Swiss and international mailboxes rather than spam folders.
 
 NFR-6: No lost bookings — Bookings are backed up daily to a location off the server; a restore is tested before the season opens.
 
@@ -125,13 +125,13 @@ NFR-10: Plain voice — Guest-facing text speaks like a neighbour: short, concre
 - **Analytics records (AD-12, AD-22):** worker writes `analytics_booking` at each non-deleted booking's start time (unique on booking id: `season_id`, Zurich-local date, start `hhmm`, weekday, ISO week, duration, party size, heat state, recorded changeover, `start_kind`, guest key, NULL only when the email was already erased) and `analytics_day` once a season day has passed (unique on date: `season_id`, operating hours, blocks and unbooked kind-1/kind-2 start times with heat state as JSON Zurich clock times, using settings at snapshot time). Guest key = HMAC-SHA256(trimmed lowercased email, `GUEST_KEY_SECRET`); secret never changes; no plain hash stored. Analytics tables hold no contact data, are never purged; views read only analytics tables and group on stored local columns.
 - **Seasons and purge (AD-25, AD-20):** worker purges each booking (deleted included) 30 Zurich calendar days after the later of its own day and its season's current end (calendar days: decided by Manuel on 2026-11-29), by setting name, email, mobile to NULL via the purge command (which also clears any open reply reminder); `secure_delete` and a WAL truncation remove the values from the database files.
 - **i18n strategy (AD-14):** Paraglide 2.29.3, locales `de` (base) and `en`; locale strategy cookie → preferred language → base locale; no URL prefixes. Every guest-facing string incl. email bodies and the FR-31 prepared reply text is a message in `messages/`; booking stores the locale active at submit and all its emails/prepared text render in it; keybox access and return instructions are DE/EN settings, not messages.
-- **Email transport (AD-15):** nodemailer over authenticated SMTP to Infomaniak (`mail.infomaniak.com`, 587, STARTTLS), sender on sauna-luegisee.ch with From name "Sauna Luegisee"; `Reply-To` = admin contact address setting at send time; every email has HTML and plain-text parts rendered from the snapshot and the same messages, with `lang` and `Content-Language` matching the booking; "accepted" = SMTP server accepted. Outside production the transport is a local sink or log, never real SMTP.
+- **Email transport (AD-15):** nodemailer over authenticated SMTP to Infomaniak (`mail.infomaniak.com`, 587, STARTTLS), sender on luegiseesauna.ch with From name "Lueg i See Sauna"; `Reply-To` = admin contact address setting at send time; every email has HTML and plain-text parts rendered from the snapshot and the same messages, with `lang` and `Content-Language` matching the booking; "accepted" = SMTP server accepted. Outside production the transport is a local sink or log, never real SMTP.
 - **Validation schemas (AD-16):** one schema per form in `src/lib/schemas`, shared by client (inline errors) and form action (before the command); error messages are i18n keys; booking schema trims email and normalises mobile to E.164; server result authoritative.
-- **Deployment (AD-17):** one Infomaniak VPS Lite (1 vCPU, 2 GB RAM, 20 GB) for this app only; Docker Compose with `caddy` (publishes 80/443, automatic HTTPS for sauna-luegisee.ch, cert data on a persistent volume, access logs disabled) and `app` (multi-stage image on `node:26.13.0-alpine3.24`, `npm ci` from committed lockfile, non-root, port 3000 internal only, SQLite on a named volume, memory-limited — value pinned at first deploy); images built on the VPS with a 2 GB host swapfile; both services restart automatically after reboot; `ADDRESS_HEADER=x-forwarded-for`, `XFF_DEPTH=1`; `kit.paths.origin = 'https://sauna-luegisee.ch'` (no `ORIGIN` env). Docker log rotation size cap set in compose at first deploy.
+- **Deployment (AD-17):** one Infomaniak VPS Lite (1 vCPU, 2 GB RAM, 20 GB) for this app (`/opt/sauna-booking`) and the static website (`/opt/sauna-luegisee`); Docker Compose with `caddy` (publishes 80/443, automatic HTTPS for buchen.luegiseesauna.ch (app), luegiseesauna.ch (static website) and www.luegiseesauna.ch (redirect to the apex); one shared `Caddyfile`, kept with the website in `../Sauna-Luegisee/deploy` and mounted read-only; cert data on a persistent volume, access logs disabled) and `app` (multi-stage image on `node:26.13.0-alpine3.24`, `npm ci` from committed lockfile, non-root, port 3000 internal only and never published (a published port bypasses the host firewall), SQLite on a named volume, memory-limited — value pinned at first deploy); images built on the VPS with a 2 GB host swapfile; both services restart automatically after reboot; `ADDRESS_HEADER=x-forwarded-for`, `XFF_DEPTH=1`; `kit.paths.origin = 'https://buchen.luegiseesauna.ch'` (no `ORIGIN` env). Docker log rotation size cap set in compose at first deploy.
 - **Backups and secrets (AD-18):** SQLite in WAL mode with busy timeout; nightly host cron (`scripts/backup.sh`) takes a consistent online backup (backup API or `VACUUM INTO`) and uploads with `s3cmd` or `rclone` to Infomaniak Swiss Backup S3 (Switzerland); local copies bounded and transient; backup retention bounded so FR-28-purged data ages out; `GUEST_KEY_SECRET` and other env secrets kept in the operators' password manager and as an encrypted copy alongside the Swiss Backup upload; a restore including env secrets is tested before each season opens.
 - **Logging (conventions):** plain lines to stdout/stderr collected by Docker; never log name, email, mobile, keybox code or password; log each send outcome by outbox row id; Caddy access logs off; login rate-limit entries short-lived.
 - **Testing the core (AD-19):** every exported function of `src/lib/domain` and `src/lib/time` has unit tests with explicit `now`, including the PRD/UX worked examples (Lena, Jonas, Tom), the 28 March 2027 DST switch, a changeover raised from 15 to 30 min next to an existing booking, the collapsed arrival range, `classifyHeatChange` in every direction, and keybox-phase transitions; no DB or mail mocks.
-- **Before first public deploy (Open questions, Deferred):** register sauna-luegisee.ch, point its A record at the VPS, choose the sender address (PRD OQ1), set SPF/DKIM/DMARC; set security headers in one place (HSTS, `frame-ancestors`, CSP allowing the inline theme script by hash); decide OS/base-image patching cadence; settle the secrets-file mechanism (`.env` permissions vs compose secrets). Deferred (not v1 build): CI pipeline, staging environment, external uptime monitoring, Paraglide 3 upgrade.
+- **Before first public deploy (Open questions, Deferred):** register luegiseesauna.ch, point the A records of the apex, `www` and `buchen` at the VPS, choose the sender address (PRD OQ1), set SPF/DKIM/DMARC; set security headers in one place (HSTS, `frame-ancestors`, CSP allowing the inline theme script by hash); decide OS/base-image patching cadence; settle the secrets-file mechanism (`.env` permissions vs compose secrets). Deferred (not v1 build): CI pipeline, staging environment, external uptime monitoring, Paraglide 3 upgrade.
 
 #### Resolved ambiguities (2026-11-08)
 
@@ -153,13 +153,13 @@ NFR-10: Plain voice — Guest-facing text speaks like a neighbour: short, concre
 
 **Design tokens**
 
-UX-DR1: Light colour tokens — Implement the Lärche light palette as CSS custom properties from DESIGN.md frontmatter only (no hex outside it): background `#F5EEE2`, surface `#FFFCF6`, text `#2B2118`, muted `#665645`, primary `#76461C`, on-primary `#FFFFFF`, hot `#9A4A12`, cold-start `#2F6652`, taken `#6F6152`, error `#B42318`, on-error `#FFFFFF`, focus `#2E5C8A`, line (text 16 %), line-subtle (text 8 %), line-strong (text 55 %, ≥ 3:1), scrim (text 40 %). All text roles ≥ 4.5:1 and all control boundaries ≥ 3:1.
+UX-DR1: Light colour tokens — Implement the light palette of the Lueg i See Sauna styleguide (Apricot, Saunagrün, Leinen, Tiefwald, Tonerde) as CSS custom properties from DESIGN.md frontmatter only (no hex outside it): background `#FFF3EB`, surface `#FFFFFF`, text `#173B34`, muted `#4F615C`, primary `#3A5D57`, on-primary `#FFFFFF`, hot `#9A5233`, cold-start `#3A5D57`, taken `#5F6C68`, error `#B42318`, on-error `#FFFFFF`, focus `#173B34`, line (text 16 %), line-subtle (text 8 %), line-strong (text 55 %, ≥ 3:1), scrim (text 40 %). All text roles ≥ 4.5:1 and all control boundaries ≥ 3:1.
 
-UX-DR2: Dark colour tokens — Implement every `-dark` twin: background `#1D1712`, surface `#2B231B`, text `#F3EADC`, muted `#BFAE97`, primary `#D9A066`, on-primary `#1D1712`, hot `#EBA265`, cold-start `#8FCBB2`, taken `#9A8B79`, error `#F59B8F`, on-error `#1D1712`, focus `#9CC3EA`, line (18 %), line-subtle (9 %), line-strong (40 %, ≥ 3:1), scrim-dark near-black `#0D0A08` at 60 % (never a light scrim over a dark page). Same contrast floors as light.
+UX-DR2: Dark colour tokens — Implement every `-dark` twin: background `#0F2622`, surface `#173B34`, text `#FFF3EB`, muted `#D8C6BA`, primary `#EECAB6`, on-primary `#173B34`, hot `#E8A07F`, cold-start `#A9CFC6`, taken `#9FB0AB`, error `#F59B8F`, on-error `#0F2622`, focus `#EECAB6`, line (18 %), line-subtle (9 %), line-strong (40 %, ≥ 3:1), scrim-dark near-black `#050D0B` at 60 % (never a light scrim over a dark page). Same contrast floors as light.
 
 UX-DR3: Colour usage rules — `hot`/`cold-start` reserved for heat state only; `primary` only for the one main action per screen and the selected-day underline (never a state, never the active admin tab); `error` only for failures and needed action (never a cold start); `taken` identical for bookings and blocks; no gradients or tinted fills behind heat-state rows; `line` never the sole boundary of a control (use `line-strong`).
 
-UX-DR4: Typography tokens — System sans stack only, no web fonts; implement all roles: brand 12/500/0.22em uppercase; date-heading 34/300; date-eyebrow 13/400/0.14em uppercase; strip-day 18/300; strip-weekday 11/500; slot-time 26/300; slot-time-taken 18/400; state-label 13/500/0.06em uppercase; notice 13.5/400; section-label 12/500/0.16em uppercase; field-label 13.5/500; field-error 13.5/500; name 16/400; summary-time 44/300; display 52/200 (only "Gebucht!"); body 16/300; body-sm 14/300; note 13.5/400; segment 15/300 and segment-selected 15/500; field 16/300 (prevents iOS zoom); button 16/500; switch 13/400 and switch-active 13/600. All clock times weight ≥ 300 with `tabular-nums`; meaning below 16 px at 400–500.
+UX-DR4: Typography tokens — Manrope, self-hosted from the app's own origin, with the system sans stack as fallback; implement all roles: brand 12/500/0.22em uppercase; date-heading 34/300; date-eyebrow 13/400/0.14em uppercase; strip-day 18/300; strip-weekday 11/500; slot-time 26/300; slot-time-taken 18/400; state-label 13/500/0.06em uppercase; notice 13.5/400; section-label 12/500/0.16em uppercase; field-label 13.5/500; field-error 13.5/500; name 16/400; summary-time 44/300; display 52/200 (only "Gebucht!"); body 16/300; body-sm 14/300; note 13.5/400; segment 15/300 and segment-selected 15/500; field 16/300 (prevents iOS zoom); button 16/500; switch 13/400 and switch-active 13/600. All clock times weight ≥ 300 with `tabular-nums`; meaning below 16 px at 400–500.
 
 UX-DR5: Spacing, radius and size tokens — Scale 4·8·12·16·20·24·28 px; gutter 24, slot-gap 14, list-top 26, section-gap 20, target-min 44, field-height 48 (min), button-height 54 (min), hatch-band 12, content-max 560, admin-max 1040, detail-max 640, dialog-max 480. Radius 3 px on every row, segment group, button, badge, tag, card, dialog; 0 on date strip and field underlines; no pills, circles, soft shadows. Heights are minimums that grow with text.
 
@@ -169,7 +169,7 @@ UX-DR7: Icon set — Line icons on a 24×24 grid, round caps/joins, `currentColo
 
 **Components (visual spec from DESIGN.md + behaviour from EXPERIENCE.md)**
 
-UX-DR8: App header — Brand "SAUNA LUEGISEE" left; language switch then theme switch right, each item 44×44; on every guest and admin page.
+UX-DR8: App header — The decorative logo (36 px, 32 px below 400 px, round) and the brand "LUEG I SEE SAUNA" left; language switch then theme switch right, each item 44×44; on every guest and admin page.
 
 UX-DR9: Language switch — "DE | EN" as two links with accessible names "Deutsch" (`lang="de"`) / "English" (`lang="en"`), `hreflang`, `aria-current="true"` on active (switch-active type, text colour, 1.5 px underline offset 6 px; inactive muted). Switching reloads the same page in the other language, keeps the current day and form input, and stores the choice (language cookie).
 
@@ -245,7 +245,7 @@ UX-DR44: Focus ring — 3 px focus-colour outline at 2 px offset on every intera
 
 **Information architecture (surfaces and routes)**
 
-UX-DR45: Guest routes — Calendar day view `/` (today) and `/day/{yyyy-mm-dd}`; booking form `/book/{date}/{hhmm}`; confirmation `/booked/{publicId}` (no guest data in URL); `/info`; `/privacy`; `/imprint`. Every guest page has app header and footer; every step has a URL and Back works between day, form and confirmation; a resubmitted form never creates a second booking. Unique `<title>` per route ("Di, 12. Januar · Sauna Luegisee", "18:00 buchen · Sauna Luegisee", "Gebucht · Sauna Luegisee").
+UX-DR45: Guest routes — Calendar day view `/` (today) and `/day/{yyyy-mm-dd}`; booking form `/book/{date}/{hhmm}`; confirmation `/booked/{publicId}` (no guest data in URL); `/info`; `/privacy`; `/imprint`. Every guest page has app header and footer; every step has a URL and Back works between day, form and confirmation; a resubmitted form never creates a second booking. Unique `<title>` per route ("Di, 12. Januar · Lueg i See Sauna", "18:00 buchen · Lueg i See Sauna", "Gebucht · Lueg i See Sauna").
 
 UX-DR46: Admin routes — `/admin/login`, `/admin` (home: call list with count, reply reminders with count, next bookings today + tomorrow, flags for out-of-season/hours bookings and refused non-urgent emails, worker heartbeat warning), `/admin/day/{date}`, `/admin/booking/{id}`, `/admin/blocks`, `/admin/blocks/new`, `/admin/settings`, `/admin/analytics`. No public link to admin; every admin page has the admin nav; admin home `h1` "Übersicht" with `h2` "Anrufliste" / "Antworten" / "Nächste Buchungen".
 
@@ -257,7 +257,7 @@ UX-DR49: Impressum (`/imprint`) — DE/EN legal operator details, reached from f
 
 **Voice and microcopy**
 
-UX-DR50: Voice rules — All copy in `messages/` DE and EN; German informal *du*, Swiss spelling (*heiss*); English same voice, not literal; every notice gives a clock time and never hedges; vocabulary *Zeit*, *Buchung*, *belegt* (never "Slot", "Reservation", "Status: confirmed"); at most one exclamation ("Gebucht!"), no emoji or marketing; no temperature claims or "probably warm" wording.
+UX-DR50: Voice rules — All copy in `messages/` DE and EN; German informal *du*, Swiss spelling (*heiss*); English same voice, not literal; every notice gives a clock time and never hedges; vocabulary *Zeit*, *Buchung*, *belegt* (never "Slot", "Reservation", "Status: confirmed"); at most one exclamation ("Gebucht!"; the operators' signature in emails has its own, "Viel Spass und gut Schwitz!", taken over as they wrote it, Story 5.7), no emoji or marketing; no temperature claims or "probably warm" wording.
 
 UX-DR51: Heat-state message catalogue — Hot "Ofen läuft. Komm um 18:15." / "The stove's going. Come at 18:15."; cold start "Niemand vor dir: komm zwischen 17:20 und 17:30 und heiz ein." / "Nobody before you: …"; too little time "Nur 15 Minuten zum Einheizen: komm um 17:45. Die Sauna wärmt dann noch auf."; arrival past "Komm so bald wie möglich und heiz ein. Zum Start ist die Sauna noch nicht ganz heiss."; taken "bis 17:00"; limited durations "Nur 60 Min. · …" / "Bis 90 Min. · …"; confirmation badge "Schon heiss um 18:15." / "Kaltstart: komm zwischen … und heiz ein."; with EN equivalents.
 
@@ -275,9 +275,9 @@ UX-DR57: Settings labels, notes and validation copy — Card headings/labels/not
 
 **Emails**
 
-UX-DR58: Email format — `multipart/alternative` with a complete `text/plain` part in the same content and order as HTML; HTML root has `lang`, `Content-Language` header matches the booking language, `<meta name="color-scheme" content="light dark">`; no wrapper background colours, and wherever a colour is set text and background are set together (no dark-on-dark under client inversion); no images or tracking pixels; keybox code as real text in a heading with spaced digits ("Code: 4 7 1 1"); admin contact as `mailto:`, phone as `tel:+41…`; clock times and dates only; signed "Sauna Luegisee".
+UX-DR58: Email format — `multipart/alternative` with a complete `text/plain` part in the same content and order as HTML; HTML root has `lang`, `Content-Language` header matches the booking language, `<meta name="color-scheme" content="light dark">`; no wrapper background colours, and wherever a colour is set text and background are set together (no dark-on-dark under client inversion); no images or tracking pixels; keybox code as real text in a heading with spaced digits ("Code: 4 7 1 1"); admin contact as `mailto:`, phone as `tel:+41…`; clock times and dates only; signed with the operators' two lines (`mail_signature`: "Viel Spass und gut Schwitz!" / "Herzlich, das Lueg i See Sauna-Team").
 
-UX-DR59: Email content and subjects — Confirmation ("Gebucht: Sauna Luegisee, Di 12. Januar, 18:00"; notice, "Ändert sich das, sagen wir dir Bescheid.", keybox date/time, "Absagen: schreib an {admin contact}"); keybox email ("Schlüsselcode für Di 12. Januar, 18:00"; code first, then current notice marked authoritative, then DE/EN instructions from settings); heat change good news ("Gute Nachricht: Sa 16. Januar, 18:30 ist schon heiss"); urgent hot → cold ("Wichtig: Kaltstart Sa 16. Januar, 18:30, komm zwischen 17:50 und 18:00"); later earliest arrival and earlier latest arrival ("Wichtig: neue Ankunftszeit für …") with their key lines; prefilled reply to cancelled guest ("Deine Sauna-Buchung ist gelöscht" + body) — DE and EN, every subject with weekday, date and time.
+UX-DR59: Email content and subjects — Confirmation ("Gebucht: Lueg i See Sauna, Di 12. Januar, 18:00"; notice, "Ändert sich das, sagen wir dir Bescheid.", keybox date/time, the visit information (location and getting there, what to bring, rules outside; never a code), "Absagen: schreib an {admin contact}"); keybox email ("Schlüsselcode für Di 12. Januar, 18:00"; code first, then current notice marked authoritative, then DE/EN instructions from settings); heat change good news ("Gute Nachricht: Sa 16. Januar, 18:30 ist schon heiss"); urgent hot → cold ("Wichtig: Kaltstart Sa 16. Januar, 18:30, komm zwischen 17:50 und 18:00"); later earliest arrival and earlier latest arrival ("Wichtig: neue Ankunftszeit für …") with their key lines; prefilled reply to cancelled guest ("Deine Sauna-Buchung ist gelöscht" + body) — DE and EN, every subject with weekday, date and time.
 
 **State patterns**
 
@@ -361,7 +361,7 @@ Rules: each string must exist in `messages/` in DE and EN and follow the voice r
 
 #### Drafted copy for operator review
 
-"Drafted" names the languages that were drafted; the other language is EXPERIENCE.md or story copy. Everything not listed is EXPERIENCE.md or story copy. The texts that start with `[PLATZHALTER]` are placeholders: everything after the marker is a draft to check (README, "For the operators: filling a slot").
+"Drafted" names the languages that were drafted; the other language is EXPERIENCE.md or story copy. Everything not listed is EXPERIENCE.md or story copy. Since Story 5.7 the note marks a string **from the operators** (the visit information and signature from their confirmation text of 2026-11-15, as taken over on that day) or **draft**. The texts that start with `[PLATZHALTER]` are placeholders: everything after the marker is a draft to check (README, "For the operators: filling a slot").
 
 **Guest pages** (90 keys)
 
@@ -453,7 +453,7 @@ Rules: each string must exist in `messages/` in DE and EN and follow the voice r
 | 1.10 | `skip_to_content` | Zum Inhalt | Skip to content | DE, EN | skip link on pages without start times |
 | 2.2 | `booked_revisit_past` | So stand es bei der Buchung. | This is how it stood when you booked. | DE, EN | confirmation page once the start has come, retro A9 |
 
-**Emails** (18 keys)
+**Emails** (27 keys)
 
 | Story | Key | DE | EN | Drafted | Note |
 | --- | --- | --- | --- | --- | --- |
@@ -464,7 +464,16 @@ Rules: each string must exist in `messages/` in DE and EN and follow the voice r
 | 2.1 | `mail_notice_may_change` | Falls sich das ändert, sagen wir es dir. | If that changes, we'll let you know. | DE, EN | EXPERIENCE has "Ändert sich das, sagen wir dir Bescheid."; the app differs (Epic 2 retro observation) |
 | 2.1 | `mail_keybox` | Den Schlüsselcode schicken wir dir am {at}. | We'll send you the keybox code on {at}. | EN | when the code comes; {at} as in `booked_keybox_at` |
 | 2.1 | `mail_keybox_now` | Der Schlüsselcode folgt gleich in einer eigenen Mail. | The keybox code follows right away in a separate email. | DE, EN | booked past the 24-hour cutoff |
-| 2.1 | `mail_signature` | Bis bald, Sauna Luegisee | See you soon, Sauna Luegisee | DE, EN | end of every email |
+| 5.7 | `mail_confirmation_thanks` | Danke für deine Buchung. Hier ist alles Wichtige für deinen Besuch. | Thanks for booking. Here is everything you need for your visit. | DE, EN | **draft**; confirmation, under the heading. For the operators: it says "alles Wichtige" / "everything you need", but the keybox code follows later in its own email |
+| 5.7 | `mail_location_heading` | Standort und Anreise | Location and getting there | DE, EN | **draft**; confirmation, visit information |
+| 5.7 | `mail_location_address` | Badi Sempach, Seelandstrasse 2, 6204 Sempach | Badi Sempach, Seelandstrasse 2, 6204 Sempach | – | **from the operators** (confirmation text, 2026-11-15) |
+| 5.7 | `mail_location_car` | Mit dem Auto: kostenpflichtige Parkplätze bei Badi und Camping. | By car: paid parking at the lido and the campsite. | EN | DE **from the operators** (2026-11-15), EN **draft** |
+| 5.7 | `mail_location_transit` | Mit dem ÖV: Haltestelle Sempach Stadt Vogelwarte oder Sempach Stadt Seesatz. | By public transport: stop Sempach Stadt Vogelwarte or Sempach Stadt Seesatz. | EN | DE **from the operators** (2026-11-15), EN **draft** |
+| 5.7 | `mail_bring_heading` | Mitnehmen | What to bring | DE, EN | **draft**; confirmation, visit information |
+| 5.7 | `mail_bring_list` | Zwei Badetücher (eines zum Saunieren, eines zum Abtrocknen), Bademantel, Badeschuhe, Badesachen, Getränke und eine Taschenlampe. | Two towels (one to sit on in the sauna, one to dry off), a bathrobe, sandals, swimwear, drinks and a torch. | EN | DE **from the operators** (2026-11-15), EN **draft** |
+| 5.7 | `mail_outside_heading` | Draussen | Outside | DE, EN | **draft**; confirmation, visit information |
+| 5.7 | `mail_outside_rules` | Trag ausserhalb der Sauna immer einen Bademantel, benutz das Kompotoi nur im Notfall und spiel keine Musik ab. | Outside the sauna, always wear a bathrobe, use the compost toilet only in an emergency and play no music. | EN | DE **from the operators** (2026-11-15), EN **draft** |
+| 2.1, 5.7 | `mail_signature` | Viel Spass und gut Schwitz! / Herzlich, das Lueg i See Sauna-Team | Have fun and a good sweat! / Warm regards, the Lueg i See Sauna team | EN | two lines (here separated by "/"), end of every email; DE **from the operators** (2026-11-15), EN **draft** |
 | 2.2 | `mail_keybox_code` | Code: {code} | Code: {code} | DE, EN | first line, the code's characters spaced |
 | 2.2 | `mail_keybox_counts` | Das gilt jetzt | This is what counts now | DE, EN | label line above the notice |
 | 2.2 | `mail_keybox_instructions_heading` | Schlüssel holen und zurückbringen | Getting the key and bringing it back | DE, EN | |
@@ -475,6 +484,8 @@ Rules: each string must exist in `messages/` in DE and EN and follow the voice r
 | 2.3 | `mail_heat_longer_preheat` | Wir heizen jetzt länger vor. | We now pre-heat for longer. | EN | lead, earlier latest arrival |
 | 2.3 | `mail_heat_later_earliest` | Vor dir ist die Sauna länger belegt. | The sauna is booked for longer before you. | DE, EN | lead, later earliest arrival; EXPERIENCE has "Komm bitte erst ab 17:25, vorher ist die Sauna noch besetzt." |
 | 2.3 | `mail_heat_arrival` | Komm zwischen {earliest} und {latest} und heiz ein. | Come between {earliest} and {latest} and light the fire. | EN | |
+
+For the operators, not a message: the draft of the keybox instructions (README, "Keybox instructions: draft for the settings") says "Schlüsselkasten", the app says "Schlüsselbox" (`info_keybox_heading`, `info_keybox_body`, `admin_settings_keybox`). One word should be used in both.
 
 **Admin pages** (115 keys)
 
@@ -667,7 +678,7 @@ The numbers are the ones the stories cite.
 ## Epic List
 
 ### Epic 1: Guests see the calendar and book
-Guests open sauna-luegisee.ch on a phone, see the coming days with hot / cold start and arrival times for every free start time, and book the whole wagon in German or English, in light or dark mode. Includes project scaffold, the pure core, the time module, seeded default settings, and the info, privacy and Impressum pages.
+Guests open buchen.luegiseesauna.ch on a phone, see the coming days with hot / cold start and arrival times for every free start time, and book the whole wagon in German or English, in light or dark mode. Includes project scaffold, the pure core, the time module, seeded default settings, and the info, privacy and Impressum pages.
 **FRs covered:** FR-1, FR-2, FR-3, FR-4, FR-5, FR-6, FR-7, FR-8, FR-9, FR-26, FR-29
 **NFRs mainly addressed:** NFR-1, NFR-2, NFR-3, NFR-8, NFR-10
 
@@ -709,8 +720,8 @@ Admins sign in with the shared password, see bookings by day, create and delete 
 From the first booking an anonymous analytics record is kept; personal data is purged automatically 30 days after the season ends.
 **FRs covered:** FR-28, FR-30
 
-### Epic 5: Sauna Luegisee goes live on sauna-luegisee.ch
-The app runs on its own Infomaniak VPS behind Caddy with HTTPS, is built on the box safely, is backed up nightly to Swiss Backup with a tested restore, is hardened for months of idle time, and opens to guests only after a clean launch readiness check.
+### Epic 5: Lueg i See Sauna goes live on buchen.luegiseesauna.ch
+The app runs on the Infomaniak VPS that also serves the website luegiseesauna.ch, behind one Caddy with HTTPS, is built on the box safely, is backed up nightly to Swiss Backup with a tested restore, is hardened for months of idle time, and opens to guests only after a clean launch readiness check.
 **FRs covered:** none directly (enables all); **NFRs mainly addressed:** NFR-5, NFR-6, NFR-7, NFR-9
 
 ### Epic 6: Operators see the season analytics
@@ -721,12 +732,12 @@ Launch scope (mid-December 2026): Epics 1-5. Epic 6 follows during the season.
 
 ## Epic 1: Guests see the calendar and book
 
-Guests open sauna-luegisee.ch on a phone, see the coming days with hot / cold start and arrival times for every free start time, and book the whole wagon in German or English, in light or dark mode. The epic lays the project scaffold, the page shell, the time module and the pure core (start times, heat state, arrival time, notice), seeds the default settings, and ships the info, privacy and Impressum pages. At the end of the epic a guest can find a time, book it without an account and see the notice they were given; emails follow in Epic 2.
+Guests open buchen.luegiseesauna.ch on a phone, see the coming days with hot / cold start and arrival times for every free start time, and book the whole wagon in German or English, in light or dark mode. The epic lays the project scaffold, the page shell, the time module and the pure core (start times, heat state, arrival time, notice), seeds the default settings, and ships the info, privacy and Impressum pages. At the end of the epic a guest can find a time, book it without an account and see the notice they were given; emails follow in Epic 2.
 
 ### Story 1.1: Project scaffold
 
 As a guest,
-I want sauna-luegisee.ch to be built on a running, testable app that already answers at `/`,
+I want buchen.luegiseesauna.ch to be built on a running, testable app that already answers at `/`,
 So that every page I will use later rests on a base that is checked from the first day.
 
 **Acceptance Criteria:**
@@ -736,7 +747,7 @@ So that every page I will use later rests on a base that is checked from the fir
 **Then** it is created with `sv create` (SvelteKit 3.1.1, Svelte 5.57.3, TypeScript 6.0.3, Vite 8.3.6, `@sveltejs/vite-plugin-svelte` 7.3.1), `sv add paraglide` with `@inlang/paraglide-js` 2.29.3 (locales `de` base and `en`, strategy cookie → preferredLanguage → base locale, no URL prefixes), `@sveltejs/adapter-node` 6.0.1, Drizzle ORM 0.45.4 + drizzle-kit 0.31.11 on better-sqlite3 13.0.3, Vitest 4.1.12 and svelte-check 4.7.8, with the committed lockfile
 **And** the Node version is pinned for development to 26.13.0 (`.nvmrc` and `engines` in `package.json`)
 **And** the source tree follows the Structural Seed: `src/lib/{domain,time,schemas,paraglide,server/{env.ts,db,db/queries,commands,worker,mail}}`, `src/routes/(guest)`, `src/routes/admin`, `messages/de.json`, `messages/en.json`
-**And** imports use `#lib/…` with explicit extensions, `$app/state` (never `$app/stores`), hook types from `@sveltejs/kit/hooks`, and `kit.paths.origin = 'https://sauna-luegisee.ch'` for builds only (in `vite dev` a fixed origin would make SvelteKit's CSRF check reject forms; spec 1.1)
+**And** imports use `#lib/…` with explicit extensions, `$app/state` (never `$app/stores`), hook types from `@sveltejs/kit/hooks`, and `kit.paths.origin = 'https://buchen.luegiseesauna.ch'` for builds only (in `vite dev` a fixed origin would make SvelteKit's CSRF check reject forms; spec 1.1)
 
 **Given** the scaffolded project
 **When** the database connection module is opened
@@ -770,20 +781,20 @@ So that every page I will use later rests on a base that is checked from the fir
 ### Story 1.2: Page shell with DE/EN and light/dark
 
 As a guest,
-I want to open sauna-luegisee.ch and get a calm, readable page in my language and in light or dark mode,
+I want to open buchen.luegiseesauna.ch and get a calm, readable page in my language and in light or dark mode,
 So that I can trust the site and read it on the shore in glare or in the dark.
 
 **Acceptance Criteria:**
 
 **Given** DESIGN.md frontmatter
 **When** the global stylesheet is built
-**Then** every light colour token (background `#F5EEE2`, surface `#FFFCF6`, text `#2B2118`, muted `#665645`, primary `#76461C`, on-primary `#FFFFFF`, hot `#9A4A12`, cold-start `#2F6652`, taken `#6F6152`, error `#B42318`, on-error `#FFFFFF`, focus `#2E5C8A`, line 16 %, line-subtle 8 %, line-strong 55 %, scrim 40 % of text) and every dark twin (background `#1D1712`, surface `#2B231B`, text `#F3EADC`, muted `#BFAE97`, primary `#D9A066`, on-primary `#1D1712`, hot `#EBA265`, cold-start `#8FCBB2`, taken `#9A8B79`, error `#F59B8F`, on-error `#1D1712`, focus `#9CC3EA`, line 18 %, line-subtle 9 %, line-strong 40 %, scrim `#0D0A08` at 60 %) exists as a CSS custom property, and no hex value appears outside the token file
-**And** typography roles (system sans stack, no web fonts; brand 12/500/0.22em uppercase through display 52/200 as listed in UX-DR4; clock times weight ≥ 300 with `tabular-nums`; meaningful text below 16 px at weight 400–500), spacing (4·8·12·16·20·24·28, gutter 24, target-min 44, field-height 48, button-height 54, content-max 560), radius 3 px (0 on the date strip and field underlines, no pills, no shadows) and the border semantics of UX-DR6 are tokens
+**Then** every light colour token (background `#FFF3EB`, surface `#FFFFFF`, text `#173B34`, muted `#4F615C`, primary `#3A5D57`, on-primary `#FFFFFF`, hot `#9A5233`, cold-start `#3A5D57`, taken `#5F6C68`, error `#B42318`, on-error `#FFFFFF`, focus `#173B34`, line 16 %, line-subtle 8 %, line-strong 55 %, scrim 40 % of text) and every dark twin (background `#0F2622`, surface `#173B34`, text `#FFF3EB`, muted `#D8C6BA`, primary `#EECAB6`, on-primary `#173B34`, hot `#E8A07F`, cold-start `#A9CFC6`, taken `#9FB0AB`, error `#F59B8F`, on-error `#0F2622`, focus `#EECAB6`, line 18 %, line-subtle 9 %, line-strong 40 %, scrim `#050D0B` at 60 %) exists as a CSS custom property, and no hex value appears outside the token file
+**And** typography roles (Manrope, self-hosted, with the system sans stack as fallback; brand 12/500/0.22em uppercase through display 52/200 as listed in UX-DR4; clock times weight ≥ 300 with `tabular-nums`; meaningful text below 16 px at weight 400–500), spacing (4·8·12·16·20·24·28, gutter 24, target-min 44, field-height 48, button-height 54, content-max 560), radius 3 px (0 on the date strip and field underlines, no pills, no shadows) and the border semantics of UX-DR6 are tokens
 **And** a contrast check documented in the README shows every text role ≥ 4.5:1 and every control boundary (line-strong) ≥ 3:1 against background and surface in both modes
 
 **Given** any guest page
 **When** it renders
-**Then** the app header shows the brand "SAUNA LUEGISEE" on the left and the language switch then the theme switch on the right, each target 44×44
+**Then** the app header shows the logo and the brand "LUEG I SEE SAUNA" on the left and the language switch then the theme switch on the right, each target 44×44
 **And** the line icon set (flame, snowflake, lock, chevron left/right, check, mail, key, phone, sun, moon, error) exists as 24×24 `currentColor` components with round caps and joins, 17 px / stroke 1.6 in rows and 20 px / stroke 2 elsewhere, always `aria-hidden` and paired with text
 
 **Given** a first visit without a language cookie and a browser preferring English
@@ -812,7 +823,7 @@ So that I can trust the site and read it on the shore in glare or in the dark.
 
 **Given** the home page `/`
 **When** it renders before the calendar exists
-**Then** it has one `h1`, a unique `<title>` ending in "· Sauna Luegisee", a `main` landmark, the header and the footer, and all text comes from `messages/` in DE (informal *du*, Swiss spelling) and EN
+**Then** it has one `h1`, a unique `<title>` ending in "· Lueg i See Sauna", a `main` landmark, the header and the footer, and all text comes from `messages/` in DE (informal *du*, Swiss spelling) and EN
 
 **Given** any interactive element
 **When** it receives keyboard focus
@@ -885,7 +896,7 @@ So that I can pick a time knowing whether the stove will already be going.
 
 **Given** a selectable day
 **When** a guest opens `/` (today) or `/day/{yyyy-mm-dd}`
-**Then** the day is server-rendered with one `h1` ("Heute, 12. Januar" on today, else "Dienstag, 12. Januar", eyebrow and date in one heading) and a unique `<title>` ("Di, 12. Januar · Sauna Luegisee"; EN pattern per "Copy not yet in the UX catalogue")
+**Then** the day is server-rendered with one `h1` ("Heute, 12. Januar" on today, else "Dienstag, 12. Januar", eyebrow and date in one heading) and a unique `<title>` ("Di, 12. Januar · Lueg i See Sauna"; EN pattern per "Copy not yet in the UX catalogue")
 **And** the list shows every offered start time from the Story 1.3 core in time order plus one taken row per booking or block, clipped to operating hours; overlapping ones (a block over a booking) merge into one row, touching ones stay separate (spec 1.4); times in `<time datetime>`, each row on the grid `minmax(76px, max-content) 1fr auto`, padding 16/14, radius 3 px
 **And** hot rows have a 2 px solid hot border, flame and "SCHON HEISS" / "ALREADY HOT" with the notice "Ofen läuft. Komm um 18:15." / "The stove's going. Come at 18:15."; cold-start rows have a 2 px dashed cold-start border, snowflake and "KALTSTART" / "COLD START" (arrival time added in Story 1.6)
 **And** taken rows show a 1 px line border, lock, "BELEGT" / "TAKEN", the start time 18/400 struck through in taken colour, "bis 17:00" / "until 17:00", a 12 px hatch only in the left band, no chevron, not interactive, read as "16:00 bis 17:00, belegt"
@@ -1034,7 +1045,7 @@ So that the wagon is mine without an account or password.
 
 **Given** a free row on the day view
 **When** the guest taps it
-**Then** the whole row is one link to `/book/{date}/{hhmm}` (pressed fill line-subtle), and the form page has the `<title>` "18:00 buchen · Sauna Luegisee"
+**Then** the whole row is one link to `/book/{date}/{hhmm}` (pressed fill line-subtle), and the form page has the `<title>` "18:00 buchen · Lueg i See Sauna"
 **And** the booking summary shows a back link "‹ Di, 12. Januar" (name "Zurück zu Dienstag, 12. Januar", 44 px hit area), the start time in summary-time 44/300 and the state badge (bordered tag, icon + uppercase label, 2 px solid hot / dashed cold start, not interactive) with the row's notice, over a hairline
 
 **Given** the migration for this story
@@ -1138,7 +1149,7 @@ So that I know when to arrive and what happens next.
 **Given** `/booked/{publicId}` after booking 18:00 as a cold start
 **When** it renders
 **Then** it shows the date eyebrow, "Gebucht!" / "Booked!" in display type (the only exclamation), the large state badge (10/14 padding) "Kaltstart: komm zwischen 17:20 und 17:30 und heiz ein." (hot: "Schon heiss um 18:15." / "Already hot at 18:15."), a hairline, the keybox sentence and a details list (`dt` muted / `dd`) Wann, Personen, Absagen ("schreib an" the admin contact address from the setting created by this story, as a `mailto:` link)
-**And** the `<title>` is "Gebucht · Sauna Luegisee"
+**And** the `<title>` is "Gebucht · Lueg i See Sauna"
 **And** too-little-time and arrival-past notices show with their catalogue text, not as errors
 
 **Given** a booking on Tuesday 12 January 18:00 made on Thursday 7 January
@@ -1176,7 +1187,7 @@ So that I can arrive prepared and trust the operators with my details.
 
 **Given** the footer links
 **When** a guest opens `/info`, `/privacy` or `/imprint`
-**Then** the stub pages from Story 1.2 are replaced: each page has the app header, footer, one `h1`, a unique `<title>` ("So funktioniert's · Sauna Luegisee", "Datenschutz · Sauna Luegisee", "Impressum · Sauna Luegisee"; EN titles per "Copy not yet in the UX catalogue") and its content in DE and EN following the language switch
+**Then** the stub pages from Story 1.2 are replaced: each page has the app header, footer, one `h1`, a unique `<title>` ("So funktioniert's · Lueg i See Sauna", "Datenschutz · Lueg i See Sauna", "Impressum · Lueg i See Sauna"; EN titles per "Copy not yet in the UX catalogue") and its content in DE and EN following the language switch
 
 **Given** `/info`
 **When** it renders
@@ -1280,19 +1291,19 @@ So that I have the details in my inbox and know what to do if plans change.
 
 **Given** production env (`NODE_ENV=production`, as decided in Story 1.1)
 **When** the transport is built
-**Then** nodemailer sends over authenticated SMTP to `SMTP_HOST` (`mail.infomaniak.com`), port 587 with STARTTLS, from `MAIL_FROM` on sauna-luegisee.ch with From name "Sauna Luegisee", and `Reply-To` set to the admin contact address setting (Story 1.8) at send time
+**Then** nodemailer sends over authenticated SMTP to `SMTP_HOST` (`mail.infomaniak.com`), port 587 with STARTTLS, from `MAIL_FROM` on luegiseesauna.ch with From name "Lueg i See Sauna", and `Reply-To` set to the admin contact address setting (Story 1.8) at send time
 **And** outside production the transport is a local sink (files or console) and never real SMTP, even if SMTP values are present
 
 **Given** a booking made in English for Tuesday 12 January 18:00, cold start 17:20–17:30
 **When** its confirmation email is rendered
-**Then** subject is "Booked: Sauna Luegisee, Tue 12 January, 18:00" (DE: "Gebucht: Sauna Luegisee, Di 12. Januar, 18:00")
+**Then** subject is "Booked: Lueg i See Sauna, Tue 12 January, 18:00" (DE: "Gebucht: Lueg i See Sauna, Di 12. Januar, 18:00")
 **And** the body gives date, start time, duration, party size, the notice at booking ("Cold start: come between 17:20 and 17:30 and light the fire."), "If that changes, we'll let you know." / "Ändert sich das, sagen wir dir Bescheid.", when the keybox code will arrive ("Mo 11. Januar um 18:00", or that it follows right away when past the cutoff) and how to cancel (write to the admin contact)
 **And** all text comes from the Paraglide catalogue in the booking's stored language; the EN body lines, the past-cutoff variant and the detail labels are listed in "Copy not yet in the UX catalogue"
 
 **Given** any guest email
 **When** it is built
 **Then** it is `multipart/alternative` with a complete `text/plain` part in the same content and order as the HTML; the HTML root has `lang` (`de-CH` or `en`), the `Content-Language` header matches, and `<meta name="color-scheme" content="light dark">` is set
-**And** there are no wrapper background colours, every set colour sets text and background together, no images or tracking pixels, clock times and dates only, admin contact as `mailto:`, signed "Sauna Luegisee"
+**And** there are no wrapper background colours, every set colour sets text and background together, no images or tracking pixels, clock times and dates only, admin contact as `mailto:`, signed with `mail_signature` (Story 5.7)
 
 **Given** a send
 **When** it is logged
@@ -2068,9 +2079,9 @@ So that the operators keep my data no longer than the privacy statement promises
 
 **Covers:** FR-28, FR-29, NFR-8, AD-5, AD-18, AD-20, AD-25
 
-## Epic 5: Sauna Luegisee goes live on sauna-luegisee.ch
+## Epic 5: Lueg i See Sauna goes live on buchen.luegiseesauna.ch
 
-The app runs on its own Infomaniak VPS behind Caddy with HTTPS, is built on the box without endangering the running app, sends authenticated email from sauna-luegisee.ch, is backed up nightly to Swiss Backup with a tested restore that includes the env secrets, and is hardened so it can sit idle for months and come back on its own. A launch readiness check makes sure no setting or operator text is still missing or at its placeholder before guests are let in. No FR is delivered directly; this epic makes Epics 1–4 reachable by real guests and keeps their data safe (NFR-5, NFR-6, NFR-7, NFR-8, NFR-9).
+The app runs on the Infomaniak VPS that also serves the website luegiseesauna.ch, behind one Caddy with HTTPS, is built on the box without endangering the running app, sends authenticated email from luegiseesauna.ch, is backed up nightly to Swiss Backup with a tested restore that includes the env secrets, and is hardened so it can sit idle for months and come back on its own. A launch readiness check makes sure no setting or operator text is still missing or at its placeholder before guests are let in. No FR is delivered directly; this epic makes Epics 1–4 reachable by real guests and keeps their data safe (NFR-5, NFR-6, NFR-7, NFR-8, NFR-9).
 
 ### Story 5.6: Launch groundwork: documents, test fixtures and browser tests (retro P8)
 
@@ -2111,28 +2122,60 @@ So that we launch on documents we can trust and notice a broken booking before a
 
 **Covers:** NFR-1, NFR-10; retro S1–S6, A10, P3, P8, P10
 
+### Story 5.7: The app carries the Lueg i See Sauna brand on buchen.luegiseesauna.ch
+
+As a guest,
+I want the booking app to look and sound like the sauna's website and live next to it,
+So that I recognise the place I book and find my way there.
+
+**Runs before Story 5.1.** Added on 2026-11-29 after the user's decision: the app goes live on `buchen.luegiseesauna.ch`, on the VPS that already serves the website (by IP and without HTTPS until DNS for `luegiseesauna.ch` exists). The content is the local branch `chore/brand-domain-ci` (`9a3aad9`, 2026-11-15), brought up to date.
+
+**Acceptance Criteria:**
+
+**Given** a production build
+**When** it is made
+**Then** `kit.paths.origin` is `https://buchen.luegiseesauna.ch` and the browser-test mode still omits it
+
+**Given** any page or email in German or English
+**When** it renders
+**Then** the name is "Lueg i See Sauna", pages show the logo in the header, the new favicons and the Manrope font from the app's own origin, and nothing is requested from another host
+
+**Given** the styleguide palette in light and dark mode
+**When** the contrast tests run
+**Then** every text role reaches 4.5:1 and every control boundary 3:1, and heat states are still never shown by colour alone
+
+**Given** a confirmation email
+**When** it is sent
+**Then** it also holds the operators' visit information (location, what to bring, rules outside) in the booking's language, and no keybox or gate code
+
+**Given** the planning documents
+**When** the story is done
+**Then** the PRD, the spine, the epics, DESIGN.md and EXPERIENCE.md name the new brand and domain, AD-17 and Story 5.1 describe one VPS and one Caddy for website and app, and Story 5.2 uses `luegiseesauna.ch`
+
+**Covers:** NFR-1, NFR-7, NFR-8, NFR-10, AD-11, AD-17, UX-DR1, UX-DR2, UX-DR3
+
 ### Story 5.1: The app runs on the VPS behind Caddy with HTTPS
 
 As an operator,
-I want the app running on its own VPS at https://sauna-luegisee.ch, built and restarted on the box,
+I want the app running at https://buchen.luegiseesauna.ch, on the VPS that already serves the static website (by IP and without HTTPS until DNS for luegiseesauna.ch exists, then at https://luegiseesauna.ch), built and restarted on the box,
 So that guests can reach the calendar over HTTPS and the app survives builds and reboots without anyone touching it.
 
 **Acceptance Criteria:**
 
-**Given** the domain sauna-luegisee.ch is registered and a dedicated Infomaniak VPS Lite (1 vCPU, 2 GB RAM, 20 GB) is provisioned for this app only
-**When** the operator sets the domain's A record (and AAAA, if IPv6 is used) to the VPS address
-**Then** `sauna-luegisee.ch` resolves to the VPS from public resolvers before Caddy is started
-**And** the host firewall accepts only SSH, 80 and 443 from outside; port 3000 is not reachable from the internet
+**Given** the domain luegiseesauna.ch is registered and the Infomaniak VPS Lite (1 vCPU, 2 GB RAM, 20 GB) already serves the website from `/opt/sauna-luegisee` as its own compose project `sauna-website` (by IP and without HTTPS while the domain has no DNS)
+**When** the operator sets the A records (and AAAA, if IPv6 is used) of `luegiseesauna.ch`, `www` and `buchen` to the VPS address
+**Then** all three names resolve to the VPS from public resolvers before Caddy is started
+**And** the host firewall accepts only SSH, 80 and 443 from outside; port 3000 is never published (no `ports:` on `app`: Docker bypasses the host firewall for published ports) and not reachable from the internet
 
-**Given** the repository's `Dockerfile`, `docker-compose.yml` and `Caddyfile`
-**When** `docker compose up -d --build` runs on the VPS with Docker Compose 5.7.0
-**Then** a `caddy` service (`caddy:2.11.9-alpine`) publishes 80 and 443, obtains a certificate for sauna-luegisee.ch automatically, stores certificate data on a persistent volume, and reverse-proxies to `app:3000` on the internal compose network
+**Given** the repository's `Dockerfile` and `docker-compose.yml` in `/opt/sauna-booking`, and the website's `site/` and `deploy/Caddyfile` in `/opt/sauna-luegisee`
+**When** the `sauna-website` project is stopped and `docker compose up -d --build` runs on the VPS with Docker Compose 5.7.0
+**Then** one `caddy` service (`caddy:2.11.9-alpine`) for website and app, defined in the app's `docker-compose.yml`, publishes 80 and 443, mounts the directories `/opt/sauna-luegisee/deploy` (as `/etc/caddy`) and `/opt/sauna-luegisee/site` (as `/srv/site`) read-only (the `Caddyfile` never as a single file: the website's rsync replaces the file, a single-file mount would keep the old inode, and `caddy reload` would load the old configuration), gets `ACME_EMAIL`, obtains certificates for luegiseesauna.ch, www.luegiseesauna.ch and buchen.luegiseesauna.ch automatically, stores certificate data on a persistent volume, reverse-proxies `buchen.luegiseesauna.ch` to `app:3000` on the internal compose network, and serves the website read-only on the apex (www redirects to it)
 **And** the `app` service runs a multi-stage image on `node:26.13.0-alpine3.24`, installed with `npm ci` from the committed lockfile, running as a non-root user, exposing port 3000 only on the compose network, with the SQLite database on a named volume and a memory limit whose value is pinned in `docker-compose.yml`
 
 **Given** the site is up
-**When** a browser opens `http://sauna-luegisee.ch/` or `https://sauna-luegisee.ch/admin`
+**When** a browser opens `http://buchen.luegiseesauna.ch/` or `https://buchen.luegiseesauna.ch/admin`
 **Then** plain HTTP is redirected to HTTPS and the admin login is only ever served over HTTPS
-**And** the guest calendar loads with a valid certificate and `kit.paths.origin` is `https://sauna-luegisee.ch` (no `ORIGIN` env), so form actions are not rejected as cross-origin
+**And** the guest calendar loads with a valid certificate and `kit.paths.origin` is `https://buchen.luegiseesauna.ch` (no `ORIGIN` env), so form actions are not rejected as cross-origin
 
 **Given** Caddy's default logging
 **When** guests and admins use the site
@@ -2166,21 +2209,21 @@ So that guests can reach the calendar over HTTPS and the app survives builds and
 **When** the operators consider opening it to guests (sharing the link, announcing the season)
 **Then** they do so only after the launch readiness check (Story 5.5) runs clean on the VPS; until then the site is up but not announced
 
-**Covers:** NFR-7, NFR-8, NFR-9, AD-10, AD-11, AD-17, AD-22, Additional Requirements (Deployment, Logging, Before first public deploy: A record, secrets mechanism, memory limit)
+**Covers:** NFR-7, NFR-8, NFR-9, AD-10, AD-11, AD-17, AD-22, Additional Requirements (Deployment, Logging, Before first public deploy: A records, secrets mechanism, memory limit)
 
-### Story 5.2: Emails reach mailboxes from sauna-luegisee.ch
+### Story 5.2: Emails reach mailboxes from luegiseesauna.ch
 
 As a guest,
-I want the confirmation, keybox and heat-change emails to arrive in my inbox from a Sauna Luegisee address,
+I want the confirmation, keybox and heat-change emails to arrive in my inbox from a Lueg i See Sauna address,
 So that I get my keybox code and arrival time instead of finding them in spam or not at all.
 
 **Acceptance Criteria:**
 
-**Given** the operators have chosen the sender address (PRD OQ1, e.g. an address on sauna-luegisee.ch) and recorded the choice in the deploy notes
+**Given** the operators have chosen the sender address (PRD OQ1, e.g. an address on luegiseesauna.ch) and recorded the choice in the deploy notes
 **When** the mailbox for it is set up in Infomaniak Mail Service on the domain
-**Then** the app's `MAIL_FROM` is that address with From name "Sauna Luegisee", and `SMTP_HOST=mail.infomaniak.com`, `SMTP_PORT=587` (STARTTLS) and the SMTP user and password are set through the mechanism from Story 5.1
+**Then** the app's `MAIL_FROM` is that address with From name "Lueg i See Sauna", and `SMTP_HOST=mail.infomaniak.com`, `SMTP_PORT=587` (STARTTLS) and the SMTP user and password are set through the mechanism from Story 5.1
 
-**Given** the DNS zone of sauna-luegisee.ch
+**Given** the DNS zone of luegiseesauna.ch
 **When** the operator publishes the mail records
 **Then** an SPF record authorises Infomaniak's senders and ends in a fail or softfail qualifier, DKIM signing is enabled at Infomaniak with its public key published, and a DMARC record is published for the domain
 **And** a received test message shows `spf=pass`, `dkim=pass` and `dmarc=pass` with the From domain aligned in its `Authentication-Results` header
