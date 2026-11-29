@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-09-2026 19:44
-last_updated: 11-28-2026 22:45
+last_updated: 11-29-2026 14:53
 project: sauna-booking
 project_key: NOKEY
 tracking_system: file-system
@@ -74,7 +74,7 @@ development_status:
   epic-4-retrospective: done
 
   epic-5: in-progress
-  5-6-launch-groundwork-documents-test-fixtures-and-browser-tests: review
+  5-6-launch-groundwork-documents-test-fixtures-and-browser-tests: done
   5-1-the-app-runs-on-the-vps-behind-caddy-with-https: backlog
   5-2-emails-reach-mailboxes-from-sauna-luegisee-ch: backlog
   5-3-nightly-backups-go-to-swiss-backup-with-a-tested-restore: backlog
@@ -152,28 +152,28 @@ action_items:
     action: "A10: Dev fixtures follow DEV_NOW and include a free hot row; share test
       fixtures and env mocks"
     owner: "dev"
-    status: in-progress
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-11-12.md"
   - id: "epic-1-retro-item-11-s1-reconcile-the-architecture-spine-view"
     epic: 1
     action: "S1: Reconcile the architecture spine (view-model layer, clock, ids, /lang
       route, 303 conflict, collapse at >=, admin contact in AD-26)"
     owner: "Manuel"
-    status: in-progress
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-11-12.md"
   - id: "epic-1-retro-item-12-s2-reconcile-epics-md-merged-taken-rows"
     epic: 1
     action: "S2: Reconcile epics.md (merged taken rows, 303 conflict, confirmation
       fields, kit.paths.origin wording)"
     owner: "Manuel"
-    status: in-progress
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-11-12.md"
   - id: "epic-1-retro-item-13-s3-move-the-drafted-copy-from-the-readme"
     epic: 1
     action: "S3: Move the drafted copy from the README into EXPERIENCE.md or the epics
       copy section for operator review"
     owner: "Manuel + operators"
-    status: in-progress
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-11-12.md"
   - id: "epic-1-retro-item-14-p1-check-that-a-story-pr-is-merged-gh-pr"
     epic: 1
@@ -192,7 +192,7 @@ action_items:
     epic: 1
     action: "P3: Decide the browser test layer before the Epic 3 admin UI"
     owner: "Manuel"
-    status: in-progress
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-11-12.md"
   - id: "epic-1-retro-item-17-p4-self-check-specs-for-internal-consist"
     epic: 1
@@ -257,7 +257,7 @@ action_items:
       release every tick, heartbeat rule, held log once, AD-23 transitions, AD-21
       clamp); fix spec 2.2/2.4 hygiene"
     owner: "Manuel"
-    status: in-progress
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-2-retro-2026-11-15.md"
   - id: "epic-2-retro-item-26-p5-add-spec-length-and-internal-consiste"
     epic: 2
@@ -323,7 +323,7 @@ action_items:
       email, AD-21 warning_overdue, result codes, HTTP mapping, admin view-model layer)
       in one pass with S1-S4"
     owner: "Manuel"
-    status: in-progress
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-11-28.md"
   - id: "epic-3-retro-item-35-p6-in-autonomous-runs-the-orchestrator-f"
     epic: 3
@@ -343,7 +343,7 @@ action_items:
     action: "P8: Before Epic 4 run one pass for documentation reconciliation (S1-S5),
       shared test fixtures (A10), and add the browser test layer decided for P3"
     owner: "Manuel"
-    status: in-progress
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-11-28.md"
   - id: "epic-4-retro-item-38-d1-close-the-epic-4-test-gaps-a-later-bl"
     epic: 4
@@ -371,7 +371,7 @@ action_items:
     action: "S6: Reconcile the spine with Epic 4 (AD-5, AD-12, AD-25, secure_delete)
       together with S1-S5"
     owner: "Manuel"
-    status: in-progress
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-11-28.md"
   - id: "epic-4-retro-item-42-p9-in-autonomous-runs-write-each-spec-be"
     epic: 4
