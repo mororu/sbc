@@ -2,7 +2,7 @@
 title: 'Story 5.6: Launch groundwork: documents, test fixtures and browser tests (retro P8)'
 type: 'chore'
 created: '2026-11-28'
-status: 'in-progress'
+status: 'done'
 baseline_commit: '364aba07e2d57044c0acf6c3bb18d2e6e00ef474'
 review_loop_iteration: 0
 context:
@@ -169,3 +169,41 @@ context:
 
 **Commands:**
 - `npm test`, `npm run check`, `npm run lint`, `npm run build`, `npm run test:browser` -- expected: all clean.
+
+## Suggested Review Order
+
+**Browser tests (P3)**
+
+- Entry point: only this mode drops the production origin and changes the folder.
+  [`vite.config.ts:8`](../../vite.config.ts#L8)
+
+- Each test gets its own server, database, sink and password.
+  [`app.ts:95`](../../browser/app.ts#L95)
+
+- Requests to other hosts are blocked and fail the test.
+  [`test.ts:21`](../../browser/test.ts#L21)
+
+- A guest books in DE and EN.
+  [`guest.spec.ts:39`](../../browser/guest.spec.ts#L39)
+
+- Delete dialog and call list, with focus.
+  [`admin.spec.ts:6`](../../browser/admin.spec.ts#L6)
+
+- Origin and folder per mode are pinned.
+  [`vite-config.test.ts:46`](../../scripts/vite-config.test.ts#L46)
+
+**Fixtures (A10)**
+
+- "Now" follows `DEV_NOW`, parsed by the app.
+  [`dev-fixtures.ts:29`](../../scripts/dev-fixtures.ts#L29)
+
+- One booking insert for the tests.
+  [`rows.ts:30`](../../src/lib/server/test/rows.ts#L30)
+
+**Documents (S1–S6)**
+
+- Layer table and what lint does not enforce.
+  [`ARCHITECTURE-SPINE.md:93`](../../_bmad-output/planning-artifacts/architecture/architecture-sauna-booking-2026-11-08/ARCHITECTURE-SPINE.md#L93)
+
+- One copy list, with keys.
+  [`epics.md:356`](../../_bmad-output/planning-artifacts/epics.md#L356)
