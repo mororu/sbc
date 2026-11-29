@@ -1,0 +1,21 @@
+# Nothing secret and nothing local reaches the image (Story 5.1).
+.env*
+data
+_bmad*
+.git
+node_modules
+build*
+browser
+
+# Not needed for the build.
+.claude
+.agents
+.svelte-kit
+.vscode
+.DS_Store
+deploy
+README.md
+Dockerfile
+docker-compose.yml
+# Generated; the build makes its own.
+src/lib/paraglide

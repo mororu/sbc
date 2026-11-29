@@ -1,0 +1,21 @@
+# Only for `npm run deploy:check`: the production Caddyfile's sites (../Sauna-Luegisee/deploy) with
+# certificates from Caddy's own local authority, so nothing is asked from Let's Encrypt.
+{
+	email {$ACME_EMAIL}
+	local_certs
+	skip_install_trust
+}
+
+www.luegiseesauna.ch {
+	redir https://luegiseesauna.ch{uri} permanent
+}
+
+luegiseesauna.ch {
+	root * /srv/site
+	file_server
+}
+
+buchen.luegiseesauna.ch {
+	encode zstd gzip
+	reverse_proxy app:3000
+}
