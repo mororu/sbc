@@ -11,6 +11,7 @@ import { renderHeatChange, type HeatChangeInput } from './heat-change.ts';
 import { renderKeybox, spacedCode, type KeyboxInput } from './keybox.ts';
 import { escapeHtml, renderEmail } from './layout.ts';
 import { classifySendError, createMailer, responseCodeOf, sinkDir } from './transport.ts';
+import { TEST_ENV } from '#lib/server/test/env.ts';
 
 /** Tue 12 Jan 2027 18:00, cold start 17:20–17:30, booked on Sun 10 Jan. */
 const COLD_1800_JSON = '{"heat":"cold","earliest":"2027-01-12T16:20:00Z","latest":"2027-01-12T16:30:00Z"}';
@@ -454,12 +455,8 @@ describe('the sink transport', () => {
 	afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 	const env = (over: Partial<Env> = {}): Env => ({
-		production: false,
+		...TEST_ENV,
 		databasePath: join(dir, 'app.sqlite'),
-		guestKeySecret: 'dev-only-x',
-		mailTransport: 'sink',
-		smtp: null,
-		devNow: null,
 		...over
 	});
 

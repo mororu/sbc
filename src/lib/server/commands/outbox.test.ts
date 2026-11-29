@@ -2,15 +2,9 @@
 // on a temp-file database (season 9 Jan – 30 Apr 2027); `now` is explicit everywhere. Each booking
 // also gets a keybox row; with the keybox settings empty (the migrated state) it is held, so the
 // Story 2.1 tests see only the confirmation rows being claimed.
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import type Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { callList, KIND_ORDER, OUTBOX_STATE_LIST, sendProblems, workerHealth, type Notice } from '#lib/domain/index.ts';
 import { addMinutes, toInstant } from '#lib/time/index.ts';
-import { createDb, openDatabase, type Db } from '../db/index.ts';
-import { applyMigrations, MIGRATIONS_FOLDER } from '../db/migrate.ts';
 import { getHeartbeat, getHeldKeyboxRows, getSendData, getSendProblemRows } from '../db/queries/index.ts';
 import { OUTBOX_KINDS, OUTBOX_STATES } from '../db/schema.ts';
 import { randomId } from '../ids.ts';
@@ -25,6 +19,8 @@ import {
 	SENDABLE_KINDS
 } from './outbox.ts';
 import { enqueueHeatChanges } from './heat-change.ts';
+import { fileDb, removeFileDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { insertBlockRow } from '#lib/server/test/rows.ts';
 
 const DAY = '2027-01-12';
 /** 09:00 in Zurich. */
@@ -35,19 +31,15 @@ const at = (hhmm: string, date = DAY) => {
 };
 
 let dir: string;
-let sqlite: Database.Database;
+let sqlite: Sqlite;
 let db: Db;
 
 beforeEach(() => {
-	dir = mkdtempSync(join(tmpdir(), 'sauna-outbox-'));
-	sqlite = openDatabase(join(dir, 'app.sqlite'));
-	db = createDb(sqlite);
-	applyMigrations(db, MIGRATIONS_FOLDER);
+	({ dir, sqlite, db } = fileDb('sauna-outbox-'));
 });
 
 afterEach(() => {
-	sqlite.close();
-	rmSync(dir, { recursive: true, force: true });
+	removeFileDb({ dir, sqlite });
 });
 
 const COLD_1800: Notice = { heat: 'cold', earliest: '2027-01-12T16:20:00Z', latest: '2027-01-12T16:30:00Z' };
@@ -523,9 +515,7 @@ describe('the keybox row (Story 2.2)', () => {
 		const id = bookEarly();
 		drainConfirmations();
 		// A block ending at 17:25 moves the earliest arrival: the notice now differs from the one at booking.
-		sqlite
-			.prepare("insert into block (start_at, end_at, reason) values ('2027-01-12T15:00:00Z', '2027-01-12T16:25:00Z', 'cleaning')")
-			.run();
+		insertBlockRow(sqlite, '2027-01-12T15:00:00Z', '2027-01-12T16:25:00Z');
 		setKeybox('  4711 ');
 		const current = '{"heat":"cold","earliest":"2027-01-12T16:25:00Z","latest":"2027-01-12T16:30:00Z"}';
 		const claimed = claimKeybox(CUTOFF);
@@ -663,9 +653,7 @@ describe('the keybox row (Story 2.2)', () => {
 	it('writes the last-told notice from the snapshot when accepted', () => {
 		const id = bookEarly();
 		drainConfirmations();
-		sqlite
-			.prepare("insert into block (start_at, end_at, reason) values ('2027-01-12T15:00:00Z', '2027-01-12T16:25:00Z', 'cleaning')")
-			.run();
+		insertBlockRow(sqlite, '2027-01-12T15:00:00Z', '2027-01-12T16:25:00Z');
 		const claimed = claimKeybox(CUTOFF);
 		// A change after the claim is not what was sent: the snapshot is written, never a recomputed notice.
 		sqlite.prepare('delete from block').run();
@@ -684,9 +672,7 @@ describe('the keybox row (Story 2.2)', () => {
 	it.each(['refused', 'transient_failure'] as const)('leaves the last-told notice unchanged when %s', (outcome) => {
 		const id = bookEarly();
 		drainConfirmations();
-		sqlite
-			.prepare("insert into block (start_at, end_at, reason) values ('2027-01-12T15:00:00Z', '2027-01-12T16:25:00Z', 'cleaning')")
-			.run();
+		insertBlockRow(sqlite, '2027-01-12T15:00:00Z', '2027-01-12T16:25:00Z');
 		claimKeybox(CUTOFF);
 		expect(recordSendOutcome(id, outcome, 'smtp 550', { now: CUTOFF, db }).ok).toBe(true);
 		expect(row(id).state).toBe(outcome);
@@ -709,9 +695,7 @@ describe('the keybox row (Story 2.2)', () => {
 	it('writes only the row for an accepted send of a booking deleted since the claim', () => {
 		const id = bookEarly();
 		drainConfirmations();
-		sqlite
-			.prepare("insert into block (start_at, end_at, reason) values ('2027-01-12T15:00:00Z', '2027-01-12T16:25:00Z', 'cleaning')")
-			.run();
+		insertBlockRow(sqlite, '2027-01-12T15:00:00Z', '2027-01-12T16:25:00Z');
 		claimKeybox(CUTOFF);
 		sqlite.prepare("update booking set deleted_at = '2027-01-11T17:00:02Z'").run();
 		expect(recordSendOutcome(id, 'accepted', null, { now: '2027-01-11T17:00:05Z', db }).code).toBe('accepted');
@@ -897,7 +881,7 @@ describe('the heat-change row (Story 2.3)', () => {
 		drainConfirmations();
 		claimDueRow({ now: SETTLED, db });
 		// A change after the claim is not what was sent.
-		sqlite.prepare("insert into block (start_at, end_at, reason) values (?, ?, 'cleaning')").run(at('17:30', SAT), at('17:50', SAT));
+		insertBlockRow(sqlite, at('17:30', SAT), at('17:50', SAT));
 		expect(recordSendOutcome(heat, 'accepted', null, { now: SETTLED, db })).toEqual({ ok: true, code: 'accepted' });
 		expect(lastToldOf(target)).toBe(collapsed1800);
 	});
@@ -963,7 +947,7 @@ describe('the heat-change row (Story 2.3)', () => {
 		drainConfirmations();
 		claimDueRow({ now: SETTLED, db });
 		// A block during the send moves the earliest arrival again: the helper inserts a new open row.
-		sqlite.prepare("insert into block (start_at, end_at, reason) values (?, ?, 'cleaning')").run(at('17:30', SAT), at('17:50', SAT));
+		insertBlockRow(sqlite, at('17:30', SAT), at('17:50', SAT));
 		db.$client.transaction(() => enqueueHeatChanges([target], { now: SETTLED, db })).immediate();
 		const newer = heatOf(target);
 		expect(newer).not.toBe(heat);
@@ -973,7 +957,7 @@ describe('the heat-change row (Story 2.3)', () => {
 
 		// The newer row is claimed, goes stale, and a third change arrives meanwhile.
 		expect(claimDueRow({ now: '2027-01-07T10:20:00Z', db })).toMatchObject({ ok: true, row: { id: newer } });
-		sqlite.prepare("insert into block (start_at, end_at, reason) values (?, ?, 'cleaning')").run(at('17:30', SAT), at('17:52', SAT));
+		insertBlockRow(sqlite, at('17:30', SAT), at('17:52', SAT));
 		db.$client.transaction(() => enqueueHeatChanges([target], { now: '2027-01-07T10:21:00Z', db })).immediate();
 		const third = heatOf(target);
 		expect(releaseStaleClaims({ now: '2027-01-07T10:30:00Z', db })).toMatchObject({ released: 0, superseded: 1 });
@@ -985,7 +969,7 @@ describe('the heat-change row (Story 2.3)', () => {
 		const { target, heat } = collapsedExample();
 		drainConfirmations();
 		claimDueRow({ now: SETTLED, db });
-		sqlite.prepare("insert into block (start_at, end_at, reason) values (?, ?, 'cleaning')").run(at('17:30', SAT), at('17:50', SAT));
+		insertBlockRow(sqlite, at('17:30', SAT), at('17:50', SAT));
 		db.$client.transaction(() => enqueueHeatChanges([target], { now: SETTLED, db })).immediate();
 		const newer = heatOf(target);
 		expect(claimDueRow({ now: '2027-01-07T10:20:00Z', db })).toMatchObject({ ok: true, row: { id: newer } });

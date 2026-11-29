@@ -7,7 +7,7 @@ paradigm: 'functional core, imperative shell + transactional outbox'
 scope: 'Sauna Luegisee booking calendar v1: public guest booking, guest emails, admin portal, analytics record, retention, deployment on one Infomaniak VPS'
 status: final
 created: '2026-11-08'
-updated: '2026-11-08'
+updated: '2026-11-28'
 binds: [FR-1, FR-2, FR-3, FR-4, FR-5, FR-6, FR-7, FR-8, FR-9, FR-10, FR-11, FR-12, FR-13, FR-14, FR-15, FR-16, FR-17, FR-18, FR-19, FR-20, FR-21, FR-22, FR-23, FR-24, FR-25, FR-26, FR-27, FR-28, FR-29, FR-30, FR-31, NFR-1, NFR-2, NFR-3, NFR-4, NFR-5, NFR-6, NFR-7, NFR-8, NFR-9, NFR-10]
 sources:
   - ../../prds/prd-sauna-booking-2026-11-08/prd.md
@@ -30,12 +30,19 @@ PRD Glossary terms (start time, booking, block, changeover, back to back, heat s
 | Pure core | `src/lib/domain` | `src/lib/time` only. No DB, mail, clock, env, I/O |
 | Time | `src/lib/time` | Nothing. Pure Europe/Zurich wall-clock logic |
 | Shared validation | `src/lib/schemas` | Nothing. Imported by client and server |
-| Commands (shell) | `src/lib/server/commands` | domain, time, schemas, db |
-| Persistence | `src/lib/server/db` (`db/queries` = reads) | `env.ts` only |
-| Worker (shell) | `src/lib/server/worker` | domain, time, commands, `db/queries`, mail |
-| Mail | `src/lib/server/mail` | i18n, time (display formatting only), `env.ts`, SMTP transport |
-| Routes (shell) | `src/routes` | commands (writes), `db/queries` (reads), domain, time (display formatting only), schemas, i18n |
-| i18n | `messages/`, generated `src/lib/paraglide` | Nothing |
+| Commands (shell) | `src/lib/server/commands` | domain, time, schemas, db, `db/queries`, server services (`clock`, `ids`, `password`, `guest-key`; `snapshot-analytics` alone also `env.ts`) |
+| Persistence | `src/lib/server/db` (`db/queries` = reads) | `env.ts`; `db/queries` also domain and time |
+| View models (shell) | `src/lib/server/*-view.ts` (guest: day, book, booked; admin: admin, admin-day, reply, impact, block, call, settings) with their copy and URL helpers `notice-text.ts`, `guest-urls.ts`, `display-name.ts` | domain, time, schemas, `db/queries`, i18n, `clock`, `ids`, the client-safe `mailto.ts` and `admin-nav.ts`, each other. They build the pre-formatted data a page shows; no writes |
+| Action helpers (shell) | `src/lib/server/reply-action.ts`, `call-action.ts` (form actions shared by admin pages) | commands, `db/queries`, admin view models, `clock`, `@sveltejs/kit` |
+| Server services | `src/lib/server/clock.ts` (the one clock read), `ids.ts` (public ids, submit tokens), `env.ts` with `env-parse.ts`, `guest-key.ts`, `password.ts`, `admin-auth.ts` | `clock`: `env.ts` and types of time; `ids`: schemas; `admin-auth`: commands (the session lifetime); the others only Node and argon2 |
+| Worker (shell) | `src/lib/server/worker` | domain, time, commands, `db/queries`, mail, `clock`, `env.ts` |
+| Mail | `src/lib/server/mail` | domain, time, i18n, `notice-text.ts`, `src/lib/mailto.ts`, types of `env.ts`, SMTP transport. Never `db`, commands or a view model |
+| Server hooks (shell) | `src/hooks.server.ts` (admin guard, locale, boot) | commands, worker (start), `db/migrate.ts` (boot, the one db exception), `admin-auth`, i18n, SvelteKit |
+| Routes (shell) | `src/routes`, including `/lang/[locale]` (sets the language cookie, returns to a same-origin path) | commands (writes), view models, action helpers, `db/queries` (reads), domain, schemas, i18n, server services, components and client helpers |
+| Client helpers | `src/lib/components`, `src/lib/content`, `src/lib/*.ts` (`day-nav`, `admin-nav`, `mailto`, the `*-outcome.ts` result mappers) | schemas, i18n, each other, and **types only** from `src/lib/server`. Never time (no Temporal in the browser) |
+| i18n | `messages/`, generated `src/lib/paraglide`, `src/lib/i18n` | Nothing |
+
+Lint (`eslint.config.js`) enforces the pure core, time, schemas, the db connection and the env rows; the build guard (`scripts/client-time-guard.ts`) keeps time out of the client. The other rows are the as-built rule without a lint check; retro items B4 and C6 track adding one (mail, worker-only and admin reads). Known rules still computed outside the core (retro B5, C7): the outbox policy in `commands/outbox.ts`, `unavailableNote` in `book-view.ts`, "in season", "started" and season overlap in several places, and the pre-heat stale token.
 
 ```mermaid
 flowchart TD
@@ -49,25 +56,35 @@ flowchart TD
   time["src/lib/time<br/>(pure)"]
   schemas["src/lib/schemas"]
   i18n["src/lib/paraglide"]
+  views["src/lib/server/*-view.ts<br/>(view models, copy helpers)"]
 
   routes --> commands
+  routes --> views
   routes --> domain
   routes --> schemas
   routes --> i18n
   routes --> queries
-  routes -->|display only| time
+  views --> queries
+  views --> domain
+  views --> time
+  views --> schemas
+  views --> i18n
   commands --> domain
   commands --> time
   commands --> schemas
   commands --> db
+  commands --> queries
   worker --> commands
   worker --> domain
   worker --> time
   worker --> queries
   worker --> mail
+  mail --> domain
   mail --> i18n
-  mail -->|display only| time
+  mail --> time
   queries --> db
+  queries --> domain
+  queries --> time
   domain --> time
 ```
 
@@ -77,7 +94,7 @@ flowchart TD
 
 - **Binds:** FR-1, FR-2, FR-3, FR-4, FR-6, FR-7, FR-12, FR-13, FR-17, FR-18, FR-19, FR-20, FR-21, FR-25, FR-30
 - **Prevents:** Heat state, start times, arrival time, notice, affected booking, heat change or its urgency computed differently in a route, a command, the worker or an email.
-- **Rule:** `src/lib/domain` exposes pure functions over `(bookings, blocks, settings, outbox rows, now)`: offered start times with durations (all three kinds, clipped to current operating hours, season and horizon), heat state, arrival time, notice (AD-24), affected booking, `noticeEquals`, `classifyHeatChange(lastTold, current) → none | urgent | good_news` (urgent: hot → cold start, later earliest arrival, earlier latest arrival; good_news: cold start → hot), conflicts, keybox phase (AD-6), call-list membership (AD-21), and the out-of-hours/out-of-season flag for existing bookings (derived, never stored; such bookings still count for conflicts and heat state). `now` is always a parameter. The current heat state is never stored for a future booking (stored notices record what was told, AD-7); it is persisted only in the analytics record (AD-12). No other module reimplements any Glossary rule. The layer table is enforced by an ESLint `no-restricted-imports` rule (or equivalent) set up at scaffold, including a ban on `Date.now`, `new Date()` and env access in `src/lib/domain` and `src/lib/time`.
+- **Rule:** `src/lib/domain` exposes pure functions over `(bookings, blocks, settings, outbox rows, now)`: offered start times with durations (all three kinds, clipped to current operating hours, season and horizon), heat state, arrival time, notice (AD-24), affected booking, `noticeEquals`, `classifyHeatChange(lastTold, current) → none | urgent | good_news` (urgent: hot → cold start, later earliest arrival, earlier latest arrival; good_news: cold start → hot), conflicts, keybox phase (AD-6), call-list membership (AD-21), and the out-of-hours/out-of-season flag for existing bookings (derived, never stored; such bookings still count for conflicts and heat state). `now` is always a parameter. The current heat state is never stored for a future booking (stored notices record what was told, AD-7); it is persisted only in the analytics record (AD-12). No other module reimplements any Glossary rule. The pure-core, time, schemas, db and env rows of the layer table are enforced by ESLint (`no-restricted-imports`, set up at scaffold; the other rows have no lint check yet, see below the table), including a ban on `Date.now`, `new Date()` and env access in `src/lib/domain` and `src/lib/time`.
 
 ### AD-2 — One command layer for every mutation [ADOPTED]
 
@@ -89,7 +106,7 @@ flowchart TD
 
 - **Binds:** FR-5, FR-6, FR-7, FR-17, FR-18, FR-21
 - **Prevents:** Two concurrent bookings both succeeding; a block overlapping a booking created a moment earlier; a stale "mark called"; a retried submit reported as a conflict or creating a second booking.
-- **Rule:** Each command runs in one `BEGIN IMMEDIATE` SQLite transaction. Checks run inside it against freshly read state: the requested start time and duration are in the core's offered start times (AD-8), block overlap, block inside the changeover between two back-to-back bookings, no block or deletion for time already passed, and displayed notice unchanged for mark called. Of two conflicting requests exactly one succeeds; the other returns a conflict result. Each booking form render carries a random submit token (at least 128 bits) stored on the booking with a unique constraint; a submit whose token already exists returns `{ ok: true }` with the existing booking's public id, never `conflict`. The booking form also posts its displayed notice token; if the notice changed since display, the booking is still made and the confirmation flags the change (EXPERIENCE "Das hat sich gerade geändert").
+- **Rule:** Each command runs in one `BEGIN IMMEDIATE` SQLite transaction. Checks run inside it against freshly read state: the requested start time and duration are in the core's offered start times (AD-8), block overlap, block inside the changeover between two back-to-back bookings, no block or deletion for time already passed, and displayed notice unchanged for mark called. Of two conflicting requests exactly one succeeds; the other returns a conflict result. Each booking form render carries a random submit token (at least 128 bits) stored on the booking with a unique constraint; a submit whose token already exists returns `{ ok: true }` with the existing booking's public id, never `conflict`, as long as that booking is live; once an admin has deleted it the submit gets `conflict` and the token never books again (decided in spec 3.3, retro A8). The booking form also posts its displayed notice token; if the notice changed since display, the booking is still made and the confirmation flags the change (EXPERIENCE "Das hat sich gerade geändert").
 
 ### AD-4 — Transactional outbox for all guest email [ADOPTED]
 
@@ -101,13 +118,13 @@ flowchart TD
 
 - **Binds:** FR-11, FR-12, FR-28, FR-30, NFR-4, NFR-9
 - **Prevents:** Two SQLite writers; duplicate sends from overlapping ticks or two schedulers; missed sends after downtime; a dead worker going unnoticed.
-- **Rule:** A loop started once at server boot (`src/hooks.server.ts` init, guarded by a module-level singleton so dev HMR never starts a second one) ticks about every minute. One tick at a time: the next tick is scheduled only after the current one finishes. A tick drains due outbox rows ordered by due time, then kind (`confirmation`, `keybox`, `heat_change`), then runs the scheduled jobs (AD-12, AD-25), then records a heartbeat through a command. Each tick catches and logs its own errors; the loop never exits. The admin home shows a warning when the last heartbeat is older than 5 minutes. Exactly one app instance ever runs against the database; no horizontal scaling, no separate worker container, no external scheduler endpoint. Every tick is idempotent and catches up on anything due during downtime. SMTP sends happen outside any write transaction (AD-23).
+- **Rule:** A loop started once at server boot (`src/hooks.server.ts` init, guarded by a module-level singleton so dev HMR never starts a second one) ticks about every minute. One tick at a time: the next tick is scheduled only after the current one finishes. A tick drains due outbox rows ordered by due time, then kind (`confirmation`, `keybox`, `heat_change`), then runs the scheduled jobs (AD-12, AD-25), then, only if the drain did not throw, records a heartbeat through a command (specs 2.1 and 2.5). The jobs run also when the drain failed or no mailer could be created; each catches and logs its own error, and a failed job leaves the heartbeat alone, because the heartbeat is about mail (specs 4.1, 4.2; showing job failures to the admins is retro D3). Each tick catches and logs its own errors; the loop never exits. The heartbeat row also holds `failing_since`: the first transient send failure since the last accepted send, cleared by an accepted send or once no row is retrying (Story 2.5). The admin home shows a warning when the last heartbeat is 5 minutes old or sending has been failing for 15 minutes. Exactly one app instance ever runs against the database; no horizontal scaling, no separate worker container, no external scheduler endpoint. Every tick is idempotent and catches up on anything due during downtime. SMTP sends happen outside any write transaction (AD-23).
 
 ### AD-6 — Heat-change emails: settle, recheck, stop at the keybox phase [ADOPTED]
 
 - **Binds:** FR-11, FR-12, FR-13, FR-14, FR-18, FR-20, FR-21, NFR-4
 - **Prevents:** Flapping emails; emails for changes already reverted; a heat-change email contradicting the keybox email; a booking that is on both the email path and the call list, or on neither.
-- **Rule:** Every command recomputes the notice of the bookings it can affect: the affected booking for booking or block create/delete; all future non-deleted bookings for a pre-heat window change (the same set the FR-20 preview counts). For each one with a heat change against its last-told notice it upserts exactly one open (`pending` or `transient_failure`) `heat_change` row per booking, due now + settle delay (10 min); an existing open row is reset to `pending` with the new due time (debounce). When claiming, the worker rechecks against the last-told notice: equal → `cancelled`. A booking is in the **keybox phase** once its keybox row is terminal (`accepted`, `refused`, `expired`). Once its keybox row is `in_flight` or terminal, its open `heat_change` rows are cancelled and none are upserted; the keybox snapshot carries the current notice. In the keybox phase, heat changes go to the call list (AD-21), never to email. The keybox email is sent late up to the start time and expires after it.
+- **Rule:** Every command recomputes the notice of the bookings it can affect: the affected booking for booking or block create/delete; all future non-deleted bookings for a pre-heat window change (the same set the FR-20 preview counts). For each one with a heat change against its last-told notice it upserts exactly one open (`pending` or `transient_failure`) `heat_change` row per booking, due now + settle delay (10 min); an existing open row is reset to `pending` with the new due time (debounce). When claiming, the worker rechecks against the last-told notice: equal → `cancelled`. A booking is in the **keybox phase** once its keybox row is terminal (`accepted`, `refused`, `expired`). Once its keybox row is `in_flight`, retrying (`transient_failure`, Story 2.5) or terminal, its open `heat_change` rows are cancelled and none are upserted; the keybox snapshot carries the current notice, frozen again at every retry. A keybox row that goes back to `pending` because a setting is missing (held, AD-23) lets heat changes through again, and they are enqueued in the same transaction. In the keybox phase, heat changes go to the call list (AD-21), never to email. The keybox email is sent late up to the start time and expires after it.
 
 ### AD-7 — Last-told notice ownership [ADOPTED]
 
@@ -143,7 +160,7 @@ flowchart TD
 
 - **Binds:** FR-22, FR-23, FR-24, FR-25, FR-30
 - **Prevents:** Analytics drifting when settings change; analytics lost with the purge; hours shifted by UTC grouping; duplicate records after catch-up.
-- **Rule:** At each non-deleted booking's start time the worker writes an analytics booking record (unique on booking id): `season_id`, Zurich-local date, start `hhmm`, weekday and ISO week computed by `src/lib/time`, duration, party size, heat state, recorded changeover, and the AD-22 guest key. Once a day has passed, the worker writes an analytics day record (unique on date, with `season_id`) using the settings in force at snapshot time: operating hours, blocks, and free start times of the first or second kind that passed unbooked with their heat state. Accepted limitation: a catch-up after downtime may use settings changed in the meantime. Analytics tables hold no name, email or mobile and are never purged. Bookings deleted before their start time never get an analytics record. Analytics views (FR-22..FR-25) read only analytics tables and group only on the stored local columns.
+- **Rule:** At each non-deleted booking's start time the worker writes an analytics booking record (unique on booking id): `season_id`, Zurich-local date, start `hhmm`, weekday and ISO week computed by `src/lib/time`, duration, party size, heat state, recorded changeover, `start_kind` (1 full or half hour, 2 exactly its recorded changeover after another booking, 3 otherwise; computed by the core) and the AD-22 guest key, which is NULL only when the email was already erased at snapshot time. Once a season day has passed, the worker writes an analytics day record (unique on date, with `season_id`) using the settings in force at snapshot time: operating hours, blocks (clipped to the day, with reason), and free start times of the first or second kind that passed unbooked with their heat state; blocks and unbooked times are JSON columns of Zurich clock times (`"18:00"`, `"24:00"` at the day's end), so the views need no time-zone conversion. A day outside every season gets no day record, also when a booking lies there after its season was shortened (spec 4.1). Accepted limitation: a catch-up after downtime may use settings changed in the meantime. Analytics tables hold no name, email or mobile and are never purged. Bookings deleted before their start time never get an analytics record. Analytics views (FR-22..FR-25) read only analytics tables and group only on the stored local columns.
 
 ### AD-13 — Public ids are unguessable [ADOPTED]
 
@@ -173,7 +190,7 @@ flowchart TD
 
 - **Binds:** NFR-7, NFR-8, NFR-9
 - **Prevents:** A build OOM-killing the live app; an exposed app port; manual steps after a reboot; irreproducible builds.
-- **Rule:** One Infomaniak VPS Lite for this app only. Docker Compose runs `caddy` (`caddy:2.11.9-alpine`, publishes 80/443, automatic HTTPS for sauna-luegisee.ch, cert data on a persistent volume, access logs disabled) and `app` (multi-stage image on `node:26.13.0-alpine3.24`, `npm ci` from the committed lockfile, non-root, port 3000 on the internal compose network only, SQLite on a named volume, memory-limited). Images are built on the VPS; the host has a 2 GB swapfile. Both services restart automatically after a reboot. The app reads the client address only from Caddy's forwarded header (`ADDRESS_HEADER=x-forwarded-for`, `XFF_DEPTH=1`); the origin is `kit.paths.origin = 'https://sauna-luegisee.ch'` in `svelte.config.js`.
+- **Rule:** One Infomaniak VPS Lite for this app only. Docker Compose runs `caddy` (`caddy:2.11.9-alpine`, publishes 80/443, automatic HTTPS for sauna-luegisee.ch, cert data on a persistent volume, access logs disabled) and `app` (multi-stage image on `node:26.13.0-alpine3.24`, `npm ci` from the committed lockfile, non-root, port 3000 on the internal compose network only, SQLite on a named volume, memory-limited). Images are built on the VPS; the host has a 2 GB swapfile. Both services restart automatically after a reboot. The app reads the client address only from Caddy's forwarded header (`ADDRESS_HEADER=x-forwarded-for`, `XFF_DEPTH=1`); the origin is `kit.paths.origin = 'https://sauna-luegisee.ch'`, set in `vite.config.ts` for builds only (in `vite dev` a fixed origin would make the CSRF check reject forms; the browser-test build leaves it out too, Story 5.6).
 
 ### AD-18 — Backups and secrets leave the box [ADOPTED]
 
@@ -185,19 +202,19 @@ flowchart TD
 
 - **Binds:** FR-1, FR-2, FR-3, FR-4, FR-6, FR-12, FR-13, FR-17, FR-19, FR-21, NFR-3
 - **Prevents:** Glossary rules regressing silently.
-- **Rule:** Every exported function of `src/lib/domain` and `src/lib/time` has unit tests, including the PRD and UX worked examples (Lena, Jonas, Tom), the 28 March 2027 DST switch, a changeover raised from 15 to 30 minutes next to an existing booking, the collapsed arrival range, `classifyHeatChange` for every direction, and keybox-phase transitions. Tests call the core with an explicit `now`; no DB or mail mocks are needed.
+- **Rule:** Every exported function of `src/lib/domain` and `src/lib/time` has unit tests, including the PRD and UX worked examples (Lena, Jonas, Tom), the 28 March 2027 DST switch, a changeover raised from 15 to 30 minutes next to an existing booking, the collapsed arrival range, `classifyHeatChange` for every direction, and keybox-phase transitions. Tests call the core with an explicit `now`; no DB or mail mocks are needed. The AD-23 row transitions live in the commands, so they are tested there on a temporary database (`commands/outbox.test.ts`), not as core unit tests.
 
 ### AD-20 — Deleted bookings are soft-deleted [ADOPTED]
 
 - **Binds:** FR-18, FR-28, FR-30, FR-31
 - **Prevents:** Personal data in two places; a deleted booking still counting for conflicts, heat state, call list or analytics.
-- **Rule:** Deleting a booking sets `deleted_at`; the row is never removed. Every query and every core input excludes deleted bookings, except the FR-31 reply reminder, which is `deleted_at IS NOT NULL AND reply_done_at IS NULL AND email IS NOT NULL` on the booking itself; only the mark-reminder-done command writes `reply_done_at`. Contact data exists only on `booking`, in nullable columns; the purge (AD-25) sets them to NULL, which also removes any open reminder.
+- **Rule:** Deleting a booking sets `deleted_at`; the row is never removed. Every query and every core input excludes deleted bookings, except the FR-31 reply reminder, which is `deleted_at IS NOT NULL AND reply_done_at IS NULL AND email IS NOT NULL AND trim(email) <> ''` on the booking itself (a blank email has no one to answer, spec 3.4); only the mark-reminder-done command writes `reply_done_at`. Contact data exists only on `booking`, in nullable columns; the purge (AD-25) sets them to NULL, which also removes any open reminder.
 
 ### AD-21 — The call list is derived, never stored [ADOPTED]
 
 - **Binds:** FR-13, FR-14, FR-16, FR-21
 - **Prevents:** Stale, duplicate or uncleared call-list entries that disagree with the bookings.
-- **Rule:** The call list is computed on each request by the core from non-deleted bookings whose start time has not passed, one entry per booking: (a) in the keybox phase (AD-6) with `classifyHeatChange(lastTold, current)` urgent → call required, good_news → optional; (b) latest `keybox` row or latest urgent `heat_change` row `refused` or `expired`, or a `keybox` row still not `accepted` 15 minutes after its due time (still retried), with `resolved_at` unset → call required, with the reason (a keybox entry shows the keybox code to give). Call required wins when both apply. Mark called (stale-checked by the displayed notice token) writes `last_told_notice` from the displayed notice (AD-7) and sets `resolved_at` on that booking's refused and expired rows and on a `keybox` row still not accepted 15 minutes after its due time, and (amended in Story 3.6) on an urgent `heat_change` row still not sent once it is overdue, clearing the entry (the worker then cancels that pending row at claim, its notice now being the last-told one); a later outcome on an already-resolved row does not raise the entry again. Other refusals are shown with the booking, derived from its outbox rows; no flag column and no call-list table exist.
+- **Rule:** The call list is computed on each request by the core from non-deleted bookings whose start time has not passed, one entry per booking: (a) in the keybox phase (AD-6) with `classifyHeatChange(lastTold, current)` urgent → call required, good_news → optional; (b) with `resolved_at` unset → call required, with the reason (a keybox entry shows the keybox code to give): the latest `keybox` row `refused` or `expired`, or still not `accepted` (retrying or held) at its overdue time; or the latest `heat_change` row urgent and `refused` or `expired`, or urgent and still not sent at its overdue time (`warning_overdue`, Story 2.5). A keybox row is overdue 15 minutes after its original due time, but no later than 5 minutes before the start and never before the due time: `max(due, min(due + 15 min, start − 5 min))` (spec 2.4). An urgent heat-change row is overdue from 20 minutes before the earliest possible arrival: start − (pre-heat maximum + 20 min). "Latest" is the highest row id, so a newer row that is not urgent supersedes an older urgent one. Call required wins when both apply. Mark called (stale-checked by the displayed notice token) writes `last_told_notice` from the displayed notice (AD-7) and sets `resolved_at` on that booking's refused and expired rows and (amended in Story 3.6) on a `keybox` row or an urgent `heat_change` row still not sent once it is overdue, clearing the entry (the worker then cancels that pending row at claim, its notice now being the last-told one); a later outcome on an already-resolved row does not raise the entry again. Other refusals are shown with the booking, derived from its outbox rows; no flag column and no call-list table exist.
 
 ### AD-22 — Analytics guest key is a keyed hash [ADOPTED]
 
@@ -209,7 +226,7 @@ flowchart TD
 
 - **Binds:** FR-10, FR-11, FR-12, FR-14, FR-16, FR-18, NFR-4, NFR-9
 - **Prevents:** Recording as told what the email did not contain; double sends from overlapping work; rows stuck forever; a send outcome resurrecting a deleted booking.
-- **Rule:** Row states follow the diagram below. To send, the worker's claim command, in one transaction, moves a due `pending` or `transient_failure` row to `in_flight` with `claimed_at` and freezes a send snapshot on the row: notice (AD-24), keybox code (keybox rows), language and urgent flag (heat-change rows, from `classifyHeatChange`). The confirmation snapshot carries `notice_at_booking`. The email is rendered only from the snapshot. The record-send-outcome command writes the state and reason, and on `accepted` writes `last_told_notice` per AD-7; the snapshot is the record of the keybox code contained (FR-16). Transient SMTP errors set `transient_failure` with a backoff due time while before the booking's start; a row still unsent at the start time becomes `expired`. On boot, `in_flight` rows older than the in-flight timeout return to `pending` (delivery is at-least-once). Cancellation (booking deleted, heat change superseded or rechecked equal) applies only to `pending` and `transient_failure` rows; an outcome for a deleted booking is recorded and changes nothing else.
+- **Rule:** Row states follow the diagram below. To send, the worker's claim command, in one transaction, moves a due `pending` or `transient_failure` row to `in_flight` with `claimed_at` and freezes a send snapshot on the row: notice (AD-24), keybox code (keybox rows), language and urgent flag (heat-change rows, from `classifyHeatChange`). The confirmation snapshot carries `notice_at_booking`. Each claim freezes the snapshot anew, so after a retry or a stale release the row records the last attempt only (accepted, Epic 2 retro F6). The email takes its notice, code, language and urgency only from the snapshot; the booking's immutable facts, the address, the instructions and the admin contact are read at send time. The record-send-outcome command writes the state and reason, and on `accepted` writes `last_told_notice` per AD-7; the snapshot is the record of the keybox code the last attempt contained (FR-16). Transient SMTP errors set `transient_failure` with a backoff due time while before the booking's start; a row still unsent at the start time becomes `expired`. On every tick, before the drain, `in_flight` rows older than the in-flight timeout return to `pending` (delivery is at-least-once, spec 2.1); a stale heat-change row is cancelled instead when a newer one of the booking is open. A keybox row whose code or instructions in the booking's locale are unset is **held**: not claimed, or put back to `pending` from `transient_failure` or `in_flight`, and the worker logs it once, when it becomes held or misses another setting, not on every tick. Cancellation (booking deleted, heat change superseded or rechecked equal) applies to `pending` and `transient_failure` rows, and to an `in_flight` row in three cases: its booking was deleted before the send (nothing is sent), its heat change failed transiently while a newer one is open, or it is stale and superseded. An outcome for a deleted booking is recorded and changes nothing else.
 
 ```mermaid
 stateDiagram-v2
@@ -220,9 +237,11 @@ stateDiagram-v2
   in_flight --> accepted
   in_flight --> refused
   in_flight --> transient_failure
-  in_flight --> pending : stale on boot
+  in_flight --> pending : stale, or keybox setting unset before the send (held)
+  in_flight --> cancelled : deleted before the send, or superseded
   transient_failure --> in_flight : retry after backoff
-  transient_failure --> cancelled : deleted or superseded
+  transient_failure --> pending : keybox setting unset (held)
+  transient_failure --> cancelled : deleted, superseded or recheck equal
   transient_failure --> expired : start time passed
   accepted --> [*]
   refused --> [*]
@@ -234,19 +253,19 @@ stateDiagram-v2
 
 - **Binds:** FR-2, FR-3, FR-7, FR-10, FR-11, FR-12, FR-13, FR-16, FR-21
 - **Prevents:** Writers and readers of the last-told notice, snapshots and stale-check tokens using different shapes, so comparisons and mark-called checks always or never fail.
-- **Rule:** The core defines one Notice value `{ heat: 'hot' | 'cold', earliest: instant | null, latest: instant | null }`. Hot → both null. A collapsed arrival range (earliest later than latest) → `earliest` only, `latest` null. Wherever stored or posted (booking `notice_at_booking` and `last_told_notice`, outbox snapshot, form tokens) it is the core's canonical JSON serialization. Equality (`noticeEquals`) and heat change (`classifyHeatChange`) are core functions; no other code compares notices. "Already past" and "minutes to heat" are derived at render time, never stored.
+- **Rule:** The core defines one Notice value `{ heat: 'hot' | 'cold', earliest: instant | null, latest: instant | null }`. Hot → both null. A collapsed arrival range (earliest at or later than latest, so equal counts too; user decision, spec 1.6) → `earliest` only, `latest` null. Wherever stored or posted (booking `notice_at_booking` and `last_told_notice`, outbox snapshot, form tokens) it is the core's canonical JSON serialization. Equality (`noticeEquals`) and heat change (`classifyHeatChange`) are core functions; no other code compares notices. "Already past" and "minutes to heat" are derived at render time, never stored.
 
 ### AD-25 — Seasons are rows; purge per booking
 
 - **Binds:** FR-1, FR-20, FR-22, FR-23, FR-24, FR-25, FR-28, FR-30
 - **Prevents:** Past seasons losing their dates; bookings outside a shortened season escaping the purge or season analytics.
-- **Rule:** Seasons live in a `season` table; seasons never overlap; the settings command creates season rows and edits them in place. Each booking stores `season_id` at creation, never changed afterwards. The worker purges each booking (deleted ones included) at max(booking start, its season's current end) + 30 days, setting name, email and mobile to NULL through the purge command. Analytics records carry `season_id` (AD-12).
+- **Rule:** Seasons live in a `season` table; seasons never overlap; the settings command creates season rows and edits them in place. Each booking stores `season_id` at creation, never changed afterwards. The worker purges each booking (deleted ones included) 30 calendar days after the later of its own Zurich day and its season's current end, from local midnight of that day (spec 4.2), setting name, email and mobile to NULL through the purge command. The connection sets SQLite's `secure_delete` and a purge that changed rows truncates the WAL, so the erased values leave the database files too; backups keep them until they expire (AD-18). Analytics records carry `season_id` (AD-12).
 
 ### AD-26 — Public routes expose only what the guest UI shows
 
 - **Binds:** FR-1, FR-7, FR-10, NFR-7, NFR-8
 - **Prevents:** Other guests' contact data or block reasons reaching the browser through serialized `load` or action data.
-- **Rule:** Loads and actions under `routes/(guest)` return only a view model: offered start times with durations, heat state and notice, taken intervals as start/end, and season state; the confirmation by unguessable public id returns that booking's date, start time, duration, party size, notice at booking and keybox-email time. Never names, emails or mobile numbers of any booking, and never block reasons. The guest read queries in `db/queries` never select contact columns or block reasons.
+- **Rule:** Loads and actions under `routes/(guest)` return only a view model: offered start times with durations, heat state and notice, taken intervals as start/end, and season state; the confirmation by unguessable public id returns that booking's date, start time, duration, party size, notice at booking and keybox-email time, plus the admin contact address from the settings (for "Absagen", as in the footer). Never names, emails or mobile numbers of any booking, and never block reasons. The guest read queries in `db/queries` never select contact columns or block reasons.
 
 ## Consistency Conventions
 
@@ -257,8 +276,9 @@ stateDiagram-v2
 | Dates & times | Stored as UTC instants (ISO 8601 text or epoch ms, one form chosen at scaffold, used everywhere including notice JSON). Wall-clock dates in URLs `yyyy-mm-dd`, times `hhmm`, both Europe/Zurich. Durations in whole minutes. |
 | Enumerated values | Heat state `hot` · `cold` (cold start). Block reasons `cleaning` · `maintenance` · `private_use`. Locales `de` · `en`; `de` maps to `de-CH` and `en` to `en` for `lang`, `Content-Language` and `Intl`. |
 | Outbox | Kinds `confirmation` · `keybox` · `heat_change`. States `pending` · `in_flight` · `accepted` · `refused` · `transient_failure` · `expired` · `cancelled` (AD-23). |
-| Command results | A command returns `{ ok: true, ... }` or `{ ok: false, code, ... }`; `code` is a stable string (`conflict`, `stale`, `not_found`, `past`, `invalid`). Commands never throw for expected outcomes. |
-| Form action errors | `fail(status, { errors: { field: messageKey }, values })`; `values` echoes input except passwords. A booking conflict or past start (FR-6) returns `fail(409, { code, date })`; the page shows the refreshed day with the message and refills contact details from `sessionStorage` (AD-11). |
+| Command results | A command returns `{ ok: true, ... }` or `{ ok: false, code, ... }`; `code` is a stable string: `conflict`, `stale`, `not_found`, `past`, `invalid`, and for sign-in `rate_limited` (with `retryAt`). `changeSettings` adds `field` to say which input is meant. Worker commands have their own codes (`claimed`, `none`, `held`, `superseded`, `not_in_flight`, …). Commands never throw for expected outcomes; a lock-wait timeout (`SQLITE_BUSY`) is the one error the actions catch. |
+| HTTP status per result | Decided per story; there is no epic-wide rule, and this row is the as-built mapping. Guest booking: field errors and a command `invalid` 400; `conflict`/`past` a 303 to the day (next row); lock timeout 503 with `errors: { submitToken: 'form_invalid' }` and the values, no `code`. Sign-in: empty or wrong password 400, `rate_limited` 429, lock timeout 503, each as an `error` key (`field_required`, `password_wrong`, `rate_limited`, `action_failed`), no `code`. Deletes (booking, block): `stale` and `past` 409, `not_found` 410. Block form: field errors and `invalid` 400; `stale`, `past` and `conflict` 409. Reply done: `not_found` and `conflict` 409 as `already_done`. Mark called: `stale` 409; `not_found`, `past` and `conflict` 409 as `already_done`. Settings: field errors and `invalid` 400; pre-heat `stale` 409; a season overlap (`conflict`) and a `past` naming its field 400 at that field; `not_found`, any other `past` and a malformed hidden season id 503 `failed`; a password change whose session has ended a 303 to sign-in. Every other admin lock timeout: 503 with code `failed`, nothing written. A malformed booking or block id in an admin action: 404. |
+| Form action errors | `fail(status, { errors: { field: messageKey }, values })`; `values` echoes input except passwords. A booking conflict or past start (FR-6) answers with a 303 to `/day/{date}?error=conflict\|past&time=hhmm` (spec 1.7; the same with and without JavaScript); the day shows the message and the next form refills contact details from `sessionStorage` (AD-11). |
 | Impact previews | FR-17/18/20 previews call the same pure-core functions as the command; the command recomputes and refuses with `stale` if the outcome changed. |
 | Logging | Plain lines to stdout/stderr, collected by Docker. Never log name, email, mobile, keybox code or password. Log each send outcome by outbox row id. Caddy access logs off; login rate-limit entries short-lived. |
 | Config | App env read only in `src/lib/server/env.ts`: `DATABASE_PATH`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `GUEST_KEY_SECRET`. adapter-node env set in compose: `ADDRESS_HEADER`, `XFF_DEPTH` (others per adapter-node 6 docs; no `ORIGIN`). Backup script env: Swiss Backup credentials and `SWISS_BACKUP_ENDPOINT`. Business settings (hours, changeover, horizon, pre-heat window, keybox code, instructions, admin contact, password hash) live in the DB, seasons in `season`, edited via FR-20. |
@@ -353,6 +373,10 @@ src/
     paraglide/             # generated by Paraglide
     server/
       env.ts               # all app env access
+      clock.ts, ids.ts     # the one clock read; public ids and submit tokens
+      *-view.ts            # view models (guest and admin), with notice-text, guest-urls, display-name
+      *-action.ts          # form actions shared by admin pages
+      test/                # shared test fixtures (tests only)
       db/                  # drizzle schema, connection, migrations
         queries/           # read queries (guest queries never select contact data)
       commands/            # every mutation, one transaction each
@@ -360,8 +384,10 @@ src/
       mail/                # transport, templates (HTML + text)
   routes/
     (guest)/               # /, /day/[date], /book/[date]/[time], /booked/[publicId], /info, /privacy, /imprint
+    lang/[locale]/         # sets the language cookie, returns to a same-origin path
     admin/                 # login, home (call list, reply reminders, worker warning), day/[date], booking/[id], blocks, settings, analytics
 messages/                  # de.json, en.json
+browser/                   # browser tests on the built app (npm run test:browser)
 docker-compose.yml         # caddy + app
 Dockerfile                 # multi-stage, node:26.13.0-alpine3.24
 Caddyfile

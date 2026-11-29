@@ -109,21 +109,21 @@ NFR-10: Plain voice — Guest-facing text speaks like a neighbour: short, concre
 
 - **Pinned stack (Stack table):** Node 26 LTS (`node:26.13.0-alpine3.24`), `@sveltejs/kit` 3.1.1, Svelte 5.57.3, `@sveltejs/adapter-node` 6.0.1, `@sveltejs/vite-plugin-svelte` 7.3.1, Vite 8.3.6, TypeScript 6.0.3, svelte-check 4.7.8, Vitest 4.1.12, better-sqlite3 13.0.3 (bundled SQLite), drizzle-orm 0.45.4, drizzle-kit 0.31.11, nodemailer 10.4.0, `@inlang/paraglide-js` 2.29.3, argon2 0.45.2, Caddy 2.11.9 (`caddy:2.11.9-alpine`), Docker Compose 5.7.0. SvelteKit 3 idioms: `#lib/…` imports with explicit extensions, `$app/state` (not `$app/stores`), `refreshAll`, hook types from `@sveltejs/kit/hooks`, origin via `kit.paths.origin`.
 - **Layering and import rules (Design Paradigm, AD-1, AD-2):** enforce the layer table with ESLint `no-restricted-imports` (or equivalent) from the scaffold: `domain` imports only `time`; `time` and `schemas` import nothing; db connection/schema importable only by `commands` and `db/queries`; routes write only via commands and read via `db/queries`; `Date.now`, `new Date()` and env access banned in `src/lib/domain` and `src/lib/time`. App env read only in `src/lib/server/env.ts` (`DATABASE_PATH`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `GUEST_KEY_SECRET`).
-- **Pure core (AD-1, AD-8, AD-24):** `src/lib/domain` exposes pure functions over `(bookings, blocks, settings, outbox rows, now)`: offered start times with durations (all three kinds, clipped to current operating hours, season, horizon), heat state, arrival time, notice, affected booking, `noticeEquals`, `classifyHeatChange(lastTold, current) → none | urgent | good_news` (urgent: hot → cold, later earliest, earlier latest arrival), conflicts, keybox phase, call-list membership, out-of-hours/out-of-season flag (derived, never stored). Calendar and book command call the same offer function. Back to back for existing bookings uses the changeover recorded on the later-made booking (`created_at`, row id tiebreak); earliest-arrival clamp uses the recorded changeover of the booking ending in the window. One canonical Notice value `{ heat: 'hot'|'cold', earliest: instant|null, latest: instant|null }` (hot → both null; collapsed range → earliest only) with one canonical JSON serialization everywhere (stored, snapshot, form tokens); "already past" and "minutes to heat" derived at render time.
-- **Command layer (AD-2, conventions):** every mutation is a verb-first function in `src/lib/server/commands` (book, delete booking, create/delete block, change settings incl. season rows, change password, mark called, mark reminder done, sign in/out, claim outbox row, record send outcome, record heartbeat, snapshot analytics, purge personal data) that loads state, calls the core, writes, and enqueues/cancels outbox rows in the same transaction. Commands return `{ ok: true, … }` or `{ ok: false, code }` with codes `conflict`, `stale`, `not_found`, `past`, `invalid`, never throwing for expected outcomes. Form actions return `fail(status, { errors: { field: messageKey }, values })` (passwords never echoed); booking conflict/past returns `fail(409, { code, date })`. Impact previews (FR-17/18/20) call the same core functions; the command refuses with `stale` if the outcome changed.
+- **Pure core (AD-1, AD-8, AD-24):** `src/lib/domain` exposes pure functions over `(bookings, blocks, settings, outbox rows, now)`: offered start times with durations (all three kinds, clipped to current operating hours, season, horizon), heat state, arrival time, notice, affected booking, `noticeEquals`, `classifyHeatChange(lastTold, current) → none | urgent | good_news` (urgent: hot → cold, later earliest, earlier latest arrival), conflicts, keybox phase, call-list membership, out-of-hours/out-of-season flag (derived, never stored). Calendar and book command call the same offer function. Back to back for existing bookings uses the changeover recorded on the later-made booking (`created_at`, row id tiebreak); earliest-arrival clamp uses the recorded changeover of the booking ending in the window. One canonical Notice value `{ heat: 'hot'|'cold', earliest: instant|null, latest: instant|null }` (hot → both null; collapsed range, earliest at or after latest → earliest only) with one canonical JSON serialization everywhere (stored, snapshot, form tokens); "already past" and "minutes to heat" derived at render time.
+- **Command layer (AD-2, conventions):** every mutation is a verb-first function in `src/lib/server/commands` (book, delete booking, create/delete block, change settings incl. season rows, change password, mark called, mark reminder done, sign in/out, claim outbox row, record send outcome, record heartbeat, snapshot analytics, purge personal data) that loads state, calls the core, writes, and enqueues/cancels outbox rows in the same transaction. Commands return `{ ok: true, … }` or `{ ok: false, code, … }` with codes `conflict`, `stale`, `not_found`, `past`, `invalid` and, for sign-in, `rate_limited` (with `retryAt`); `changeSettings` adds `field` to some refusals. They never throw for expected outcomes. Form actions return `fail(status, { errors: { field: messageKey }, values })` (passwords never echoed); a booking conflict or past start answers with a 303 to `/day/{date}?error=conflict|past&time=hhmm` (spec 1.7). Impact previews (FR-17/18/20) call the same core functions; the command refuses with `stale` if the outcome changed.
 - **Transactions and idempotency (AD-3):** each command runs in one `BEGIN IMMEDIATE` SQLite transaction with checks against freshly read state (offered start time + duration, block overlap, block inside a back-to-back changeover, no block/deletion for past time, displayed notice unchanged for mark called). Each booking form render carries a random submit token (≥ 128 bits) stored on the booking with a unique constraint; a duplicate submit returns `{ ok: true }` with the existing public id. The form also posts its displayed notice token; if the notice changed, the booking is still made and the confirmation flags the change.
-- **Data model (AD-8, AD-20, AD-25, conventions):** tables `booking`, `block`, `season`, `setting`, `outbox`, `admin_session`, `worker_heartbeat`, `analytics_booking`, `analytics_day` (snake_case, singular). Booking stores recorded changeover, `created_at`, `season_id` (never changed), locale, `notice_at_booking` (immutable) and `last_told_notice` (AD-7), public id, submit token, nullable contact columns; mobile normalised to E.164. Bookings are soft-deleted (`deleted_at`); every query and core input excludes them except the FR-31 reminder (`deleted_at IS NOT NULL AND reply_done_at IS NULL AND email IS NOT NULL`). Seasons are non-overlapping rows edited in place. Row ids are integer and admin-only; public id, submit token and session id are random URL-safe ≥ 128 bits. Enumerations: heat `hot`·`cold`; block reasons `cleaning`·`maintenance`·`private_use`; locales `de`·`en` (`de` → `de-CH`).
+- **Data model (AD-8, AD-20, AD-25, conventions):** tables `booking`, `block`, `season`, `setting`, `outbox`, `admin_session`, `worker_heartbeat`, `analytics_booking`, `analytics_day` (snake_case, singular). Booking stores recorded changeover, `created_at`, `season_id` (never changed), locale, `notice_at_booking` (immutable) and `last_told_notice` (AD-7), public id, submit token, nullable contact columns; mobile normalised to E.164. Bookings are soft-deleted (`deleted_at`); every query and core input excludes them except the FR-31 reminder (`deleted_at IS NOT NULL AND reply_done_at IS NULL` and a non-blank email). Seasons are non-overlapping rows edited in place. Row ids are integer and admin-only; public id, submit token and session id are random URL-safe ≥ 128 bits. Enumerations: heat `hot`·`cold`; block reasons `cleaning`·`maintenance`·`private_use`; locales `de`·`en` (`de` → `de-CH`).
 - **Last-told notice ownership (AD-7):** book sets both notices; afterwards `last_told_notice` is written only by record-send-outcome on an accepted `keybox` or `heat_change` row (from its snapshot) and by mark called (from the posted displayed notice token). Accepted confirmation, refused/expired/cancelled rows, and outcomes for deleted bookings never update it.
-- **Transactional outbox (AD-4, AD-23):** only the worker sends guest email. Commands insert rows of kind `confirmation` (due now), `keybox` (due at 24-hour cutoff or now), `heat_change`; rows hold no contact data or rendered content. States `pending`, `in_flight`, `accepted`, `refused`, `transient_failure`, `expired`, `cancelled` per the AD-23 state diagram. Claim (one transaction) moves a due row to `in_flight` and freezes a send snapshot (notice; keybox code for keybox rows; language; urgent flag for heat-change rows; confirmation carries `notice_at_booking`); email rendered only from the snapshot; SMTP send outside any write transaction. Transient errors back off until start time; unsent at start → `expired`; stale `in_flight` rows return to `pending` on boot (at-least-once). Deleting a booking cancels its `pending`/`transient_failure` rows. Keybox code, changeover, operating hours and season changes enqueue nothing.
-- **Heat-change debounce and keybox phase (AD-6):** commands recompute the notice of the affected booking (booking/block create/delete) or of all future non-deleted bookings (pre-heat window change); per booking with a heat change, upsert exactly one open `heat_change` row due now + 10 min (reset on each change). Worker rechecks against last-told notice at claim (equal → `cancelled`). Keybox phase = keybox row terminal; once keybox row is `in_flight` or terminal, open heat-change rows are cancelled and none upserted. Keybox email sent late up to start time, then expires.
-- **Worker (AD-5):** one in-process loop started once in `hooks.server.ts` init behind a module-level singleton (no second loop under dev HMR); ticks about every minute, next tick scheduled only after the current finishes; drains due outbox rows ordered by due time then kind (`confirmation`, `keybox`, `heat_change`), runs scheduled jobs (analytics snapshots, purge), records a heartbeat via a command; catches/logs its own errors, never exits; idempotent catch-up after downtime. Exactly one app instance; no separate worker container or external scheduler. Admin home warns when the last heartbeat is older than 5 minutes.
-- **Call list derived (AD-21):** computed per request by the core, one entry per non-deleted future booking: keybox phase + urgent → call required, good_news → optional; latest keybox or latest urgent heat-change row `refused`/`expired`, or a keybox row not `accepted` 15 min after due (still retried), with `resolved_at` unset → call required with reason (keybox entry shows the keybox code to give). Call required wins. Mark called writes last-told notice and sets `resolved_at` on that booking's refused/expired rows. No call-list table or flag column; other refusals derived from outbox rows.
+- **Transactional outbox (AD-4, AD-23):** only the worker sends guest email. Commands insert rows of kind `confirmation` (due now), `keybox` (due at 24-hour cutoff or now), `heat_change`; rows hold no contact data or rendered content. States `pending`, `in_flight`, `accepted`, `refused`, `transient_failure`, `expired`, `cancelled` per the AD-23 state diagram. Claim (one transaction) moves a due row to `in_flight` and freezes a send snapshot (notice; keybox code for keybox rows; language; urgent flag for heat-change rows; confirmation carries `notice_at_booking`); email rendered only from the snapshot; SMTP send outside any write transaction. Transient errors back off until start time; unsent at start → `expired`; stale `in_flight` rows return to `pending` on every tick (at-least-once). Deleting a booking cancels its `pending`/`transient_failure` rows. Keybox code, changeover, operating hours and season changes enqueue nothing.
+- **Heat-change debounce and keybox phase (AD-6):** commands recompute the notice of the affected booking (booking/block create/delete) or of all future non-deleted bookings (pre-heat window change); per booking with a heat change, upsert exactly one open `heat_change` row due now + 10 min (reset on each change). Worker rechecks against last-told notice at claim (equal → `cancelled`). Keybox phase = keybox row terminal; once keybox row is `in_flight`, retrying (Story 2.5) or terminal, open heat-change rows are cancelled and none upserted. Keybox email sent late up to start time, then expires.
+- **Worker (AD-5):** one in-process loop started once in `hooks.server.ts` init behind a module-level singleton (no second loop under dev HMR); ticks about every minute, next tick scheduled only after the current finishes; drains due outbox rows ordered by due time then kind (`confirmation`, `keybox`, `heat_change`), runs scheduled jobs (analytics snapshots, purge; also when the drain failed, each with its own error handling), records a heartbeat via a command when the drain did not fail (a failed job leaves it alone); catches/logs its own errors, never exits; idempotent catch-up after downtime. Exactly one app instance; no separate worker container or external scheduler. Admin home warns when there is no heartbeat or the last one is at least 5 minutes old, and when sends have been failing for at least 15 minutes (Story 2.5).
+- **Call list derived (AD-21):** computed per request by the core, one entry per non-deleted future booking: keybox phase + urgent → call required, good_news → optional; with `resolved_at` unset → call required with reason (keybox entry shows the keybox code to give): the latest keybox row `refused`/`expired` or not yet sent when overdue (15 min after its original due time, at the latest 5 min before the start, never before the due time), or the latest heat-change row urgent and `refused`/`expired` or not yet sent when overdue (`warning_overdue`: from 20 min before the earliest possible arrival, Story 2.5). Call required wins. Mark called writes last-told notice and sets `resolved_at` on that booking's refused/expired rows and on its overdue keybox or urgent heat-change row. No call-list table or flag column; other refusals derived from outbox rows.
 - **Time module (AD-9):** instants persisted and passed as UTC; `src/lib/time` alone converts to/from Europe/Zurich wall-clock (operating hours, 30-min grid, calendar days, horizon, season bounds, display formatting); 24-hour cutoff = start instant − 24 h real time; only the shell reads the clock and passes `now` inward. Implementation via Temporal (Node 26 default) on the server; check browser support/polyfill if client code imports it. URL dates `yyyy-mm-dd`, times `hhmm`; durations in whole minutes.
 - **Admin sessions (AD-10):** one shared password stored only as an argon2 hash; sign-in creates a server-side `admin_session` row, browser holds an opaque random id in a `Secure`, `HttpOnly`, `SameSite` cookie; every `/admin` route except `/admin/login` guarded in `hooks.server.ts`; password change deletes all other sessions; failed attempts rate-limited per client address (5 wrong → 1/min; storage in memory or SQLite, owned by the sign-in command); post-sign-in return target accepted only as a same-origin `/admin` path; session lifetime set by the sign-in command.
 - **Cookies and client storage (AD-11):** exactly two cookies (language choice, admin session); `localStorage` holds only the theme choice, applied before first paint by an inline script; `sessionStorage` holds only guest name/email/mobile (written on input and submit, read by the booking form; re-asked without JS); guest details never in URLs, cookies or redirects; no third-party scripts, fonts, analytics or pixels on pages or in emails.
-- **Public data exposure (AD-13, AD-26):** confirmation route `/booked/[publicId]` with an unguessable id; no guest data in any http(s) URL or query string; row ids only in admin routes; admin-only `mailto:`/`tel:` may carry guest data. Loads/actions under `routes/(guest)` return only a view model (offered start times with durations, heat state, notice, taken intervals as start/end, season state; confirmation: date, start, duration, party size, notice at booking, keybox-email time); guest read queries never select contact columns or block reasons.
-- **Analytics records (AD-12, AD-22):** worker writes `analytics_booking` at each non-deleted booking's start time (unique on booking id: `season_id`, Zurich-local date, start `hhmm`, weekday, ISO week, duration, party size, heat state, recorded changeover, guest key) and `analytics_day` once a day has passed (unique on date: `season_id`, operating hours, blocks, unbooked kind-1/kind-2 start times with heat state, using settings at snapshot time). Guest key = HMAC-SHA256(trimmed lowercased email, `GUEST_KEY_SECRET`); secret never changes; no plain hash stored. Analytics tables hold no contact data, are never purged; views read only analytics tables and group on stored local columns.
-- **Seasons and purge (AD-25, AD-20):** worker purges each booking (deleted included) at max(booking start, its season's current end) + 30 days by setting name, email, mobile to NULL via the purge command (which also clears any open reply reminder).
+- **Public data exposure (AD-13, AD-26):** confirmation route `/booked/[publicId]` with an unguessable id; no guest data in any http(s) URL or query string; row ids only in admin routes; admin-only `mailto:`/`tel:` may carry guest data. Loads/actions under `routes/(guest)` return only a view model (offered start times with durations, heat state, notice, taken intervals as start/end, season state; confirmation: date, start, duration, party size, notice at booking, keybox-email time, admin contact address); guest read queries never select contact columns or block reasons.
+- **Analytics records (AD-12, AD-22):** worker writes `analytics_booking` at each non-deleted booking's start time (unique on booking id: `season_id`, Zurich-local date, start `hhmm`, weekday, ISO week, duration, party size, heat state, recorded changeover, `start_kind`, guest key, NULL only when the email was already erased) and `analytics_day` once a season day has passed (unique on date: `season_id`, operating hours, blocks and unbooked kind-1/kind-2 start times with heat state as JSON Zurich clock times, using settings at snapshot time). Guest key = HMAC-SHA256(trimmed lowercased email, `GUEST_KEY_SECRET`); secret never changes; no plain hash stored. Analytics tables hold no contact data, are never purged; views read only analytics tables and group on stored local columns.
+- **Seasons and purge (AD-25, AD-20):** worker purges each booking (deleted included) 30 Zurich calendar days after the later of its own day and its season's current end, (calendar days: as built; confirmation by Manuel open), by setting name, email, mobile to NULL via the purge command (which also clears any open reply reminder); `secure_delete` and a WAL truncation remove the values from the database files.
 - **i18n strategy (AD-14):** Paraglide 2.29.3, locales `de` (base) and `en`; locale strategy cookie → preferred language → base locale; no URL prefixes. Every guest-facing string incl. email bodies and the FR-31 prepared reply text is a message in `messages/`; booking stores the locale active at submit and all its emails/prepared text render in it; keybox access and return instructions are DE/EN settings, not messages.
 - **Email transport (AD-15):** nodemailer over authenticated SMTP to Infomaniak (`mail.infomaniak.com`, 587, STARTTLS), sender on sauna-luegisee.ch with From name "Sauna Luegisee"; `Reply-To` = admin contact address setting at send time; every email has HTML and plain-text parts rendered from the snapshot and the same messages, with `lang` and `Content-Language` matching the booking; "accepted" = SMTP server accepted. Outside production the transport is a local sink or log, never real SMTP.
 - **Validation schemas (AD-16):** one schema per form in `src/lib/schemas`, shared by client (inline errors) and form action (before the command); error messages are i18n keys; booking schema trims email and normalises mobile to E.164; server result authoritative.
@@ -146,7 +146,7 @@ NFR-10: Plain voice — Guest-facing text speaks like a neighbour: short, concre
 - **Operator-authored content:** the Impressum, the "So funktioniert's" text, the privacy statement and the access instructions are written by the operators; stories provide the pages and editable or static slots, not the wording.
 - **Copy alignment:** the screen-reader text for a cold start reuses the catalogue's cold-start notice.
 - **Block deletion:** still recomputes (AD-6); the impact dialog may report no effect.
-- **Purge timing:** AD-25 (max of booking start and season end, plus 30 days) governs.
+- **Purge timing:** AD-25 (the later of the booking's day and the season end, plus 30 calendar days) governs. Calendar days are as built; confirmation by Manuel open.
 - **Before first deploy:** security headers/CSP, OS patching plan, secrets mechanism, app memory limit and Docker log rotation become stories.
 
 ### UX Design Requirements
@@ -183,7 +183,7 @@ UX-DR13: Date heading — One `h1` with uppercase eyebrow weekday and date ("Heu
 
 UX-DR14: Date strip — A `nav` of 44 px-wide day cells (weekday muted uppercase via CSS over day number) over a line-strong baseline, from today to the booking horizon (admin strip not limited by the horizon). Selected: weight 600, 2 px primary underline, `aria-current="date"`, scrolled into view. Cell name is the full date ("Mittwoch, 13. Januar"). Days outside a season are struck-through muted `<span>`s, not links. Tap updates the URL (`/day/{date}`) so Back works; horizontal scroll on phones with arrows as alternative.
 
-UX-DR15: Start-time row — Grid `minmax(76px, max-content) 1fr auto` (time · state label + icon · chevron), notice spanning columns 2–3, padding 16/14, 3 px radius; lists every offered not-yet-passed start time in time order plus one taken row per booking or block; times in `<time datetime>`. Hot: 2 px solid hot border, flame, "SCHON HEISS"/"ALREADY HOT". Cold start: 2 px dashed cold-start border, snowflake, "KALTSTART"/"COLD START", notice gives arrival time. Taken: 1 px line border, lock, "BELEGT"/"TAKEN", taken colour, time 18/400 struck through, notice "bis 17:00"/"until 17:00", 12 px hatch only in the left band (never behind text), no chevron, not interactive, no name or reason. Free row is one link to the booking form; pressed fill line-subtle; focus ring. Kind-3-only start times show "Nur 60 Min." / "Bis 90 Min." in the notice.
+UX-DR15: Start-time row — Grid `minmax(76px, max-content) 1fr auto` (time · state label + icon · chevron), notice spanning columns 2–3, padding 16/14, 3 px radius; lists every offered not-yet-passed start time in time order plus one taken row per booking or block (overlapping ones merge into one row, touching ones stay separate; spec 1.4); times in `<time datetime>`. Hot: 2 px solid hot border, flame, "SCHON HEISS"/"ALREADY HOT". Cold start: 2 px dashed cold-start border, snowflake, "KALTSTART"/"COLD START", notice gives arrival time. Taken: 1 px line border, lock, "BELEGT"/"TAKEN", taken colour, time 18/400 struck through, notice "bis 17:00"/"until 17:00", 12 px hatch only in the left band (never behind text), no chevron, not interactive, no name or reason. Free row is one link to the booking form; pressed fill line-subtle; focus ring. Kind-3-only start times show "Nur 60 Min." / "Bis 90 Min." in the notice.
 
 UX-DR16: State badge — Heat state as a bordered tag (icon + uppercase label, 6/10 padding, 2 px solid for hot / dashed for cold start), never interactive, carrying the same notice text as the originating row; larger variant on the confirmation (button type, 10/14 padding).
 
@@ -355,58 +355,312 @@ FR-31: Epic 3 - Reminder to answer a cancelled guest
 
 ### Copy not yet in the UX catalogue
 
-The stories below need these strings, but EXPERIENCE.md does not define them yet. Each one must exist in `messages/` in DE and EN and follow the voice rules (NFR-10, UX-DR50): informal *du*, Swiss spelling (*heiss*, never *heiß*), the same voice in English rather than a literal translation, clock times instead of durations, no hedging. Every string with a count `{n}` needs singular and plural variants (Paraglide variants). Ideally they are added to the EXPERIENCE.md catalogue before the listed story starts. If they are not, the dev agent drafts them under these rules and flags them for operator review. Stories point to this section instead of inventing wording.
+The stories need these strings, but EXPERIENCE.md does not define them. This is the one list of drafted copy for operator review (Story 5.6, retro S3): every string the dev agent drafted stands here once, with its message key, DE and EN as they are in `messages/` today. Change a wording in `messages/*.json` and here together, or move it to the EXPERIENCE.md catalogue and drop it here.
+
+Rules: each string must exist in `messages/` in DE and EN and follow the voice rules (NFR-10, UX-DR50): informal *du*, Swiss spelling (*heiss*, never *heiß*), the same voice in English rather than a literal translation, clock times instead of durations, no hedging. Every string with a count needs singular and plural variants (Paraglide variants), shown here as "one / other". Ideally strings are added to the EXPERIENCE.md catalogue before their story starts. If they are not, the dev agent drafts them under these rules and adds them here. Stories point to this section instead of inventing wording.
+
+#### Drafted copy for operator review
+
+"Drafted" names the languages that were drafted; the other language is EXPERIENCE.md or story copy. Everything not listed is EXPERIENCE.md or story copy. The texts that start with `[PLATZHALTER]` are placeholders: everything after the marker is a draft to check (README, "For the operators: filling a slot").
+
+**Guest pages** (90 keys)
+
+| Story | Key | DE | EN | Drafted | Note |
+| --- | --- | --- | --- | --- | --- |
+| 1.2 | `footer_info`, `info_title` | So funktioniert's | How it works | DE, EN | |
+| 1.2 | `footer_privacy`, `privacy_title` | Datenschutz | Privacy | DE, EN | |
+| 1.2 | `footer_imprint`, `imprint_title` | Impressum | Imprint | DE, EN | |
+| 1.4 | `calendar_title` | Kalender | Calendar | DE, EN | `<title>` of the season notice |
+| 1.4 | `day_today` | Heute | Today | DE, EN | date eyebrow |
+| 1.4 | `row_sr_hot` | {time}, schon heiss. | {time}, already hot. | DE, EN | screen reader, row start |
+| 1.4 | `row_sr_cold` | {time}, Kaltstart. | {time}, cold start. | DE, EN | screen reader, row start |
+| 1.4 | `row_sr_taken` | {start} bis {end}, belegt | {start} to {end}, taken | DE, EN | screen reader |
+| 1.4 | `duration_only` | Nur {minutes} Min. | {minutes} min only | DE, EN | |
+| 1.4 | `duration_up_to` | Bis {minutes} Min. | Up to {minutes} min | DE, EN | |
+| 1.4 | `season_before_heading` | Die Saison beginnt am {date}. | Season opens {date}. | DE, EN | season notice `h1`: the first sentence of the EXPERIENCE.md copy |
+| 1.4 | `season_after_heading` | Die Saison ist vorbei. | The season is over. | DE, EN | season notice `h1`: the first sentence of the EXPERIENCE.md copy |
+| 1.5 | `today_link` | Heute | Today | DE, EN | "Heute" link, left of the date strip, hidden on the home day |
+| 1.5 | `strip_name` | Tag wählen | Choose a day | DE, EN | accessible name of the strip `nav` |
+| 1.5 | `day_prev` | Vorheriger Tag | Previous day | DE, EN | arrow names |
+| 1.5 | `day_next` | Nächster Tag | Next day | DE, EN | arrow names |
+| 1.5 | `day_loading` | Lädt … | Loading… | DE, EN | status after 1 s |
+| 1.5 | `day_status` | {date}: {count} freie Zeit / {date}: {count} freie Zeiten | {date}: {count} free time / {date}: {count} free times | DE, EN | status after a day switch, singular / plural |
+| 1.5 | `strip_day_unavailable` | {date}, nicht buchbar | {date}, not bookable | DE, EN | hidden name of a struck-through strip day |
+| 1.6 | `cold_notice_short` | Nur {minutes} Minute zum Einheizen: komm um {time}. Die Sauna wärmt dann noch auf. / Nur {minutes} Minuten zum Einheizen: komm um {time}. Die Sauna wärmt dann noch auf. | Only {minutes} minute to heat: come at {time}. It will still be warming up. / Only {minutes} minutes to heat: come at {time}. It will still be warming up. | DE, EN | the singular; the plural is EXPERIENCE copy |
+| 1.7 | `row_sr_book` | Buchen. | Book. | DE, EN | end of a free row's accessible name |
+| 1.7 | `title_error` | Fehler: {title} | Error: {title} | DE, EN | `<title>` prefix |
+| 1.7 | `book_title` | {time} buchen | Book {time} | EN | EN of "18:00 buchen": title and button |
+| 1.7 | `book_back_name` | Zurück zu {date} | Back to {date} | DE, EN | back link name |
+| 1.7 | `duration_end_note` | Minuten · bis {time} | minutes · until {time} | EN | EN of "Minuten · bis 19:30" |
+| 1.7 | `duration_option` | {minutes} Minuten, bis {time} | {minutes} minutes, until {time} | EN | EN of "90 Minuten, bis 19:30" |
+| 1.7 | `duration_unavailable_booking` | {range} Min. nicht möglich: nächste Buchung um {time}. | {range} min not possible: next booking at {time}. | EN | EN of the UX note |
+| 1.7 | `duration_unavailable_block` | {range} Min. nicht möglich: ab {time} belegt. | {range} min not possible: taken from {time}. | DE, EN | a block, never named |
+| 1.7 | `duration_unavailable_hours` | {range} Min. nicht möglich: Betrieb bis {time}. | {range} min not possible: open until {time}. | DE, EN | |
+| 1.7 | `duration_unavailable` | {range} Min. nicht möglich. | {range} min not possible. | DE, EN | fallback when no specific reason is found |
+| 1.7 | `duration_only_possible` | Nur {durations} Min. möglich: nächste Buchung um {time}. | {durations} min only: next booking at {time}. | DE, EN | time only of the third kind |
+| 1.7 | `name_too_long` | Bitte höchstens 100 Zeichen. | Please use at most 100 characters. | DE, EN | |
+| 1.7 | `name_invalid` | Im Namen steckt ein unsichtbares Zeichen, z. B. ein Tabulator. Bitte entfern es. | There's an invisible character in the name, such as a tab. Please remove it. | DE, EN | a control character such as a tab in the name |
+| 1.7 | `error_summary` | 1 Angabe fehlt oder stimmt nicht. / {count} Angaben fehlen oder stimmen nicht. | 1 detail is missing or wrong. / {count} details are missing or wrong. | DE, EN | the singular is drafted |
+| 1.7 | `submit_busy` | Wird gebucht … | Booking … | EN | EN of "Wird gebucht …" |
+| 1.7 | `booked_title` | Gebucht | Booked | DE, EN | `<title>` |
+| 1.7 | `booked_people` | {count} Person / {count} Personen | {count} person / {count} people | DE, EN | confirmation details |
+| 1.7 | `not_found_title` | Nicht gefunden | Not found | DE, EN | guest 404 |
+| 1.7 | `not_found_heading` | Diese Seite gibt es nicht. | This page doesn't exist. | DE, EN | guest 404 |
+| 1.7 | `error_page_title` | Fehler | Error | DE, EN | other errors |
+| 1.7 | `error_page_heading` | Das hat nicht geklappt. | That didn't work. | DE, EN | other errors |
+| 1.7 | `error_page_home` | Zum Kalender | To the calendar | DE, EN | link on the error page |
+| 1.8 | `booked_badge_cold_other` | Kaltstart: {notice} | Cold start: {notice} | DE, EN | collapsed or past: the row text behind the prefix |
+| 1.8 | `booked_keybox` | Den Schlüsselcode bekommst du am {at}. | You'll get the keybox code on {at}. | DE, EN | keybox sentence |
+| 1.8 | `booked_keybox_at` | {date} um {time} | {date} at {time} | DE, EN | keybox time |
+| 1.8 | `booked_keybox_sent` | Der Schlüsselcode ist schon unterwegs in dein Postfach. | The keybox code is already on its way to your inbox. | EN | |
+| 1.8 | `booked_revisit` | So stand es bei der Buchung. Änderungen schicken wir dir per Mail. | This is how it stood when you booked. We'll email you about any changes. | EN | |
+| 1.8 | `booked_when` | Wann | When | DE, EN | details terms |
+| 1.8 | `booked_people_term` | Personen | People | DE, EN | details terms |
+| 1.8 | `booked_cancel_term` | Absagen | To cancel | DE, EN | details terms |
+| 1.8 | `booked_when_value` | {date}, {start}–{end} | {date}, {start}–{end} | DE, EN | the start is a `<time>` |
+| 1.8 | `booked_cancel` | Schreib an {address}. | Email {address}. | DE, EN | the cancel line; the address is a `mailto:` link |
+| 1.8 | `booked_heading` | Gebucht! | Booked! | EN | confirmation `h1` |
+| 1.8 | `booked_changed` | Das hat sich gerade geändert. | That just changed. | EN | the notice changed while the form was open |
+| 1.9 | `footer_contact_label` | Kontakt: | Contact: | DE, EN | hidden for screen readers before the footer address |
+| 1.9 | `info_location_heading` | Wo der Wagen steht | Where the wagon is | DE, EN | |
+| 1.9 | `info_location_body` | [PLATZHALTER] Wo der Saunawagen steht und wie du hinkommst. | [PLATZHALTER] Where the sauna wagon stands and how to get there. | DE, EN | |
+| 1.9 | `info_heating_heading` | Einheizen | Heating | DE, EN | |
+| 1.9 | `info_heating_body` | [PLATZHALTER] Schon heiss: Vor dir war jemand da, der Ofen läuft schon. Kaltstart: Niemand ist vor dir, du heizt selbst ein. Komm dann zur angegebenen Zeit, damit die Sauna zum Start warm ist. Wie du das Feuer anzündest, steht hier. | [PLATZHALTER] Already hot: someone was there before you and the stove is running. Cold start: nobody is before you, so you light the fire yourself. Come at the time shown, so the sauna is warm when your time starts. How to light the fire goes here. | DE, EN | |
+| 1.9 | `info_keybox_heading` | Schlüsselbox | Keybox | DE, EN | |
+| 1.9 | `info_keybox_body` | [PLATZHALTER] Den Code für die Schlüsselbox bekommst du 24 Stunden vor deinem Start per E-Mail. Wo die Box ist und wohin der Schlüssel danach kommt, steht hier. | [PLATZHALTER] You get the keybox code by email 24 hours before your start. Where the box is and where the key goes afterwards goes here. | DE, EN | |
+| 1.9 | `info_cancelling_heading` | Absagen | Cancelling | DE, EN | |
+| 1.9 | `info_cancelling_body` | [PLATZHALTER] Wenn du nicht kommen kannst, schreib uns eine E-Mail. Die Adresse steht unten auf jeder Seite. | [PLATZHALTER] If you can't come, send us an email. The address is at the bottom of every page. | DE, EN | |
+| 1.9 | `info_contact_heading`, `privacy_contact_heading`, `imprint_contact_heading` | Kontakt | Contact | DE, EN | |
+| 1.9 | `info_contact_body` | [PLATZHALTER] Wie du uns erreichst. | [PLATZHALTER] How to reach us. | DE, EN | |
+| 1.9 | `privacy_operator_heading` | Verantwortlich | Who is responsible | DE, EN | |
+| 1.9 | `privacy_operator_body` | [PLATZHALTER] Wer die Sauna betreibt und für deine Angaben verantwortlich ist. | [PLATZHALTER] Who runs the sauna and is responsible for your details. | DE, EN | |
+| 1.9 | `privacy_contact_body` | [PLATZHALTER] Wie du uns bei Fragen zu deinen Angaben erreichst. | [PLATZHALTER] How to reach us with questions about your details. | DE, EN | |
+| 1.9 | `privacy_purposes_heading` | Wofür wir deine Angaben brauchen | What we use your details for | DE, EN | |
+| 1.9 | `privacy_purposes_body` | [PLATZHALTER] Name: damit wir die Buchung an der Sauna zuordnen können. E-Mail: für die Bestätigung und den Schlüsselcode. Handy: nur falls wir dich kurzfristig anrufen müssen. | [PLATZHALTER] Name: so we can match the booking at the sauna. Email: for the confirmation and the keybox code. Mobile: only in case we need to call you at short notice. | DE, EN | |
+| 1.9 | `privacy_retention_heading` | Wie lange wir sie behalten | How long we keep them | DE, EN | |
+| 1.9 | `privacy_retention_body` | [PLATZHALTER] Wir löschen deine Angaben 30 Tage nach dem Ende der Saison. | [PLATZHALTER] We delete your details 30 days after the season ends. | DE, EN | |
+| 1.9 | `privacy_backups_heading` | Sicherungen | Backups | DE, EN | |
+| 1.9 | `privacy_backups_body` | [PLATZHALTER] Wir sichern die Daten jede Nacht in der Schweiz. Gelöschte Angaben können in diesen Sicherungen noch bis zu [Frist] bleiben, dann sind sie auch dort weg. | [PLATZHALTER] We back up the data every night in Switzerland. Deleted details can stay in these backups for up to [period], then they are gone there too. | DE, EN | |
+| 1.9 | `privacy_tracking_heading` | Kein Tracking | No tracking | DE, EN | |
+| 1.9 | `privacy_tracking_body` | [PLATZHALTER] Es gibt kein Tracking und keine Analyse-Dienste von Dritten. Die Seite setzt nur ein Cookie, für deine Sprache. Ob du das helle oder dunkle Design gewählt hast, bleibt in deinem Browser. Das Buchungsformular behält Name, E-Mail und Handynummer im Sitzungsspeicher deines Browsers, bis die Buchung geklappt hat oder du den Tab schliesst. | [PLATZHALTER] There is no tracking and no third-party analytics. The site sets only one cookie, for your language. Whether you chose the light or dark design stays in your browser. The booking form keeps your name, email and mobile in your browser's session storage until the booking has gone through or you close the tab. | DE, EN | the last sentence was added in Story 1.10 |
+| 1.9 | `imprint_operator_heading` | Betreiber | Operator | DE, EN | |
+| 1.9 | `imprint_operator_body` | [PLATZHALTER] Name der Betreiber. | [PLATZHALTER] Name of the operators. | DE, EN | |
+| 1.9 | `imprint_address_heading` | Adresse | Address | DE, EN | |
+| 1.9 | `imprint_address_body` | [PLATZHALTER] Postadresse. | [PLATZHALTER] Postal address. | DE, EN | |
+| 1.9 | `imprint_contact_body` | [PLATZHALTER] E-Mail-Adresse. | [PLATZHALTER] Email address. | DE, EN | |
+| 1.9 | `imprint_responsible_heading` | Verantwortlich für den Inhalt | Responsible for the content | DE, EN | |
+| 1.9 | `imprint_responsible_body` | [PLATZHALTER] Name der verantwortlichen Person. | [PLATZHALTER] Name of the responsible person. | DE, EN | |
+| 1.10 | `skip_to_content` | Zum Inhalt | Skip to content | DE, EN | skip link on pages without start times |
+| 2.2 | `booked_revisit_past` | So stand es bei der Buchung. | This is how it stood when you booked. | DE, EN | confirmation page once the start has come, retro A9 |
+
+**Emails** (18 keys)
+
+| Story | Key | DE | EN | Drafted | Note |
+| --- | --- | --- | --- | --- | --- |
+| 2.1 | `mail_detail_date` | Datum | Date | DE, EN | confirmation details label |
+| 2.1 | `mail_detail_start` | Beginn | Start | DE, EN | confirmation details label |
+| 2.1 | `mail_detail_duration` | Dauer | Duration | DE, EN | confirmation details label |
+| 2.1 | `mail_detail_people` | Personen | People | DE, EN | confirmation details label |
+| 2.1 | `mail_notice_may_change` | Falls sich das ändert, sagen wir es dir. | If that changes, we'll let you know. | DE, EN | EXPERIENCE has "Ändert sich das, sagen wir dir Bescheid."; the app differs (Epic 2 retro observation) |
+| 2.1 | `mail_keybox` | Den Schlüsselcode schicken wir dir am {at}. | We'll send you the keybox code on {at}. | EN | when the code comes; {at} as in `booked_keybox_at` |
+| 2.1 | `mail_keybox_now` | Der Schlüsselcode folgt gleich in einer eigenen Mail. | The keybox code follows right away in a separate email. | DE, EN | booked past the 24-hour cutoff |
+| 2.1 | `mail_signature` | Bis bald, Sauna Luegisee | See you soon, Sauna Luegisee | DE, EN | end of every email |
+| 2.2 | `mail_keybox_code` | Code: {code} | Code: {code} | DE, EN | first line, the code's characters spaced |
+| 2.2 | `mail_keybox_counts` | Das gilt jetzt | This is what counts now | DE, EN | label line above the notice |
+| 2.2 | `mail_keybox_instructions_heading` | Schlüssel holen und zurückbringen | Getting the key and bringing it back | DE, EN | |
+| 2.3 | `mail_heat_good_body` | Vor dir ist jetzt jemand in der Sauna. Komm am {date} einfach um {time}, der Ofen läuft. | Someone is in the sauna before you now. Just come at {time} on {date}, the stove will be going. | EN | |
+| 2.3 | `mail_heat_cold_short_subject` | Wichtig: Kaltstart {date}, {time}, komm um {earliest} | Important: cold start {date}, {time}, come at {earliest} | DE, EN | collapsed range |
+| 2.3 | `mail_heat_cold_past_subject` | Wichtig: Kaltstart {date}, {time} | Important: cold start {date}, {time} | DE, EN | arrival already past at the send |
+| 2.3 | `mail_heat_now_cold` | Vor dir ist jetzt niemand mehr in der Sauna. | Nobody is in the sauna before you any more. | DE, EN | lead; EXPERIENCE has "Die Buchung vor dir ist weggefallen. Niemand heizt vor dir: …" |
+| 2.3 | `mail_heat_longer_preheat` | Wir heizen jetzt länger vor. | We now pre-heat for longer. | EN | lead, earlier latest arrival |
+| 2.3 | `mail_heat_later_earliest` | Vor dir ist die Sauna länger belegt. | The sauna is booked for longer before you. | DE, EN | lead, later earliest arrival; EXPERIENCE has "Komm bitte erst ab 17:25, vorher ist die Sauna noch besetzt." |
+| 2.3 | `mail_heat_arrival` | Komm zwischen {earliest} und {latest} und heiz ein. | Come between {earliest} and {latest} and light the fire. | EN | |
+
+**Admin pages** (115 keys)
+
+| Story | Key | DE | EN | Drafted | Note |
+| --- | --- | --- | --- | --- | --- |
+| 3.1 | `admin_login_title`, `admin_sign_in` | Anmelden | Sign in | DE, EN | `h1`, `<title>` |
+| 3.1 | `admin_password_label` | Passwort | Password | DE, EN | |
+| 3.1 | `admin_home_title` | Übersicht | Overview | DE, EN | `h1`, `<title>` |
+| 3.1 | `admin_nav_name` | Admin | Admin | DE, EN | nav `aria-label` |
+| 3.1 | `admin_badge_calls` | {count} Anruf offen / {count} Anrufe offen | {count} call open / {count} calls open | DE, EN | the singular is drafted |
+| 3.1 | `admin_badge_replies` | {count} Antwort offen / {count} Antworten offen | {count} reply open / {count} replies open | DE, EN | the singular is drafted |
+| 3.1 | `admin_worker_not_running` | Der Versand läuft nicht. | Sending isn't running. | DE, EN | no heartbeat yet |
+| 3.1 | `admin_worker_stale` | Der Versand läuft seit {time} nicht. | Sending hasn't run since {time}. | DE, EN | |
+| 3.1 | `admin_worker_failing` | Seit {time} geht keine Mail raus. Der Versand versucht es weiter. | No email has gone out since {time}. Sending keeps trying. | DE, EN | sends failing for 15 min |
+| 3.1 | `admin_password_too_short` | Das Passwort braucht mindestens 12 Zeichen. | The password needs at least 12 characters. | DE, EN | settings card, CLI limit |
+| 3.1 | `admin_password_too_long` | Das Passwort ist zu lang. | That password is too long. | DE, EN | settings card, CLI limit |
+| 3.2 | `skip_to_bookings` | Zu den Buchungen | Skip to bookings | EN | the DE text is from EXPERIENCE.md |
+| 3.2 | `admin_day_title` | {date} · Buchungen | {date} · Bookings | DE, EN | `<title>` |
+| 3.2 | `admin_day_status` | {date}: {count} Buchung / {date}: {count} Buchungen | {date}: {count} booking / {date}: {count} bookings | DE, EN | after a day switch, singular / plural |
+| 3.2 | `admin_day_status_empty` | {date}: Keine Buchungen. | {date}: No bookings. | DE, EN | after a switch to a day without bookings; the visible line stays "Keine Buchungen an diesem Tag." |
+| 3.2 | `admin_table_caption` | Buchungen am {date} | Bookings on {date} | DE, EN | hidden |
+| 3.2 | `admin_col_time` | Zeit | Time | DE, EN | table headers |
+| 3.2 | `admin_col_keybox_code` | Code verschickt | Code sent | DE, EN | table headers |
+| 3.2 | `admin_code` | Code {code} | Code {code} | DE, EN | muted, row |
+| 3.2 | `admin_keybox_sent_no_code` | verschickt {when} | sent {when} | DE, EN | |
+| 3.2 | `admin_keybox_refused_plain` | abgelehnt | refused | DE, EN | no reason stored |
+| 3.2 | `admin_keybox_in_flight` | wird gerade verschickt | sending now | DE, EN | |
+| 3.2 | `admin_keybox_retrying` | nicht zugestellt, neuer Versuch {when} | not delivered, trying again {when} | DE, EN | transient failure |
+| 3.2 | `admin_keybox_expired` | nicht verschickt: zu spät | not sent: too late | DE, EN | |
+| 3.2 | `admin_keybox_cancelled` | nicht verschickt: abgebrochen | not sent: cancelled | DE, EN | |
+| 3.2 | `admin_keybox_none` | keine geplant | none planned | DE, EN | no keybox row |
+| 3.2 | `admin_duration` | {minutes} Minuten | {minutes} minutes | DE, EN | |
+| 3.2 | `admin_no_name` | (ohne Name) | (no name) | DE, EN | contact data erased |
+| 3.2 | `admin_notice_none` | nicht gespeichert | not stored | DE, EN | no notice stored |
+| 3.2 | `admin_booking_title` | Buchung {date}, {time} | Booking {date}, {time} | DE, EN | `<title>` |
+| 3.2 | `admin_group_today` | Heute · {date} | Today · {date} | EN | sub-group label on the admin home |
+| 3.2 | `admin_group_tomorrow` | Morgen · {date} | Tomorrow · {date} | EN | sub-group label on the admin home |
+| 3.2 | `admin_flag_tag` | Ausserhalb der Zeiten | Outside the times | DE, EN | row tag |
+| 3.2 | `admin_flag_detail` | Diese Buchung liegt ausserhalb der neuen Zeiten. Sie bleibt gültig. | This booking falls outside the new times. It stays valid. | DE, EN | |
+| 3.2 | `admin_strip_flagged` | {date}, ausserhalb der Zeiten | {date}, outside the times | DE, EN | hidden name of a flagged strip day |
+| 3.2 | `admin_flag_outside` | {count} Buchung liegt ausserhalb der neuen Zeiten. Sie bleibt gültig. / {count} Buchungen liegen ausserhalb der neuen Zeiten. Sie bleiben gültig. | {count} booking falls outside the new times. It stays valid. / {count} bookings fall outside the new times. They stay valid. | DE, EN | the singular is drafted |
+| 3.2 | `admin_flag_refused` | {count} Buchung hat eine abgelehnte Mail. / {count} Buchungen haben eine abgelehnte Mail. | {count} booking has a refused email. / {count} bookings have a refused email. | DE, EN | singular / plural |
+| 3.2 | `admin_flag_link` | {date}, {time} · {name} | {date}, {time} · {name} | DE, EN | |
+| 3.2 | `admin_refused_heading` | Abgelehnte Mails | Refused emails | DE, EN | detail |
+| 3.2 | `admin_refused_item` | {kind} abgelehnt: {reason} | {kind} refused: {reason} | DE, EN | |
+| 3.2 | `admin_refused_item_plain` | {kind} abgelehnt | {kind} refused | DE, EN | |
+| 3.2 | `admin_kind_confirmation` | Bestätigung | Confirmation | DE, EN | |
+| 3.2 | `admin_kind_heat_change` | Hinweismail | Notice email | DE, EN | |
+| 3.2 | `admin_not_found_link` | Zu den Buchungen | To the bookings | DE, EN | admin 404 |
+| 3.3 | `admin_delete_button` | Buchung löschen | Delete booking | EN | |
+| 3.3 | `admin_delete_title` | Buchung löschen? | Delete booking? | EN | |
+| 3.3 | `admin_cancel` | Abbrechen | Cancel | EN | |
+| 3.3 | `admin_delete_what_no_name` | {date}, {time} | {date}, {time} | DE, EN | what line when the name is erased or blank |
+| 3.3 | `admin_booking_gone_title` | Gelöschte Buchung | Deleted booking | DE, EN | `<title>` of a deleted booking's detail |
+| 3.3 | `impact_who` | {name}, {time}: | {name}, {time}: | DE, EN | mini row label; the short weekday is added on another date |
+| 3.3 | `impact_who_no_name` | {time}: | {time}: | DE, EN | mini row label; the short weekday is added on another date |
+| 3.3 | `impact_heat_hot` | heiss | hot | DE, EN | heat-change line; from EXPERIENCE "heiss wird zu Kaltstart" |
+| 3.3 | `impact_heat_cold` | Kaltstart | cold start | DE, EN | heat-change line; from EXPERIENCE "heiss wird zu Kaltstart" |
+| 3.3 | `impact_heat_new_arrival` | neue Ankunftszeit | new arrival time | DE, EN | cold → cold: "Kaltstart → neue Ankunftszeit" |
+| 3.3 | `impact_new_notice_hot` | Neuer Hinweis: schon heiss um {time}. | New notice: already hot at {time}. | DE, EN | |
+| 3.3 | `impact_new_notice_other` | Neuer Hinweis: {notice} | New notice: {notice} | DE, EN | collapsed window, arrival already past: the cold notice text |
+| 3.4 | `admin_reply_copied` | Kopiert. | Copied. | DE, EN | status after "Text kopieren" |
+| 3.4 | `admin_reply_copy_hint` | Kopieren ging nicht. Markier den Text und kopier ihn selbst. | Copying didn't work. Select the text and copy it yourself. | DE, EN | label of the fallback textarea |
+| 3.4 | `admin_reply_greeting` | Hallo {name}, | Hello {name}, | EN | |
+| 3.4 | `admin_reply_greeting_no_name` | Hallo, | Hello, | DE, EN | the name is blank or erased |
+| 3.4 | `admin_reply_body` | wir haben deine Buchung vom {date}, {time} gelöscht. Danke für die Nachricht, bis bald an der Sauna! | we have cancelled your booking for {date}, {time}. Thanks for letting us know, see you soon at the sauna! | EN | |
+| 3.5 | `admin_block_delete_title` | Block löschen? | Delete block? | EN | |
+| 3.5 | `admin_block_save_title` | Block speichern? | Save block? | EN | |
+| 3.5 | `admin_block_delete_button` | Block löschen | Delete block | EN | |
+| 3.5 | `admin_block_save_button` | Block speichern | Save block | EN | |
+| 3.5 | `admin_block_what` | {reason} · {date}, {time} | {reason} · {date}, {time} | EN | EN of the what line |
+| 3.5 | `admin_block_reason_cleaning` | Reinigung | Cleaning | EN | |
+| 3.5 | `admin_block_reason_maintenance` | Wartung | Maintenance | EN | |
+| 3.5 | `admin_block_reason_private_use` | Privat | Private use | EN | |
+| 3.5 | `admin_blocks_new` | Neuer Block | New block | EN | |
+| 3.5 | `admin_block_check` | Prüfen | Check | EN | |
+| 3.5 | `admin_block_field_date` | Datum | Date | DE, EN | form labels and legend |
+| 3.5 | `admin_block_field_start` | Von | From | DE, EN | form labels and legend |
+| 3.5 | `admin_block_field_end` | Bis | To | DE, EN | form labels and legend |
+| 3.5 | `admin_block_field_reason` | Grund | Reason | DE, EN | form labels and legend |
+| 3.5 | `admin_block_overlap` | Dieser Block überschneidet {count} Buchung: {list}. Blocks löschen keine Buchungen. / Dieser Block überschneidet {count} Buchungen: {list}. Blocks löschen keine Buchungen. | This block overlaps {count} booking: {list}. Blocks never remove bookings. / This block overlaps {count} bookings: {list}. Blocks never remove bookings. | DE, EN | the DE plural is EXPERIENCE copy |
+| 3.5 | `admin_block_overlap_item` | {time} ({name}) | {time} ({name}) | DE, EN | one overlapped booking; "Mo 18:00" alone without a name |
+| 3.5 | `block_date_invalid` | Bitte gib ein gültiges Datum an. | Please enter a valid date. | DE, EN | |
+| 3.5 | `block_time_step` | Bitte wähl eine Zeit in 5-Minuten-Schritten, z. B. 09:05. | Please pick a time in 5-minute steps, e.g. 09:05. | DE, EN | also a malformed time |
+| 3.5 | `block_time_missing` | Diese Uhrzeit gibt es an diesem Tag nicht (Zeitumstellung). | This time doesn't exist on this day (clock change). | DE, EN | a time the spring clock change skips |
+| 3.5 | `block_past` | Dieser Beginn ist schon vorbei. Wähl bitte eine spätere Zeit. | This start has already passed. Please pick a later time. | DE, EN | the past-start line at "Von" |
+| 3.5 | `admin_blocks_title` | Blocks | Blocks | DE, EN | `<title>` and h1; the nav word |
+| 3.5 | `admin_block_row` | {date} · {time} · {reason} | {date} · {time} · {reason} | DE, EN | list row |
+| 3.5 | `admin_block_deleted` | Block gelöscht. | Block deleted. | DE, EN | status after a delete |
+| 3.5 | `admin_day_block` | Block · {reason} | Block · {reason} | DE, EN | day-view block row |
+| 3.6 | `admin_call_reason_keybox_refused` | Schlüsselmail abgelehnt | Keybox email refused | EN | |
+| 3.6 | `admin_call_reason_warning_refused` | Warnmail abgelehnt | Warning email refused | EN | |
+| 3.6 | `admin_call_reason_keybox_expired` | Schlüsselmail ist nicht rausgegangen | Keybox email never went out | DE, EN | the keybox email expired at the start |
+| 3.6 | `admin_call_reason_keybox_overdue` | Schlüsselmail hängt seit über 15 Minuten | Keybox email stuck for over 15 minutes | DE, EN | still retrying, or held back because the code or the instructions are empty |
+| 3.6 | `admin_call_reason_warning_expired` | Warnmail ist nicht rausgegangen | Warning email never went out | DE, EN | an urgent heat-change email expired |
+| 3.6 | `admin_call_reason_warning_overdue` | Warnmail ist noch nicht raus, es wird knapp | Warning email not out yet, time is short | DE, EN | an urgent heat-change email still not sent 20 minutes before the earliest arrival |
+| 3.6 | `admin_call_code` | Code durchgeben: {code} | Give the code: {code} | DE, EN | keybox entries: the current code to give |
+| 3.6 | `admin_call_date_today` | Heute, {date} | Today, {date} | EN | the date line; other days show the short date alone; EN drafted |
+| 3.6 | `admin_call_date_tomorrow` | Morgen, {date} | Tomorrow, {date} | EN | the date line; other days show the short date alone; EN drafted |
+| 3.6 | `admin_call_heading` | {time} · {name} | {time} · {name} | DE, EN | the entry's `h3` |
+| 3.6 | `admin_call_status_no_name` | Angerufen. Anrufliste: {count}. | Called. Call list: {count}. | DE, EN | status after "Angerufen" when the name is erased or blank |
+| 3.7 | `admin_settings_changeover_note` | Gilt nur für neue Buchungen. | Only applies to new bookings. | EN | |
+| 3.7 | `admin_settings_password_note` | Alle anderen Admins werden abgemeldet. | All other admins will be signed out. | EN | |
+| 3.7 | `admin_settings_preheat_title` | Vorheizzeit ändern? | Change pre-heat window? | EN | |
+| 3.7 | `admin_settings_preheat_what` | {from} → {to} Minuten · {count} Buchung bekommt eine neue Ankunftszeit / {from} → {to} Minuten · {count} Buchungen bekommen eine neue Ankunftszeit | {from} → {to} minutes · {count} booking gets a new arrival time / {from} → {to} minutes · {count} bookings get a new arrival time | DE, EN | the DE plural is EXPERIENCE copy |
+| 3.7 | `admin_settings_save` | Speichern | Save | EN | |
+| 3.7 | `admin_settings_instructions_de` | Deutsch | German | EN | EN of the label "Deutsch" |
+| 3.7 | `settings_instructions_too_long` | Der Text ist zu lang. Bitte höchstens 4000 Zeichen. | That text is too long. Please keep it to 4000 characters. | DE, EN | instructions over 4000 characters |
+| 3.8 | `admin_settings_season_create` | Nächste Saison anlegen | Add next season | DE, EN | the button when no current or next season exists |
+| 3.8 | `admin_settings_season_last` | Letzte Saison (vorbei) | Last season (ended) | DE, EN | the read-only ended season |
+| 3.8 | `admin_settings_season_range` | {start} – {end} | {start} – {end} | DE, EN | its dates, with the year |
+| 3.8 | `settings_season_overlap` | Diese Daten überschneiden sich mit einer anderen Saison. | These dates overlap another season. | DE, EN | dates overlapping another season, on Beginn |
+| 3.8 | `settings_season_end_past` | Das Ende darf nicht in der Vergangenheit liegen. | The end can't be in the past. | DE, EN | a season end before today, on Ende |
+| 3.8 | `settings_keybox_invalid` | Höchstens 32 Zeichen, ohne Zeilenumbruch. | At most 32 characters, no line breaks. | DE, EN | a code over 32 characters or with a line break |
+| 3.8 | `admin_settings_old_code_heading` | Kommende Buchungen mit einem alten Code: | Upcoming bookings with an old code: | DE, EN | above two or more old-code groups |
+| 3.8 | `admin_settings_old_code` | {count} kommende Buchung hat ihre Schlüsselmail noch mit dem alten Code {code} bekommen: / {count} kommende Buchungen haben ihre Schlüsselmail noch mit dem alten Code {code} bekommen: | {count} upcoming booking got its keybox email with the old code {code}: / {count} upcoming bookings got their keybox email with the old code {code}: | DE, EN | the singular is drafted |
+| 3.8 | `admin_settings_keybox_note` | Gilt für jede Schlüsselmail ab jetzt; verschickte Mails bleiben. | Applies to every keybox email from now on; emails already sent stay as they are. | EN | |
+| 3.9 | `settings_season_start_past` | Der Beginn darf nicht in der Vergangenheit liegen. | The start can't be in the past. | DE, EN | a new or upcoming season starting before today, on Beginn |
+| 4.2 | `admin_contact_erased` | gelöscht | deleted | DE, EN | a purged name, email or mobile |
+
+Notes on these strings:
+
+- **Already in the catalogue:** `mail_keybox_subject`, `mail_heat_good_subject`, `mail_heat_cold_subject`, `mail_heat_arrival_subject`, `settings_contact_invalid`, `field_required`, `admin_call_stale`, `block_end_not_after_start` were listed as drafts before, but EXPERIENCE.md has them word for word, DE and EN.
+- **Screen readers (1.4):** they hear the limit and the notice as sentences: "18:15, schon heiss. Bis 90 Min. Ofen läuft. Komm um 18:15." (the visible notice joins them with " · "). "Nur" is used for exactly one duration, "Bis" for fewer than five, and nothing for all five. The EN day title follows the DE pattern.
+- **Reused strings:** the empty mobile field gets the UX mobile message (`mobile_invalid`), which reads as a request. A crafted or stale booking field and a command `invalid` show the UX network-failure message, since nothing was booked. An empty block reason uses `field_required`. A malformed season date uses `block_date_invalid`, a malformed operating hour `block_time_step`. A collapsed range, or an arrival already past at the send, reuses the day-view cold notice after the email's lead.
+- **Reply to a cancelled guest (3.4):** EXPERIENCE gives the reply as one run of text; the app splits it into the greeting, a blank line, the sentence, a blank line and the brand. The EN subject and body say "cancelled" on purpose: the guest asked to cancel, and "deleted" reads like a system action to them; the admin's own line says "deleted". The admin's line shows the time range, the body only the start.
+
+#### Where the needed strings ended up
+
+The numbers are the ones the stories cite.
 
 **Guest pages**
 
-| # | Needed by | Strings (DE and EN unless noted) |
-| --- | --- | --- |
-| 1 | 1.4, 1.7, 1.8, 1.9 | EN `<title>` patterns: "Tue, 12 January · Sauna Luegisee", "Book 18:00 · Sauna Luegisee", "Booked · Sauna Luegisee"; EN titles for `/info`, `/privacy`, `/imprint`; EN error title prefix for "Fehler: " |
-| 2 | 1.2, 1.9 | EN footer link labels for So funktioniert's · Datenschutz · Impressum |
-| 3 | 1.5 | EN "Vorheriger Tag" / "Nächster Tag"; EN "Lädt …"; the "Heute" / "Today" strip link (copy and placement, 44 px target), which UX does not specify yet |
-| 4 | 1.5 | Singular day-switch status ("1 freie Zeit" / "1 free time") |
-| 5 | 1.4, 1.6 | EN screen-reader names for rows ("16:00 to 17:00, taken", "18:15, already hot. … Book.") |
-| 6 | 1.7 | EN "Wird gebucht …" and the EN slow-submit status |
-| 7 | 1.7 | EN duration option names ("90 minutes, until 19:30"); EN unavailable note ("120–180 min not possible: next booking at 20:00."); DE/EN variants of that note when a block or the end of operating hours is the reason |
-| 8 | 1.7 | Singular submit summary ("1 Angabe fehlt oder stimmt nicht.") |
-| 9 | 1.7 | EN back link and its accessible name ("Back to Tuesday, 12 January") |
-| 10 | 1.8 | EN for "Das hat sich gerade geändert.", "So stand es bei der Buchung. Änderungen schicken wir dir per Mail." and "Der Schlüsselcode ist schon unterwegs in dein Postfach." |
-| 11 | 1.8 | On-screen keybox sentence ("Den Schlüsselcode bekommst du am Mo 11. Januar um 18:00." or similar); EN details terms for Wann · Personen · Absagen; EN "Absagen: schreib an …" |
-| 12 | 1.7, 1.8 | Guest 404 page for an unknown `/booked/{id}`: heading and one line |
+| # | Needed by | Strings | Keys |
+| --- | --- | --- | --- |
+| 1 | 1.4, 1.7, 1.8, 1.9 | EN `<title>` patterns and the error title prefix | `calendar_title`, `book_title`, `booked_title`, `info_title`, `privacy_title`, `imprint_title`, `title_error` |
+| 2 | 1.2, 1.9 | EN footer link labels | `footer_info`, `footer_privacy`, `footer_imprint` |
+| 3 | 1.5 | Day arrows, loading status, link to today | `day_prev`, `day_next`, `day_loading`, `today_link` |
+| 4 | 1.5 | Singular day-switch status | `day_status` |
+| 5 | 1.4, 1.6 | EN screen-reader names for rows | `row_sr_hot`, `row_sr_cold`, `row_sr_taken`, `row_sr_book` |
+| 6 | 1.7 | EN busy and slow-submit status | `submit_busy` (the slow line is EXPERIENCE copy) |
+| 7 | 1.7 | Duration option names and unavailable notes, with the block and operating-hours variants | `duration_option`, `duration_end_note`, `duration_unavailable_booking`, `duration_unavailable_block`, `duration_unavailable_hours`, `duration_unavailable`, `duration_only_possible` |
+| 8 | 1.7 | Singular submit summary | `error_summary` |
+| 9 | 1.7 | EN back link and its accessible name | `book_back_name` |
+| 10 | 1.8 | EN changed line, revisit line and "already on its way" line | `booked_changed`, `booked_revisit`, `booked_keybox_sent` |
+| 11 | 1.8 | On-screen keybox sentence, details terms, cancel line | `booked_keybox`, `booked_keybox_at`, `booked_when`, `booked_people_term`, `booked_cancel_term`, `booked_cancel` |
+| 12 | 1.7, 1.8 | Guest 404 page: heading and one line | `not_found_title`, `not_found_heading`, `error_page_home` |
 
 **Emails**
 
-| # | Needed by | Strings (DE and EN unless noted) |
-| --- | --- | --- |
-| 13 | 2.1, 2.2, 2.3, 3.4 | EN body key lines for every email (the catalogue has EN subjects only): confirmation, keybox, good news, urgent hot → cold start, later earliest arrival, earlier latest arrival, and the prepared reply ("Hello Lena, …") |
-| 14 | 2.1 | Confirmation variant when booked past the 24-hour cutoff ("the code follows in a moment") |
-| 15 | 2.1 | Email detail labels: date, start, duration, party size |
-| 16 | 2.2 | Keybox email: the marker that the current notice is the one that counts, and the instructions heading |
-| 17 | 2.3 | Urgent later-earliest body with a collapsed range ("Nur 15 Minuten zum Einheizen: komm um 17:45 …") |
+| # | Needed by | Strings | Keys |
+| --- | --- | --- | --- |
+| 13 | 2.1, 2.2, 2.3, 3.4 | EN body key lines for every email | `mail_notice_may_change`, `mail_keybox`, `mail_heat_good_body`, `mail_heat_now_cold`, `mail_heat_later_earliest`, `mail_heat_longer_preheat`, `mail_heat_arrival`, `admin_reply_greeting`, `admin_reply_body` |
+| 14 | 2.1 | Confirmation variant when booked past the 24-hour cutoff | `mail_keybox_now` |
+| 15 | 2.1 | Email detail labels | `mail_detail_date`, `mail_detail_start`, `mail_detail_duration`, `mail_detail_people` |
+| 16 | 2.2 | Keybox email: the marker that the current notice counts, the instructions heading | `mail_keybox_counts`, `mail_keybox_instructions_heading` |
+| 17 | 2.3 | Urgent body with a collapsed range | reuses `cold_notice_short` after the lead |
 
 **Admin pages**
 
+| # | Needed by | Strings | Keys |
+| --- | --- | --- | --- |
+| 18 | 3.1 | Sign-in page title, field and button | `admin_login_title`, `admin_password_label`, `admin_sign_in` |
+| 19 | 3.1–3.8, 5.5, 6.1 | `<title>` for every admin route | `admin_login_title`, `admin_home_title`, `admin_day_title`, `admin_booking_title`, `admin_booking_gone_title`, `admin_blocks_title` (Einstellungen reuses `admin_nav_settings`); open: 6.1 |
+| 20 | 3.1 | Worker heartbeat warning with time | `admin_worker_stale`, `admin_worker_not_running`, `admin_worker_failing` |
+| 21 | 3.1 | Singular badge hidden texts | `admin_badge_calls`, `admin_badge_replies` |
+| 22 | 3.2 | EN skip link to the bookings | `skip_to_bookings` |
+| 23 | 3.2 | Booking row party size, EN and singular | `booked_people` |
+| 24 | 3.2 | Schlüsselmail status for `in_flight`, `transient_failure`, `expired` and `cancelled` | `admin_keybox_in_flight`, `admin_keybox_retrying`, `admin_keybox_expired`, `admin_keybox_cancelled` |
+| 25 | 3.2 | Refused non-urgent emails on booking detail and admin home | `admin_refused_heading`, `admin_refused_item`, `admin_refused_item_plain`, `admin_kind_confirmation`, `admin_kind_heat_change`, `admin_flag_refused` |
+| 26 | 3.2 | Out-of-season / out-of-hours flag texts (also 3.7, 3.8) | `admin_flag_tag`, `admin_flag_detail`, `admin_strip_flagged`, `admin_flag_outside` |
+| 27 | 3.2 | Admin not-found pages | `admin_not_found_link` |
+| 28 | 3.3, 3.5, 3.7 | EN impact-dialog titles, what lines and confirm buttons | `admin_delete_title`, `admin_delete_button`, `admin_cancel`, `admin_block_delete_title`, `admin_block_save_title`, `admin_block_delete_button`, `admin_block_save_button`, `admin_block_what`, `admin_settings_preheat_title`, `admin_settings_preheat_what`, `admin_settings_save` |
+| 29 | 3.4 | Copy status and the no-clipboard hint | `admin_reply_copied`, `admin_reply_copy_hint` |
+| 30 | 3.5 | Block form labels, EN reasons and buttons | `admin_block_field_date`, `admin_block_field_start`, `admin_block_field_end`, `admin_block_field_reason`, `admin_block_reason_cleaning`, `admin_block_reason_maintenance`, `admin_block_reason_private_use`, `admin_blocks_new`, `admin_block_check` |
+| 31 | 3.5 | Block validation | `block_end_not_after_start` (EXPERIENCE copy), `block_date_invalid`, `block_time_step`, `block_time_missing`, `block_past` |
+| 32 | 3.5 | Blocks list row format | `admin_block_row` |
+| 33 | 3.5, 3.7 | Singular overlap and new-arrival lines | `admin_block_overlap`, `admin_settings_preheat_what` |
+| 34 | 3.6 | Call-list reasons and the code line | `admin_call_reason_keybox_expired`, `admin_call_reason_keybox_overdue`, `admin_call_reason_warning_expired`, `admin_call_reason_warning_overdue`, `admin_call_code` |
+| 35 | 3.8 | Next season, overlap error, ended season, old-code heading | `admin_settings_season_create`, `settings_season_overlap`, `admin_settings_season_last`, `admin_settings_old_code_heading` |
+| 36 | 4.2 | Placeholder for purged contact fields | `admin_contact_erased` |
+
+**Not built yet**
+
 | # | Needed by | Strings (DE and EN unless noted) |
 | --- | --- | --- |
-| 18 | 3.1 | Sign-in page `h1` and `<title>`, password field label, button label ("Anmelden") |
-| 19 | 3.1–3.8, 5.5, 6.1 | `<title>` for every admin route |
-| 20 | 3.1 | Worker heartbeat warning with time ("Der Versand läuft seit {Zeit} nicht.") |
-| 21 | 3.1 | Singular and plural badge hidden texts ("1 Anruf offen", "2 Antworten offen") |
-| 22 | 3.2 | EN skip link "Skip to bookings" |
-| 23 | 3.2 | Booking row party size in EN and singular ("1 Person" / "1 person", "2 people") |
-| 24 | 3.2 | Schlüsselmail status for `in_flight`, `transient_failure` (retrying), `expired` and `cancelled` (the catalogue has sent, planned and refused only) |
-| 25 | 3.2 | Label for refused non-urgent emails on booking detail (e.g. "Bestätigung abgelehnt: {Grund}") and the admin-home flag line for them |
-| 26 | 3.2 | Out-of-season / out-of-hours flag text on the row, on detail and on out-of-season days appended to the admin strip; singular "1 Buchung liegt ausserhalb der neuen Zeiten. Sie bleibt gültig." (also 3.7, 3.8) |
-| 27 | 3.2 | Admin not-found pages (unknown booking id, day not in any season and without bookings or blocks) |
-| 28 | 3.3, 3.5, 3.7 | EN impact-dialog titles, what lines and confirm buttons ("Delete booking?", "Delete block?", "Save block?", "Change pre-heat window?", "Delete booking", "Save") |
-| 29 | 3.4 | "Text kopieren" success status (e.g. "Kopiert.") and the no-clipboard fallback hint |
-| 30 | 3.5 | Block form labels (date, from, to, reason legend); EN reason labels (Cleaning · Maintenance · Private use); EN "Neuer Block" / "Prüfen" |
-| 31 | 3.5 | Block validation: end not after start, not on a 5-minute step, start already passed |
-| 32 | 3.5 | Blocks list row format |
-| 33 | 3.5, 3.7 | Singular "Dieser Block überschneidet 1 Buchung …" and "1 Buchung bekommt eine neue Ankunftszeit" |
-| 34 | 3.6 | Call-list reasons for an expired keybox email, an overdue keybox email (still retrying, or held back because the keybox code or instructions are empty) and an expired urgent heat-change email; the keybox "code to give" line ("Code durchgeben: 4711") |
-| 35 | 3.8 | EN "Nächste Saison anlegen"; season overlap error; read-only ended-season label; grouped old-code list heading after a second code change |
-| 36 | 4.2 | Placeholder for purged contact fields ("gelöscht" / "deleted") |
 | 37 | 5.5 | Readiness warning on admin home: heading and one line per item (keybox code missing, instructions DE/EN missing, contact address missing or placeholder, operator texts still placeholders, season dates or operating hours not confirmed, admin password not set, production env value missing) |
 | 38 | 6.1, 6.2 | Readings ("Am meisten los: Samstag ab 17 Uhr.", the FR-24 reading); week label "ab Mo 4. Januar"; "not enough data for a comparison" line; season selector label; figure and table headers (bookings, booked hours, unique guests, repeat share, empty share, hot / cold start unbooked / booked) |
 
@@ -482,7 +736,7 @@ So that every page I will use later rests on a base that is checked from the fir
 **Then** it is created with `sv create` (SvelteKit 3.1.1, Svelte 5.57.3, TypeScript 6.0.3, Vite 8.3.6, `@sveltejs/vite-plugin-svelte` 7.3.1), `sv add paraglide` with `@inlang/paraglide-js` 2.29.3 (locales `de` base and `en`, strategy cookie → preferredLanguage → base locale, no URL prefixes), `@sveltejs/adapter-node` 6.0.1, Drizzle ORM 0.45.4 + drizzle-kit 0.31.11 on better-sqlite3 13.0.3, Vitest 4.1.12 and svelte-check 4.7.8, with the committed lockfile
 **And** the Node version is pinned for development to 26.13.0 (`.nvmrc` and `engines` in `package.json`)
 **And** the source tree follows the Structural Seed: `src/lib/{domain,time,schemas,paraglide,server/{env.ts,db,db/queries,commands,worker,mail}}`, `src/routes/(guest)`, `src/routes/admin`, `messages/de.json`, `messages/en.json`
-**And** imports use `#lib/…` with explicit extensions, `$app/state` (never `$app/stores`), hook types from `@sveltejs/kit/hooks`, and `kit.paths.origin = 'https://sauna-luegisee.ch'`
+**And** imports use `#lib/…` with explicit extensions, `$app/state` (never `$app/stores`), hook types from `@sveltejs/kit/hooks`, and `kit.paths.origin = 'https://sauna-luegisee.ch'` for builds only (in `vite dev` a fixed origin would make SvelteKit's CSRF check reject forms; spec 1.1)
 
 **Given** the scaffolded project
 **When** the database connection module is opened
@@ -632,7 +886,7 @@ So that I can pick a time knowing whether the stove will already be going.
 **Given** a selectable day
 **When** a guest opens `/` (today) or `/day/{yyyy-mm-dd}`
 **Then** the day is server-rendered with one `h1` ("Heute, 12. Januar" on today, else "Dienstag, 12. Januar", eyebrow and date in one heading) and a unique `<title>` ("Di, 12. Januar · Sauna Luegisee"; EN pattern per "Copy not yet in the UX catalogue")
-**And** the list shows every offered start time from the Story 1.3 core in time order plus one taken row per booking or block, times in `<time datetime>`, each row on the grid `minmax(76px, max-content) 1fr auto`, padding 16/14, radius 3 px
+**And** the list shows every offered start time from the Story 1.3 core in time order plus one taken row per booking or block, clipped to operating hours; overlapping ones (a block over a booking) merge into one row, touching ones stay separate (spec 1.4); times in `<time datetime>`, each row on the grid `minmax(76px, max-content) 1fr auto`, padding 16/14, radius 3 px
 **And** hot rows have a 2 px solid hot border, flame and "SCHON HEISS" / "ALREADY HOT" with the notice "Ofen läuft. Komm um 18:15." / "The stove's going. Come at 18:15."; cold-start rows have a 2 px dashed cold-start border, snowflake and "KALTSTART" / "COLD START" (arrival time added in Story 1.6)
 **And** taken rows show a 1 px line border, lock, "BELEGT" / "TAKEN", the start time 18/400 struck through in taken colour, "bis 17:00" / "until 17:00", a 12 px hatch only in the left band, no chevron, not interactive, read as "16:00 bis 17:00, belegt"
 **And** start times with limited durations add "Nur 60 Min. · …" / "60 min only · …" or "Bis 90 Min. · …" / "Up to 90 min · …" to the notice
@@ -726,7 +980,7 @@ So that the sauna is hot when my time starts.
 
 **Given** the pure core
 **When** a notice is computed
-**Then** it is the canonical Notice value `{ heat: 'hot' | 'cold', earliest: instant | null, latest: instant | null }` with one canonical JSON serialization (hot → both null; collapsed range → `earliest` only)
+**Then** it is the canonical Notice value `{ heat: 'hot' | 'cold', earliest: instant | null, latest: instant | null }` with one canonical JSON serialization (hot → both null; collapsed range, i.e. earliest at or after latest, so equal counts too → `earliest` only; user decision, spec 1.6)
 **And** `noticeEquals` compares two notices and is the only notice comparison in the codebase
 **And** "already past" and "minutes to heat" are derived at render time, never stored
 
@@ -834,7 +1088,7 @@ So that the wagon is mine without an account or password.
 
 **Given** two guests submit conflicting bookings at the same moment (e.g. 17:00–18:00 and 18:00–19:00 with a 15-min changeover)
 **When** both commands run
-**Then** exactly one succeeds; the other returns `{ ok: false, code: 'conflict' }` and the action `fail(409, { code, date })`
+**Then** exactly one succeeds; the other returns `{ ok: false, code: 'conflict' }` and the action answers with a 303 to `/day/{date}?error=conflict&time=hhmm` (spec 1.7 instead of `fail(409)`, so it works the same without JavaScript)
 **And** that guest lands on the refreshed day with "18:00 ist gerade weggegangen. So sieht der Tag jetzt aus. Deine Angaben sind noch da." first in `main` (`tabindex="-1"`, focused on load), `<title>` prefixed "Fehler: ", 17:00 shown taken and 18:15 offered hot
 **And** name, email and mobile were kept in `sessionStorage` (written on input and submit; the only sessionStorage use) and prefill the next form they open; without JavaScript they are asked again
 
@@ -908,7 +1162,7 @@ So that I know when to arrive and what happens next.
 **Given** an unknown or malformed public id
 **When** `/booked/{id}` is requested
 **Then** the 404 page from Story 1.7 is still shown (heading and line per "Copy not yet in the UX catalogue") and nothing about any booking is revealed
-**And** the confirmation load returns only date, start time, duration, party size, notice at booking and keybox-email time, never name, email or mobile
+**And** the confirmation load returns only date, start time, duration, party size, notice at booking, keybox-email time and the admin contact address (for "Absagen"), never the guest's name, email or mobile
 
 **Covers:** FR-7, FR-10 (on-screen part), FR-11 (timing shown), FR-20 (admin contact setting), NFR-3, NFR-10, UX-DR16, UX-DR28, UX-DR45, UX-DR51, UX-DR65, UX-DR69, AD-3, AD-7, AD-9, AD-13, AD-24, AD-26
 
@@ -1002,7 +1256,7 @@ So that I have the details in my inbox and know what to do if plans change.
 **Given** the migration for this story
 **When** it runs
 **Then** it creates `outbox` (booking id, kind `confirmation`·`keybox`·`heat_change`, state `pending`·`in_flight`·`accepted`·`refused`·`transient_failure`·`expired`·`cancelled`, due instant, `claimed_at`, the snapshot columns `snapshot_notice` (canonical Notice JSON), `snapshot_keybox_code` (nullable), `snapshot_locale` and `snapshot_urgent` (nullable boolean), reason, outcome instant) with no contact data or rendered content, and `worker_heartbeat` (one row)
-**And** the keybox and heat-change stories (2.2, 2.3) write these existing columns and add no snapshot migration of their own
+**And** the keybox story (2.2) writes these existing columns and adds no snapshot migration; the heat-change story (2.3) adds one column, `snapshot_last_told` (migration 0006, decided in spec 2.3)
 
 **Given** a successful book command
 **When** its transaction commits
@@ -1010,9 +1264,9 @@ So that I have the details in my inbox and know what to do if plans change.
 
 **Given** the app starts
 **When** `hooks.server.ts` init runs
-**Then** one worker loop starts behind a module-level singleton (no second loop under dev HMR), and `in_flight` rows older than the in-flight timeout return to `pending` (at-least-once)
+**Then** one worker loop starts behind a module-level singleton (no second loop under dev HMR), and on every tick, the first one included, `in_flight` rows older than the in-flight timeout return to `pending` (at-least-once; spec 2.1)
 **And** the loop ticks about every minute, schedules the next tick only after the current one finishes, catches and logs its own errors and never exits
-**And** each tick records the heartbeat through a command
+**And** each tick whose drain did not fail records the heartbeat through a command; a failed drain records none, so an old heartbeat shows it (specs 2.1, 2.5)
 
 **Given** a due `pending` confirmation row
 **When** the worker claims it
@@ -1074,7 +1328,7 @@ So that I can get in and know exactly when to arrive.
 
 **Given** the keybox code setting is empty, or the access and return instructions in the booking's language are empty
 **When** a keybox row is due
-**Then** the claim command does not claim it: the row stays `pending`, no email is sent, and the worker logs one line per tick naming the row id and the missing setting (never a code)
+**Then** the claim command does not claim it: the row stays `pending`, no email is sent, and the worker logs one line naming the row id and the missing setting (never a code) when the row becomes held or misses another setting, not on every tick
 **And** the AD-21 rule "keybox row not `accepted` 15 min after due" therefore puts the booking on the call list (Story 3.6), and once the setting is filled the next tick sends the email, still only up to the start time
 **And** the launch readiness check (Story 5.5) lists the empty setting before launch
 
@@ -1100,8 +1354,8 @@ So that I can get in and know exactly when to arrive.
 
 **Given** the core
 **When** keybox phase is computed
-**Then** a booking is in the keybox phase once its keybox row is terminal (`accepted`, `refused`, `expired`), with unit tests for each transition of the AD-23 diagram: `pending` → `in_flight`; `in_flight` → `accepted`, `refused` or `transient_failure`; `transient_failure` → `in_flight`; `pending` or `transient_failure` → `expired` at the start time (never `in_flight` → `expired`)
-**And** a test covers an `in_flight` row older than the in-flight timeout at boot after the start time: it returns to `pending` and becomes `expired` on the next tick
+**Then** a booking is in the keybox phase once its keybox row is terminal (`accepted`, `refused`, `expired`), with unit tests; each transition of the AD-23 diagram is tested on a temporary database in `commands/outbox.test.ts`, where the transitions live: `pending` → `in_flight`; `in_flight` → `accepted`, `refused` or `transient_failure`; `transient_failure` → `in_flight`; `pending` or `transient_failure` → `expired` at the start time (never `in_flight` → `expired`)
+**And** a test covers an `in_flight` row older than the in-flight timeout at a tick after the start time: it returns to `pending` and becomes `expired` on the next tick
 
 **Covers:** FR-11, FR-27, NFR-3, NFR-4, NFR-9, UX-DR58, UX-DR59, AD-4, AD-6 (keybox phase), AD-7, AD-9, AD-19, AD-23, AD-24
 
@@ -1147,7 +1401,7 @@ So that I arrive at the right time without being spammed by back-and-forth chang
 **And** templates for urgent hot → cold start ("Wichtig: Kaltstart Sa 16. Januar, 18:30, komm zwischen 17:50 und 18:00") and earlier latest arrival ("Wichtig: neue Ankunftszeit für …", "Wir heizen jetzt länger vor. Komm zwischen 17:10 und 17:20 und heiz ein.") exist in DE and EN and are rendered in tests from snapshots, ready for the deletion and pre-heat triggers of Epic 3
 **And** every subject carries weekday, date and time
 
-**Given** a booking whose keybox row is `in_flight` or terminal
+**Given** a booking whose keybox row is `in_flight`, retrying (`transient_failure`, Story 2.5) or terminal
 **When** a heat change happens or the keybox row is claimed
 **Then** open heat-change rows for it are `cancelled` and no new one is upserted; no heat-change email is sent after the keybox email
 
@@ -1185,6 +1439,7 @@ So that we can phone guests whose code or warning did not get through.
 **Given** the pure core
 **When** a booking's send problems are computed from its outbox rows and `now`
 **Then** it reports call required with reason when the latest keybox row or latest urgent heat-change row is `refused` or `expired` with `resolved_at` unset ("Schlüsselmail abgelehnt" / "Warnmail abgelehnt"), or when a keybox row is not `accepted` 15 minutes after its due time (still being retried)
+**And** the keybox overdue time is clamped to at most 5 minutes before the start and never before the due time (spec 2.4), and since Story 2.5 an urgent heat-change row still not sent 20 minutes before the earliest possible arrival is call required too (`warning_overdue`)
 **And** it reports other refused rows (confirmation, good-news heat change) as non-urgent refusals shown with the booking
 **And** a row with `resolved_at` set never raises an entry again, even if its state later changes (e.g. an overdue keybox row resolved by mark called that afterwards becomes `refused` or `expired`)
 **And** unit tests cover each case including the 15-minute rule and resolved rows; the call-list display is built in Epic 3
@@ -1272,7 +1527,7 @@ So that only operators reach guest details and I can see at a glance whether any
 **When** it renders the Übersicht tab
 **Then** it carries two separate count badges, phone icon with the call-list count and mail icon with the reply-reminder count, each with hidden text ("2 Anrufe offen" / "1 Antwort offen"), each showing "0" when empty and never summed
 **And** the call-list count comes from a core function that derives the call list per AD-21 from non-deleted, not-yet-started bookings and their outbox rows (with unit tests for every trigger, "call required wins", and entries dropping at start time)
-**And** the reply-reminder count comes from the query `deleted_at IS NOT NULL AND reply_done_at IS NULL AND email IS NOT NULL` (columns from Story 1.3 and this story's migration)
+**And** the reply-reminder count comes from the query `deleted_at IS NOT NULL AND reply_done_at IS NULL AND email IS NOT NULL` and a non-blank email (spec 3.4; columns from Story 1.3 and this story's migration)
 **And** the badge hidden texts have singular and plural variants per "Copy not yet in the UX catalogue".
 
 **Given** a signed-in admin
@@ -1282,7 +1537,7 @@ So that only operators reach guest details and I can see at a glance whether any
 **Given** a signed-in admin opens `/admin`
 **When** the admin home renders
 **Then** it has the `h1` "Übersicht" / "Overview", a single column on phones and a two-column layout up to 1040 px on laptops (left column for the call list and replies, right column for next bookings)
-**And** if the last worker heartbeat is older than 5 minutes (or none exists), an error inline message at the top says the worker is not running and since when, with a clock time (copy per "Copy not yet in the UX catalogue"); with a fresh heartbeat no warning is shown.
+**And** if the last worker heartbeat is at least 5 minutes old (or none exists), an error inline message at the top says the worker is not running and, when there was one, since when, with a clock time; if it is fresh but sends have been failing for at least 15 minutes (`failing_since`, Story 2.5), the message says since when no email has gone out (copy per "Copy not yet in the UX catalogue"); otherwise no warning is shown.
 
 **Covers:** FR-15, NFR-7, NFR-8, FR-27, UX-DR8, UX-DR12, UX-DR22, UX-DR25, UX-DR39, UX-DR44, UX-DR46, UX-DR53, UX-DR55, UX-DR66, UX-DR69, UX-DR71, UX-DR74, UX-DR75, AD-2, AD-3, AD-5, AD-10, AD-11, AD-20, AD-21, Additional: admin password bootstrap (scaffold decision 3)
 
@@ -1390,7 +1645,7 @@ So that a cancellation never surprises the next guest without us knowing whether
 **Given** the admin confirms and the impact is unchanged
 **When** the delete command runs in one `BEGIN IMMEDIATE` transaction
 **Then** it sets `deleted_at` on the booking (the row is never removed) and cancels its `pending` and `transient_failure` outbox rows
-**And** it recomputes the affected booking's notice: if `classifyHeatChange(lastTold, current) ≠ none` and that booking is not in the keybox phase and its keybox row is not `in_flight`, it upserts exactly one open `heat_change` row due now + 10 min (resetting an existing open one); in the keybox phase it enqueues nothing and the change appears on the derived call list; with `none` it enqueues nothing
+**And** it recomputes the affected booking's notice: if `classifyHeatChange(lastTold, current) ≠ none` and that booking is not in the keybox phase and its keybox row is not `in_flight` or retrying (Story 2.5), it upserts exactly one open `heat_change` row due now + 10 min (resetting an existing open one); in the keybox phase it enqueues nothing and the change appears on the derived call list; with `none` it enqueues nothing
 **And** the deleted booking's guest is not emailed automatically
 **And** the deleted booking disappears from the guest calendar, admin day view, next bookings and any call-list entry at once, and its start time is offered again with its new heat state.
 
@@ -1428,7 +1683,7 @@ So that every cancelling guest hears back from us and no admin answers twice.
 **When** the day view appears after the delete
 **Then** a reply reminder for that guest is shown at the top: a dashed `line-strong` box with the guest name, muted "Di 12. Januar, 16:00–17:00 · gelöscht", the email as text and as a `mailto:` link (mail icon, 44 px hit area), the secondary buttons "Text kopieren" and "Erledigt".
 
-**Given** deleted bookings matching `deleted_at IS NOT NULL AND reply_done_at IS NULL AND email IS NOT NULL`
+**Given** deleted bookings matching `deleted_at IS NOT NULL AND reply_done_at IS NULL AND email IS NOT NULL` with a non-blank email (spec 3.4)
 **When** the admin home renders
 **Then** the `h2` "Antworten" / "Replies" with its count badge (1.5 px text box, min 24 px, tabular-nums) lists one reminder per booking, oldest deletion first
 **And** with none, the section stays visible with "0" and "Keine offenen Antworten." / "No replies waiting."
@@ -1511,7 +1766,7 @@ So that nobody can book while the wagon is unavailable and guests are told when 
 
 **Given** the admin confirms "Block speichern" with an unchanged impact
 **When** the create-block command runs in one exclusive transaction
-**Then** it rechecks overlap, changeover gap and past against fresh state, inserts the block, and for the affected booking upserts one open `heat_change` row due now + 10 min only when `classifyHeatChange(lastTold, current) ≠ none` and the booking is not in the keybox phase and its keybox row is not `in_flight` (in the keybox phase the call list carries it)
+**Then** it rechecks overlap, changeover gap and past against fresh state, inserts the block, and for the affected booking upserts one open `heat_change` row due now + 10 min only when `classifyHeatChange(lastTold, current) ≠ none` and the booking is not in the keybox phase and its keybox row is not `in_flight` or retrying (Story 2.5; in the keybox phase the call list carries it)
 **And** if the impact changed it refuses with `stale` and the dialog shows the new impact with "Die Auswirkung hat sich geändert. Bitte prüf sie nochmal."
 **And** after saving, the admin returns to Blocks with "Gespeichert." in a status message.
 
@@ -1549,7 +1804,7 @@ So that guests whose keybox email already went out, or whose email failed, still
 **When** the call list renders
 **Then** its entry is marked *optional* (`line-strong` border, muted text).
 
-**Given** a booking whose latest keybox row or latest urgent heat-change row is `refused` or `expired`, or whose keybox row is still not `accepted` 15 minutes after its due time, with `resolved_at` unset
+**Given** a booking whose latest keybox row or latest urgent heat-change row is `refused` or `expired`, or whose keybox row is still not `accepted` at its overdue time (Story 2.4), or whose latest heat-change row is urgent and still not sent at its overdue time (Story 2.5, `warning_overdue`), with `resolved_at` unset
 **When** the call list renders
 **Then** it is *Anruf nötig* with the reason ("Schlüsselmail abgelehnt", "Warnmail abgelehnt", or the lines for an expired keybox email, an overdue keybox email and an expired urgent heat-change email per "Copy not yet in the UX catalogue"), and keybox entries show the current keybox code to give ("Code durchgeben: 4711", same section)
 **And** when both triggers apply to one booking there is one entry, marked *Anruf nötig*.
@@ -1564,8 +1819,8 @@ So that guests whose keybox email already went out, or whose email failed, still
 
 **Given** an entry displayed with notice N
 **When** the admin taps "Angerufen" and the current notice still equals N
-**Then** the mark-called command writes N (from the posted canonical notice token) as `last_told_notice`, sets `resolved_at` on that booking's refused and expired rows and on a keybox row that is not yet `accepted` and more than 15 minutes past due, and the entry leaves the list for every admin
-**And** resolving the overdue keybox row goes beyond AD-21 as written (refused and expired rows only); this is a deliberate amendment of AD-21 to be recorded in the architecture spine, and a resolved row never re-raises the entry (Story 2.4)
+**Then** the mark-called command writes N (from the posted canonical notice token) as `last_told_notice`, sets `resolved_at` on that booking's refused and expired rows and on a keybox row or an urgent heat-change row that is not yet sent and overdue, and the entry leaves the list for every admin
+**And** resolving the overdue rows is an amendment of AD-21, recorded in the architecture spine, and a resolved row never re-raises the entry (Story 2.4)
 **And** focus moves to the next entry's heading or the "Anrufliste" heading, and a polite status says "Tom angerufen. Anrufliste: 0." with the new count; the nav badge updates.
 
 **Given** the notice changed since the entry was displayed
@@ -1618,7 +1873,7 @@ So that the calendar follows how we actually run the wagon without breaking exis
 **Given** the pre-heat window is changed from 30–40 to 40–50 min
 **When** the admin taps "Speichern" on the Vorheizzeit card
 **Then** the impact dialog "Vorheizzeit ändern?" shows "30–40 → 40–50 Minuten · {n} Buchungen bekommen eine neue Ankunftszeit" (singular variant for 1), where n counts future non-deleted bookings with `classifyHeatChange(lastTold, recomputed) ≠ none`, with primary "Speichern" and "Abbrechen"
-**And** on confirm the command recomputes all future non-deleted bookings in one transaction (cold start 18:00: 17:20–17:30 → 17:10–17:20, an urgent earlier latest arrival) and, for each booking with `classifyHeatChange ≠ none`, upserts one `heat_change` row due now + 10 min if it is not in the keybox phase and its keybox row is not `in_flight`; keybox-phase bookings appear on the call list
+**And** on confirm the command recomputes all future non-deleted bookings in one transaction (cold start 18:00: 17:20–17:30 → 17:10–17:20, an urgent earlier latest arrival) and, for each booking with `classifyHeatChange ≠ none`, upserts one `heat_change` row due now + 10 min if it is not in the keybox phase and its keybox row is not `in_flight` or retrying (Story 2.5); keybox-phase bookings appear on the call list
 **And** if n changed since the dialog opened, the command refuses with `stale`, the dialog shows the new count with "Die Auswirkung hat sich geändert. Bitte prüf sie nochmal.", and nothing is saved.
 
 **Given** a booking-delete impact dialog (Story 3.3) is open
@@ -1784,12 +2039,12 @@ So that the operators keep my data no longer than the privacy statement promises
 **Acceptance Criteria:**
 
 **Given** a booking (deleted or not) in a season ending 31 March 2027
-**When** the worker tick runs its scheduled jobs on or after 30 April 2027 (max(booking start, season's current end) + 30 days)
+**When** the worker tick runs its scheduled jobs on or after 30 April 2027 (30 Zurich calendar days after the later of the booking's day and its season's current end, from local midnight; calendar days as built, confirmation by Manuel open)
 **Then** the purge command sets that booking's name, email and mobile to NULL and changes nothing else on the row.
 
 **Given** a booking whose start lies after its season's current end (season shortened later)
 **When** the purge time is computed
-**Then** it is the booking start + 30 days, not the season end + 30 days.
+**Then** it is the booking's Zurich day + 30 days (as built; confirmation by Manuel open), not the season end + 30 days.
 
 **Given** a season end extended after bookings were made
 **When** the purge time is computed
@@ -2064,7 +2319,7 @@ So that no guest gets a keybox email without a code or reads a privacy statement
 
 **Given** the first public deploy (Story 5.1) and every later season opening
 **When** the operators prepare to open the site to guests
-**Then** `npm run readiness` exits 0 on the VPS first, and the date of that clean run is recorded in the deploy notes
+**Then** `npm run test:browser` passes on the dev machine for the commit that is deployed (README "Browser tests"), and `npm run readiness` exits 0 on the VPS, both first, before the site opens, and the date of both clean runs is recorded in the deploy notes
 
 **Covers:** FR-11, FR-20, FR-29, NFR-7, UX-DR25, UX-DR46, UX-DR66, AD-2, AD-21, Additional Requirements (Before first public deploy)
 

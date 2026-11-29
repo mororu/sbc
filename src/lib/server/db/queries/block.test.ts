@@ -1,35 +1,25 @@
 // Story 3.5: the block read queries on an in-memory database. Mon 11 Jan 2027, 08:00 Zurich,
 // changeover 15, pre-heat 30–40.
-import type Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createDb, openDatabase, type Db } from '../index.ts';
-import { applyMigrations, MIGRATIONS_FOLDER } from '../migrate.ts';
 import { getAdminDayBlocks, getBlock, getBlockCheck, getBlockDeletion, getUpcomingBlocks } from './block.ts';
+import { memoryDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { insertBlockRow, insertBookingRow } from '#lib/server/test/rows.ts';
 
 const NOW = '2027-01-11T07:00:00Z';
 
-let sqlite: Database.Database;
+let sqlite: Sqlite;
 let db: Db;
-let n = 0;
 
 beforeEach(() => {
-	sqlite = openDatabase(':memory:');
-	db = createDb(sqlite);
-	applyMigrations(db, MIGRATIONS_FOLDER);
+	({ sqlite, db } = memoryDb());
 });
 
 afterEach(() => sqlite.close());
 
 const insertBlock = (start: string, end: string, reason = 'cleaning') =>
-	Number(sqlite.prepare('insert into block (start_at, end_at, reason) values (?, ?, ?)').run(start, end, reason).lastInsertRowid);
+	insertBlockRow(sqlite, start, end, reason);
 const insertBooking = (start: string, name: string | null, lastTold: string | null = null) =>
-	Number(
-		sqlite
-			.prepare(
-				"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, public_id, submit_token, name, last_told_notice) values (?, 60, 15, '2027-01-07T10:00:00Z', 1, 2, 'de', ?, ?, ?, ?)"
-			)
-			.run(start, `PQ${++n}`, `TQ${n}`, name, lastTold).lastInsertRowid
-	);
+	insertBookingRow(sqlite, { start, name, lastTold });
 
 describe('getUpcomingBlocks', () => {
 	it('lists blocks that have not ended, in start order, with their reasons', () => {

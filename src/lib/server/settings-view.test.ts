@@ -2,31 +2,24 @@
 // empty), the error texts, the hours card's "outside the times" flag (matrix "Hours"), and the
 // pre-heat dialog text in DE and EN with its plural. Story 3.8: the season card's target (cases 1–4),
 // the flag split by cause (matrix "Shorten") and the keybox card's old-code groups (DE/EN, plural).
-// The test sets up its own database; app code reaches the db only through commands and queries.
-// eslint-disable-next-line no-restricted-imports
-import type Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseSettingsCard } from '#lib/schemas/index.ts';
 import { toInstant } from '#lib/time/index.ts';
 import { changeSettings } from './commands/index.ts';
-// eslint-disable-next-line no-restricted-imports
-import { createDb, openDatabase, type Db } from './db/index.ts';
-// eslint-disable-next-line no-restricted-imports
-import { applyMigrations, MIGRATIONS_FOLDER } from './db/migrate.ts';
 import type { PreheatImpact } from './db/queries/index.ts';
 import { loadAdminHome } from './admin-view.ts';
 import { loadSettings, oldCodeGroups, preheatDialog, seasonTarget } from './settings-view.ts';
+import { memoryDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { insertBookingRow } from '#lib/server/test/rows.ts';
 
 /** Tue 12 Jan 2027, 11:06 Zurich. */
 const NOW = '2027-01-12T10:06:00Z';
 
-let sqlite: Database.Database;
+let sqlite: Sqlite;
 let db: Db;
 
 beforeEach(() => {
-	sqlite = openDatabase(':memory:');
-	db = createDb(sqlite);
-	applyMigrations(db, MIGRATIONS_FOLDER);
+	({ sqlite, db } = memoryDb());
 	sqlite
 		.prepare("update setting set keybox_instructions_de = 'Box links.', keybox_instructions_en = null, admin_contact = 'sauna@example.ch'")
 		.run();
@@ -35,28 +28,15 @@ beforeEach(() => {
 afterEach(() => sqlite.close());
 
 const insertBooking = (start: string) =>
-	Number(
-		sqlite
-			.prepare(
-				"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, public_id, submit_token, name) values (?, 60, 15, '2027-01-07T10:00:00Z', 1, 2, 'de', 'PV1', 'TV1', 'Tom Brunner')"
-			)
-			.run(start).lastInsertRowid
-	);
+	insertBookingRow(sqlite, { start, name: 'Tom Brunner' });
 
 const hoursCard = (view: ReturnType<typeof loadSettings>) => view.cards.find((c) => c.card === 'hours') ?? view.cards[0];
 const seasonCard = (view: ReturnType<typeof loadSettings>) => view.cards.find((c) => c.card === 'season') ?? view.cards[0];
 const keyboxCard = (view: ReturnType<typeof loadSettings>) => view.cards.find((c) => c.card === 'keybox') ?? view.cards[0];
 
-let k = 0;
 /** A live booking with its own ids; with `code`, an accepted keybox row that sent it. */
 const book = (start: string, name: string | null = 'Tom Brunner', code?: string) => {
-	const id = Number(
-		sqlite
-			.prepare(
-				"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, public_id, submit_token, name) values (?, 60, 15, '2027-01-07T10:00:00Z', 1, 2, 'de', ?, ?, ?)"
-			)
-			.run(start, `PK${++k}`, `TK${k}`, name).lastInsertRowid
-	);
+	const id = insertBookingRow(sqlite, { start, name });
 	if (code !== undefined) {
 		sqlite
 			.prepare("insert into outbox (booking_id, kind, state, due_at, snapshot_keybox_code) values (?, 'keybox', 'accepted', '2027-01-11T17:00:00Z', ?)")

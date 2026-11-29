@@ -11,16 +11,12 @@ import {
 	type Notice
 } from './notice.ts';
 import { offeredStartTimes, type Block, type Booking, type Settings } from './start-times.ts';
+// The shared test fixtures, not app code.
+// eslint-disable-next-line no-restricted-imports
+import { SEED_SEASONS, SEED_SETTINGS } from '#lib/server/test/settings.ts';
 
 const DAY = '2027-01-12';
-const settings: Settings = {
-	changeoverMin: 15,
-	openMinute: 600,
-	closeMinute: 1320,
-	horizonDays: 14,
-	preheatMinMin: 30,
-	preheatMaxMin: 40
-};
+const settings: Settings = SEED_SETTINGS;
 const preheat = { minMin: 30, maxMin: 40 };
 
 const minutes = (hhmm: string) => {
@@ -126,7 +122,7 @@ describe('freeNotice', () => {
 			bookings: [booking('16:30', '17:30')],
 			blocks: [],
 			settings,
-			seasons: [{ startDate: '2027-01-09', endDate: '2027-04-30' }],
+			seasons: SEED_SEASONS,
 			now: '2027-01-05T08:00:00Z'
 		});
 		const at18 = offered.find((o) => o.start === at('18:00'));

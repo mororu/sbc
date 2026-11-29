@@ -2,19 +2,15 @@
 // Failure), plus an empty and a garbage token and the empty-token success while the current notice
 // is unknown (the feed query is wrapped to null it): markCalled on a temp-file database. Bookings and outbox rows are inserted directly;
 // `now` is Tue 12 Jan 2027, 11:06 Zurich; pre-heat 30–40 (the seeded defaults).
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import type Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { classifyHeatChange, deriveCallList, serializeNotice, type Notice } from '#lib/domain/index.ts';
-import { createDb, openDatabase, type Db } from '../db/index.ts';
-import { applyMigrations, MIGRATIONS_FOLDER } from '../db/migrate.ts';
 import { getCallFeed } from '../db/queries/index.ts';
 import { isLockTimeout } from './create-booking.ts';
 import { enqueueHeatChanges } from './heat-change.ts';
 import { markCalled } from './mark-called.ts';
 import { claimDueRow } from './outbox.ts';
+import { fileDb, removeFileDb, secondConnection, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { insertBlockRow, insertBookingRow } from '#lib/server/test/rows.ts';
 
 /** When set, the feed reports every current notice as unknown (e.g. a booking missing from its day data). */
 const feedSwitch = vi.hoisted(() => ({ unknownCurrent: false }));
@@ -37,42 +33,31 @@ const HOT: Notice = { heat: 'hot', earliest: null, latest: null };
 const TOM_COLD: Notice = { heat: 'cold', earliest: '2027-01-12T15:35:00Z', latest: '2027-01-12T15:45:00Z' };
 
 let dir: string;
-let sqlite: Database.Database;
+let sqlite: Sqlite;
 let db: Db;
-let count = 0;
 
 beforeEach(() => {
 	feedSwitch.unknownCurrent = false;
-	dir = mkdtempSync(join(tmpdir(), 'sauna-called-'));
-	sqlite = openDatabase(join(dir, 'app.sqlite'));
-	db = createDb(sqlite);
-	applyMigrations(db, MIGRATIONS_FOLDER);
+	({ dir, sqlite, db } = fileDb('sauna-called-'));
 });
 
 afterEach(() => {
-	sqlite.close();
-	rmSync(dir, { recursive: true, force: true });
+	removeFileDb({ dir, sqlite });
 });
 
 type BookingRow = { start?: string; durationMin?: number; createdAt?: string; lastTold?: Notice | null; deletedAt?: string | null };
 
-const insertBooking = (row: BookingRow = {}): number => {
-	const id = `ID${String(++count).padStart(20, '0')}`;
-	const result = sqlite
-		.prepare(
-			"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, public_id, submit_token, name, email, mobile, deleted_at, last_told_notice) values (?, ?, 15, ?, 1, 2, 'de', ?, ?, 'Tom Brunner', 'tom@example.ch', '+41794123581', ?, ?)"
-		)
-		.run(
-			row.start ?? '2027-01-12T16:15:00Z',
-			row.durationMin ?? 60,
-			row.createdAt ?? '2027-01-07T10:00:00Z',
-			id,
-			id,
-			row.deletedAt ?? null,
-			row.lastTold === undefined ? serializeNotice(HOT) : row.lastTold === null ? null : serializeNotice(row.lastTold)
-		);
-	return Number(result.lastInsertRowid);
-};
+const insertBooking = (row: BookingRow = {}): number =>
+	insertBookingRow(sqlite, {
+		start: row.start ?? '2027-01-12T16:15:00Z',
+		durationMin: row.durationMin,
+		createdAt: row.createdAt,
+		name: 'Tom Brunner',
+		email: 'tom@example.ch',
+		mobile: '+41794123581',
+		deletedAt: row.deletedAt,
+		lastTold: row.lastTold === undefined ? serializeNotice(HOT) : row.lastTold === null ? null : serializeNotice(row.lastTold)
+	});
 
 const insertOutbox = (bookingId: number, kind: string, state: string, f: { urgent?: boolean; dueAt?: string; resolvedAt?: string } = {}) =>
 	Number(
@@ -158,7 +143,7 @@ describe('markCalled', () => {
 		expect(calls()).toEqual([]);
 		// A block until 10:25 moves the earliest arrival later: urgent against the notice just called.
 		const later = '2027-01-12T10:07:00Z';
-		sqlite.prepare("insert into block (start_at, end_at, reason) values ('2027-01-12T09:30:00Z', '2027-01-12T10:25:00Z', 'cleaning')").run();
+		insertBlockRow(sqlite, '2027-01-12T09:30:00Z', '2027-01-12T10:25:00Z');
 		const second = getCallFeed(later, db).get(id)?.current;
 		expect(second).toEqual({ heat: 'cold', earliest: '2027-01-12T10:25:00Z', latest: '2027-01-12T10:30:00Z' });
 		expect(classifyHeatChange(current, second as Notice)).toBe('urgent');
@@ -260,7 +245,7 @@ describe('markCalled', () => {
 
 	it('throws a lock timeout (nothing written) while another writer holds the lock (Failure)', () => {
 		const { id } = tom();
-		const other = openDatabase(join(dir, 'app.sqlite'));
+		const { sqlite: other } = secondConnection(dir);
 		try {
 			other.pragma('busy_timeout = 0');
 			sqlite.pragma('busy_timeout = 0');

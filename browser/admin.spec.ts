@@ -1,0 +1,73 @@
+// Story 5.6 matrix, "Admin deletes" and "Admin calls".
+import { expect, expectNoSidewaysScroll, signIn, test } from './test.ts';
+
+const HOT = '{"heat":"hot","earliest":null,"latest":null}';
+
+test('an admin signs in and deletes a booking through the impact dialog', async ({ app, page }) => {
+	// Tomorrow: Anna 16:00–17:00, Tom right behind her, told "hot".
+	const anna = app.addBooking({ start: '2027-01-13T15:00:00Z', name: 'Anna Meier', email: 'anna@example.ch', mobile: '+41791111111' });
+	const tom = app.addBooking({ start: '2027-01-13T16:15:00Z', name: 'Tom Brunner', email: 'tom@example.ch', mobile: '+41792222222', lastTold: HOT });
+	await signIn(page, app, `/admin/booking/${anna}`);
+	await expectNoSidewaysScroll(page);
+
+	const open = page.getByRole('main').getByRole('button', { name: 'Buchung löschen' }).first();
+	const dialog = page.getByRole('dialog', { name: 'Buchung löschen?' });
+	const cancel = dialog.getByRole('button', { name: 'Abbrechen' });
+	await open.click();
+	await expect(dialog).toBeVisible();
+	await expect(dialog).toContainText('Anna Meier');
+	await expect(dialog).toContainText('Tom');
+	// Focus starts on the harmless button.
+	await expect(cancel).toBeFocused();
+
+	// The browser itself returns the focus first; the page's own close handler runs after it. Check
+	// the focus only once both are done.
+	await dialog.evaluate((element) => {
+		element.addEventListener('close', () => setTimeout(() => element.setAttribute('data-closed', ''), 100), { once: true });
+	});
+	await page.keyboard.press('Escape');
+	await expect(dialog).toBeHidden();
+	await expect(page.locator('dialog[data-closed]')).toBeAttached();
+	await expect(open).toBeFocused();
+	expect(app.query('select deleted_at from booking where id = ?', anna)).toEqual([{ deleted_at: null }]);
+
+	await open.click();
+	await expect(cancel).toBeFocused();
+	await dialog.getByRole('button', { name: 'Buchung löschen' }).click();
+	await expect(page).toHaveURL(/\/admin\/day\/2027-01-13$/);
+	const main = page.getByRole('main');
+	await expect(main.getByRole('heading', { level: 1 })).toBeFocused();
+	await expect(main.locator(`a[href="/admin/booking/${tom}"]`).filter({ visible: true }).first()).toBeVisible();
+	await expect(main.locator(`a[href="/admin/booking/${anna}"]`)).toHaveCount(0);
+	expect(app.query('select deleted_at from booking where id = ?', anna)).toEqual([{ deleted_at: '2027-01-12T09:00:00Z' }]);
+});
+
+test('an admin works the call list with "Angerufen"', async ({ app, page }) => {
+	// Today: Tom was told "hot" in an accepted keybox email; nobody is before him any more.
+	const tom = app.addBooking({ start: '2027-01-12T16:15:00Z', name: 'Tom Brunner', email: 'tom@example.ch', mobile: '+41794123581', lastTold: HOT });
+	app.addOutbox(tom, 'keybox', 'accepted', '2027-01-11T16:15:00Z');
+	const ben = app.addBooking({ start: '2027-01-12T18:00:00Z', name: 'Ben Arnold', email: 'ben@example.ch', mobile: '+41794123582', lastTold: HOT });
+	app.addOutbox(ben, 'keybox', 'accepted', '2027-01-11T18:00:00Z');
+	await signIn(page, app, '/admin');
+	await expectNoSidewaysScroll(page);
+
+	const calls = page.getByRole('region', { name: /^Anrufliste/ });
+	const heading = calls.getByRole('heading', { level: 2 });
+	const badge = page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: /Übersicht/ });
+	await expect(heading).toHaveText(/Anrufliste\s*2$/);
+	await expect(badge).toContainText('2 Anrufe offen');
+	const entry = (name: string) => calls.getByRole('article').filter({ hasText: name });
+	await expect(entry('Tom Brunner')).toContainText('Anruf nötig');
+
+	await entry('Tom Brunner').getByRole('button', { name: 'Angerufen' }).click();
+	await expect(entry('Tom Brunner')).toHaveCount(0);
+	await expect(calls.getByRole('heading', { level: 3, name: /Ben Arnold/ })).toBeFocused();
+	await expect(heading).toHaveText(/Anrufliste\s*1$/);
+	await expect(badge).toContainText('1 Anruf offen');
+	await expect(page.getByRole('status').filter({ hasText: 'Tom angerufen. Anrufliste: 1.' })).toBeVisible();
+
+	await entry('Ben Arnold').getByRole('button', { name: 'Angerufen' }).click();
+	await expect(calls.getByText('Niemand muss angerufen werden.')).toBeVisible();
+	await expect(heading).toBeFocused();
+	await expect(heading).toHaveText(/Anrufliste\s*0$/);
+});

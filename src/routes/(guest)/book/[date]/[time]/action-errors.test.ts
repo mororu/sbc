@@ -14,16 +14,7 @@ vi.mock('#lib/server/commands/index.ts', async (importOriginal) => ({
 	createBooking: command.createBooking
 }));
 
-vi.mock('#lib/server/env.ts', () => ({
-	getEnv: () => ({
-		production: false,
-		databasePath: ':memory:',
-		guestKeySecret: 'test-only',
-		mailTransport: 'sink',
-		smtp: null,
-		devNow: '2027-01-12T08:00:00Z'
-	})
-}));
+vi.mock('#lib/server/env.ts', async () => (await import('#lib/server/test/env.ts')).mockEnv(() => '2027-01-12T08:00:00Z'));
 
 beforeAll(() => {
 	applyMigrations();

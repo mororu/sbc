@@ -1,24 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type Database from 'better-sqlite3';
-import { createDb, openDatabase, type Db } from '../index.ts';
-import { applyMigrations, MIGRATIONS_FOLDER } from '../migrate.ts';
 import { bookingByToken, currentNotice, getConfirmation } from './booking.ts';
+import { memoryDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { insertBlockRow, insertBookingRow } from '#lib/server/test/rows.ts';
 
-let sqlite: Database.Database;
+let sqlite: Sqlite;
 let db: Db;
 
 const PUBLIC_ID = 'PUBLICID0000000000000A';
 const TOKEN = 'SUBMITTOKEN00000000000';
 
 beforeEach(() => {
-	sqlite = openDatabase(':memory:');
-	db = createDb(sqlite);
-	applyMigrations(db, MIGRATIONS_FOLDER);
-	sqlite
-		.prepare(
-			"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, public_id, submit_token) values ('2027-01-12T13:00:00Z', 90, 15, '2027-01-12T08:00:00Z', 1, 3, 'de', ?, ?)"
-		)
-		.run(PUBLIC_ID, TOKEN);
+	({ sqlite, db } = memoryDb());
+	insertBookingRow(sqlite, {
+		start: '2027-01-12T13:00:00Z',
+		durationMin: 90,
+		createdAt: '2027-01-12T08:00:00Z',
+		partySize: 3,
+		publicId: PUBLIC_ID,
+		submitToken: TOKEN
+	});
 });
 
 afterEach(() => {
@@ -58,11 +58,7 @@ describe('bookingByToken', () => {
 describe('currentNotice', () => {
 	const id = () => (sqlite.prepare('select id from booking').get() as { id: number }).id;
 	const insertBooking = (start: string, changeover: number) =>
-		sqlite
-			.prepare(
-				"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, public_id, submit_token) values (?, 60, ?, '2027-01-12T08:00:00Z', 1, 2, 'en', lower(hex(randomblob(16))), lower(hex(randomblob(16))))"
-			)
-			.run(start, changeover);
+		insertBookingRow(sqlite, { start, changeoverMin: changeover, createdAt: '2027-01-12T08:00:00Z', locale: 'en' });
 
 	it('is the cold notice of a lone booking, as canonical JSON', () => {
 		expect(currentNotice(id(), db)).toBe('{"heat":"cold","earliest":"2027-01-12T12:20:00Z","latest":"2027-01-12T12:30:00Z"}');
@@ -75,9 +71,7 @@ describe('currentNotice', () => {
 		expect(currentNotice(self, db)).toBe('{"heat":"hot","earliest":null,"latest":null}');
 		// A later block over the arrival window narrows it instead, once the other booking is gone.
 		sqlite.prepare("update booking set deleted_at = '2027-01-12T09:00:00Z' where id <> ?").run(self);
-		sqlite
-			.prepare("insert into block (start_at, end_at, reason) values ('2027-01-12T11:00:00Z', '2027-01-12T12:25:00Z', 'cleaning')")
-			.run();
+		insertBlockRow(sqlite, '2027-01-12T11:00:00Z', '2027-01-12T12:25:00Z');
 		expect(currentNotice(self, db)).toBe('{"heat":"cold","earliest":"2027-01-12T12:25:00Z","latest":"2027-01-12T12:30:00Z"}');
 	});
 

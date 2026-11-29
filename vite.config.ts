@@ -4,7 +4,10 @@ import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { clientTimeGuard } from './scripts/client-time-guard.ts';
 
-export default defineConfig(({ command }) => ({
+/** `vite build --mode browser`: the build the browser tests run on localhost, never deployed (see README). */
+const BROWSER_TEST_MODE = 'browser';
+
+export default defineConfig(({ command, mode }) => ({
 	plugins: [
 		sveltekit({
 			compilerOptions: {
@@ -12,11 +15,13 @@ export default defineConfig(({ command }) => ({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter(),
+			// Its own folder, so a browser-test build never takes the place of the deployable one.
+			adapter: adapter(command === 'build' && mode === BROWSER_TEST_MODE ? { out: 'build-browser' } : {}),
 			paths: {
 				// The production origin. Only set for builds: in `vite dev` the request origin
-				// is localhost, and a fixed origin would make SvelteKit's CSRF check reject forms.
-				origin: command === 'build' ? 'https://sauna-luegisee.ch' : undefined
+				// is localhost, and a fixed origin would make SvelteKit's CSRF check reject forms. The same
+				// holds for the browser-test build; every other build keeps the production origin.
+				origin: command === 'build' && mode !== BROWSER_TEST_MODE ? 'https://sauna-luegisee.ch' : undefined
 			}
 		}),
 

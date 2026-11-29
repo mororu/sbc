@@ -1,19 +1,15 @@
 // Story 1.7 matrix, command rows: changeover 15, hours 10:00–22:00, season 9 Jan – 30 Apr 2027,
 // `now` 12 Jan 09:00. Runs on a temp-file database, so a second connection can race the first.
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import type Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DURATIONS, type Notice } from '#lib/domain/index.ts';
 import { BOOKING_DURATIONS, PARTY_SIZES } from '#lib/schemas/index.ts';
 import { locales } from '#lib/paraglide/runtime.js';
 import { toInstant } from '#lib/time/index.ts';
-import { createDb, openDatabase, type Db } from '../db/index.ts';
-import { applyMigrations, MIGRATIONS_FOLDER } from '../db/migrate.ts';
 import { LOCALES } from '../db/schema.ts';
 import { randomId } from '../ids.ts';
 import { createBooking, isLockTimeout, type CreateBookingInput } from './create-booking.ts';
+import { fileDb, removeFileDb, secondConnection, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { insertBlockRow } from '#lib/server/test/rows.ts';
 
 const DAY = '2027-01-12';
 /** 09:00 in Zurich. */
@@ -24,19 +20,15 @@ const at = (hhmm: string, date = DAY) => {
 };
 
 let dir: string;
-let sqlite: Database.Database;
+let sqlite: Sqlite;
 let db: Db;
 
 beforeEach(() => {
-	dir = mkdtempSync(join(tmpdir(), 'sauna-cmd-'));
-	sqlite = openDatabase(join(dir, 'app.sqlite'));
-	db = createDb(sqlite);
-	applyMigrations(db, MIGRATIONS_FOLDER);
+	({ dir, sqlite, db } = fileDb('sauna-cmd-'));
 });
 
 afterEach(() => {
-	sqlite.close();
-	rmSync(dir, { recursive: true, force: true });
+	removeFileDb({ dir, sqlite });
 });
 
 /** What the form showed for 18:00 with nothing before it: come between 17:20 and 17:30. */
@@ -160,9 +152,7 @@ describe('createBooking', () => {
 	});
 
 	it('refuses a duration that would overlap a block', () => {
-		sqlite
-			.prepare("insert into block (start_at, end_at, reason) values (?, ?, 'cleaning')")
-			.run(at('19:00'), at('20:00'));
+		insertBlockRow(sqlite, at('19:00'), at('20:00'));
 		expect(createBooking(lena({ durationMin: 90 }), { now: NOW, db })).toEqual({ ok: false, code: 'conflict' });
 		expect(createBooking(lena({ durationMin: 60 }), { now: NOW, db }).ok).toBe(true);
 		expect(rows()).toHaveLength(1);
@@ -219,9 +209,7 @@ describe('createBooking', () => {
 
 		it('stores a collapsed cold notice with a null latest', () => {
 			// A block ending 17:45 leaves 15 minutes to heat before 18:00: one arrival time.
-			sqlite
-				.prepare("insert into block (start_at, end_at, reason) values (?, ?, 'cleaning')")
-				.run(at('16:00'), at('17:45'));
+			insertBlockRow(sqlite, at('16:00'), at('17:45'));
 			const collapsed: Notice = { heat: 'cold', earliest: '2027-01-12T16:45:00Z', latest: null };
 			expect(createBooking(lena({ displayedNotice: collapsed }), { now: NOW, db })).toMatchObject({
 				ok: true,
@@ -243,9 +231,7 @@ describe('createBooking', () => {
 
 		it('says changed when only the arrival window moved', () => {
 			// A block ending 17:25 moves the earliest arrival for 18:00 from 17:20 to 17:25.
-			sqlite
-				.prepare("insert into block (start_at, end_at, reason) values (?, ?, 'cleaning')")
-				.run(at('16:00'), at('17:25'));
+			insertBlockRow(sqlite, at('16:00'), at('17:25'));
 			expect(createBooking(lena(), { now: NOW, db })).toMatchObject({ ok: true, changed: true });
 			const json = '{"heat":"cold","earliest":"2027-01-12T16:25:00Z","latest":"2027-01-12T16:30:00Z"}';
 			expect(notices()).toEqual([{ at: json, told: json }]);
@@ -286,8 +272,7 @@ describe('createBooking', () => {
 	});
 
 	it('lets exactly one of two connections book conflicting times', () => {
-		const other = openDatabase(join(dir, 'app.sqlite'));
-		const otherDb = createDb(other);
+		const { sqlite: other, db: otherDb } = secondConnection(dir);
 		try {
 			const a = createBooking(lena({ start: at('17:00'), durationMin: 60 }), { now: NOW, db });
 			const b = createBooking(lena({ start: at('18:00'), durationMin: 60 }), { now: NOW, db: otherDb });
@@ -301,8 +286,7 @@ describe('createBooking', () => {
 	});
 
 	it('fails loudly (never a wrong answer) while another writer holds the lock, then books once', () => {
-		const other = openDatabase(join(dir, 'app.sqlite'));
-		const otherDb = createDb(other);
+		const { sqlite: other, db: otherDb } = secondConnection(dir);
 		try {
 			// The other connection holds the write lock: createBooking cannot even start reading.
 			other.pragma('busy_timeout = 0');

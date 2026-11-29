@@ -88,7 +88,7 @@ context:
   4. the instructions, one paragraph per blank-line-separated block
 
   The template throws `MISSING_SETTING` on blank instructions.
-- [x] `worker/index.ts` -- the `keybox` case in `render()`. After the drain, `tick()` logs one `held` line per `getHeldKeyboxRows` row.
+- [x] `worker/index.ts` -- the `keybox` case in `render()`. After the drain, `tick()` logs one `held` line per newly held `getHeldKeyboxRows` row.
 - [x] `messages/{de,en}.json` -- add `mail_keybox_subject` ("Schlüsselcode für {date}, {time}" / "Keybox code for {date}, {time}"), `mail_keybox_code`, `mail_keybox_counts`, `mail_keybox_instructions_heading` and `booked_revisit_past`. The new lines are drafts for operator review.
 - [x] `booked-view.ts` (+ test) + `+page.svelte` -- A9. When `now ≥ start`, `revisit` = `booked_revisit_past` and `keybox` = null, and the page renders the keybox line only when it is set.
 
@@ -103,11 +103,15 @@ context:
 ## Design Notes
 
 - **No new snapshot columns:** the existing `snapshot_*` columns suffice. The only migration is 0005, for the settings and the unique index. NULL is the "empty placeholder", and blank after trimming counts as empty, so no seed SQL is needed. Existing dev bookings get no backfilled keybox rows; this is pre-launch.
-- **Instructions are read at send time, not snapshotted:** there is no column for them, and the context forbids a snapshot migration. Only the code is frozen, as the record of what was sent. If an admin blanks the instructions between claim and send, the existing `render_error` path refuses the row, which puts it on the call list (2.4).
-- **Held rows:** a pure `missingKeyboxSetting` is shared by the claim filter and `getHeldKeyboxRows`. The claim stays silent, so one line is logged per tick, not one per claim loop.
+- **Instructions are read at send time, not snapshotted:** there is no column for them, and the context forbids a snapshot migration. Only the code is frozen, as the record of what was sent. If an admin blanks the instructions between claim and send, the row is not refused: it goes back to `pending` and is held (`releaseHeldKeybox`). It reaches the call list when it is overdue (2.4).
+- **Held rows:** a pure `missingKeyboxSetting` is shared by the claim filter and `getHeldKeyboxRows`. The claim stays silent; the worker logs a row once, when it becomes held or misses another setting, not on every tick (see the Spec Change Log).
 - **Past judgement:** the notice text is judged at `claimedAt` ("past" arrival). The confirmation judges at `createdAt`.
 - **A9:** "past" means `now ≥ start`. That is also when the outbox rows expire, so no more mail can come. Between the cutoff and the start, the existing "schon unterwegs" line stays.
 - **Keybox phase:** `isKeyboxPhase` only (terminal states). 2.3 adds its own `in_flight` check for stopping heat-change rows.
+
+## Spec Change Log
+
+- 2026-11-28 (Story 5.6, retro S4): aligned with the code. The matrix row "Held" says one line per tick; since the implementation review a held row is logged once, when it becomes held or misses another setting (`worker/index.ts` `logHeldRows`). The Design Note on instructions blanked after the claim contradicted the review order ("goes back to pending, not refused"); the review order is what was built.
 
 ## Verification
 

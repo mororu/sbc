@@ -8,16 +8,7 @@ import { applyMigrations } from '#lib/server/db/migrate.ts';
 import { load as loadHome } from '../../+page.server.ts';
 import { load as loadDay } from './+page.server.ts';
 
-vi.mock('#lib/server/env.ts', () => ({
-	getEnv: () => ({
-		production: false,
-		databasePath: ':memory:',
-		guestKeySecret: 'test-only',
-		mailTransport: 'sink',
-		smtp: null,
-		devNow: '2027-01-12T09:00:00Z'
-	})
-}));
+vi.mock('#lib/server/env.ts', async () => (await import('#lib/server/test/env.ts')).mockEnv(() => '2027-01-12T09:00:00Z'));
 
 beforeAll(() => {
 	applyMigrations();

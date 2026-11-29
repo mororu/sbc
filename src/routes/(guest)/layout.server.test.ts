@@ -11,16 +11,7 @@ import { load } from './+layout.server.ts';
 
 const failure = vi.hoisted(() => ({ throws: false }));
 
-vi.mock('#lib/server/env.ts', () => ({
-	getEnv: () => ({
-		production: false,
-		databasePath: ':memory:',
-		guestKeySecret: 'test-only',
-		mailTransport: 'sink',
-		smtp: null,
-		devNow: '2027-01-12T09:00:00Z'
-	})
-}));
+vi.mock('#lib/server/env.ts', async () => (await import('#lib/server/test/env.ts')).mockEnv(() => '2027-01-12T09:00:00Z'));
 
 vi.mock('#lib/server/db/queries/index.ts', async (importOriginal) => {
 	const original = await importOriginal<typeof import('#lib/server/db/queries/index.ts')>();

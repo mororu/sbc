@@ -2,15 +2,9 @@
 // 2027, 11:06 Zurich; the seed: 10:00–22:00, changeover 15, pre-heat 30–40, horizon 14, season
 // 9 Jan – 30 Apr 2027. Bookings, told notices and keybox rows are written directly; the pre-heat
 // tokens come from `getPreheatImpact`, the query the dialog uses.
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import type Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { calendarState, deriveCallList, impactToken, offeredStartTimes, selectableDays } from '#lib/domain/index.ts';
 import { addDays, addMinutes, toInstant } from '#lib/time/index.ts';
-import { createDb, openDatabase, type Db } from '../db/index.ts';
-import { applyMigrations, MIGRATIONS_FOLDER } from '../db/migrate.ts';
 import {
 	getCallFeed,
 	getDayData,
@@ -23,6 +17,8 @@ import {
 import { changeSettings, type ChangeSettingsInput } from './change-settings.ts';
 import { deleteBooking } from './delete-booking.ts';
 import { claimDueRow } from './outbox.ts';
+import { fileDb, removeFileDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { insertBookingRow } from '#lib/server/test/rows.ts';
 
 const DAY = '2027-01-12';
 /** Tue 12 Jan 2027, 11:06 Zurich. */
@@ -36,30 +32,19 @@ const cold = (earliest: string, latest: string, date = DAY) =>
 const HOT = JSON.stringify({ heat: 'hot', earliest: null, latest: null });
 
 let dir: string;
-let sqlite: Database.Database;
+let sqlite: Sqlite;
 let db: Db;
 
 beforeEach(() => {
-	dir = mkdtempSync(join(tmpdir(), 'sauna-settings-'));
-	sqlite = openDatabase(join(dir, 'app.sqlite'));
-	db = createDb(sqlite);
-	applyMigrations(db, MIGRATIONS_FOLDER);
+	({ dir, sqlite, db } = fileDb('sauna-settings-'));
 });
 
 afterEach(() => {
-	sqlite.close();
-	rmSync(dir, { recursive: true, force: true });
+	removeFileDb({ dir, sqlite });
 });
 
-let n = 0;
 const insertBooking = (start: string, over: { durationMin?: number; lastTold?: string | null; keybox?: string } = {}) => {
-	const id = Number(
-		sqlite
-			.prepare(
-				"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, public_id, submit_token, name, last_told_notice) values (?, ?, 15, '2027-01-07T10:00:00Z', 1, 2, 'de', ?, ?, 'Lena Graf', ?)"
-			)
-			.run(start, over.durationMin ?? 60, `PS${++n}`, `TS${n}`, over.lastTold ?? null).lastInsertRowid
-	);
+	const id = insertBookingRow(sqlite, { start, durationMin: over.durationMin, name: 'Lena Graf', lastTold: over.lastTold });
 	if (over.keybox) {
 		sqlite.prepare("insert into outbox (booking_id, kind, state, due_at) values (?, 'keybox', ?, '2027-01-11T17:00:00Z')").run(id, over.keybox);
 	}

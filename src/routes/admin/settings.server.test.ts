@@ -16,6 +16,7 @@ import { getSettings } from '#lib/server/db/queries/index.ts';
 import { hashPassword, verifyPassword } from '#lib/server/password.ts';
 import { actions, load } from './(portal)/settings/+page.server.ts';
 import { load as loadGuestLayout } from '../(guest)/+layout.server.ts';
+import { insertBookingRow } from '#lib/server/test/rows.ts';
 
 const clock = vi.hoisted(() => ({
 	now: '2027-01-12T10:06:00Z',
@@ -50,16 +51,7 @@ vi.mock('#lib/paraglide/runtime.js', async (importOriginal) => ({
 	getLocale: () => 'de'
 }));
 
-vi.mock('#lib/server/env.ts', () => ({
-	getEnv: () => ({
-		production: false,
-		databasePath: ':memory:',
-		guestKeySecret: 'test-only',
-		mailTransport: 'sink',
-		smtp: null,
-		devNow: clock.now
-	})
-}));
+vi.mock('#lib/server/env.ts', async () => (await import('#lib/server/test/env.ts')).mockEnv(() => clock.now));
 
 /** The seeded setting row as each test starts from it. */
 const SEED =
@@ -110,13 +102,7 @@ const post = (action: Action, fields: Record<string, string>, locals: App.Locals
 };
 const outboxCount = () => (sqlite().prepare('select count(*) as c from outbox').get() as { c: number }).c;
 const insertBooking = (start: string, lastTold: string | null) =>
-	Number(
-		sqlite()
-			.prepare(
-				"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, public_id, submit_token, name, last_told_notice) values (?, 60, 15, '2027-01-07T10:00:00Z', 1, 2, 'de', ?, ?, 'Lena Graf', ?)"
-			)
-			.run(start, `P${start}`, `T${start}`, lastTold).lastInsertRowid
-	);
+	insertBookingRow(sqlite(), { start, name: 'Lena Graf', lastTold });
 const COLD_1800 = JSON.stringify({ heat: 'cold', earliest: '2027-01-12T16:20:00Z', latest: '2027-01-12T16:30:00Z' });
 
 describe('load', () => {

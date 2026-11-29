@@ -1,16 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type Database from 'better-sqlite3';
-import { createDb, openDatabase, type Db } from '../index.ts';
-import { applyMigrations, MIGRATIONS_FOLDER } from '../migrate.ts';
 import { getDayData, getDayItems, getSeasonRows, getSeasons, getSettings } from './calendar.ts';
+import { memoryDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { insertBlockRow, insertBookingRow } from '#lib/server/test/rows.ts';
 
-let sqlite: Database.Database;
+let sqlite: Sqlite;
 let db: Db;
 
 beforeEach(() => {
-	sqlite = openDatabase(':memory:');
-	db = createDb(sqlite);
-	applyMigrations(db, MIGRATIONS_FOLDER);
+	({ sqlite, db } = memoryDb());
 });
 
 afterEach(() => {
@@ -18,13 +15,9 @@ afterEach(() => {
 });
 
 const insertBooking = (start: string, duration: number, deletedAt: string | null = null) =>
-	sqlite
-		.prepare(
-			"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, deleted_at, party_size, locale, public_id, submit_token) values (?, ?, 15, '2027-01-05T08:00:00Z', 1, ?, 2, 'de', lower(hex(randomblob(16))), lower(hex(randomblob(16))))"
-		)
-		.run(start, duration, deletedAt);
+	insertBookingRow(sqlite, { start, durationMin: duration, createdAt: '2027-01-05T08:00:00Z', deletedAt });
 const insertBlock = (start: string, end: string) =>
-	sqlite.prepare("insert into block (start_at, end_at, reason) values (?, ?, 'private_use')").run(start, end);
+	insertBlockRow(sqlite, start, end, 'private_use');
 
 describe('getSettings and getSeasons', () => {
 	it('read the seeded setting and season', () => {

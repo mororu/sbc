@@ -22,6 +22,7 @@
 		"lint": "npm run i18n:types && eslint .",
 		"test:unit": "vitest",
 		"test": "npm run test:unit -- --run",
+		"test:browser": "rm -rf build-browser && vite build --mode browser && playwright test --config browser/playwright.config.ts",
 		"db:generate": "drizzle-kit generate",
 		"db:fixtures": "node scripts/dev-fixtures.ts",
 		"set-admin-password": "node scripts/set-admin-password.ts"
@@ -36,6 +37,7 @@
 	"devDependencies": {
 		"@eslint/js": "10.0.1",
 		"@inlang/paraglide-js": "2.29.3",
+		"@playwright/test": "1.65.1",
 		"@sveltejs/adapter-node": "6.0.1",
 		"@sveltejs/kit": "3.1.1",
 		"@sveltejs/vite-plugin-svelte": "7.3.1",

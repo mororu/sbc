@@ -1,31 +1,23 @@
 // Story 3.6 matrix, "Tom", "Optional", "Refused", "Both", "Before keybox" and "Empty": the call
 // list's view model on an in-memory database, `now` Tue 12 Jan 2027, 11:06 Zurich, pre-heat 30–40;
 // the English copy; the home list and the nav badge agree.
-// The test migrates and edits its own in-memory database.
-// eslint-disable-next-line no-restricted-imports
-import type Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { deriveCallList, serializeNotice, type Notice } from '#lib/domain/index.ts';
-// eslint-disable-next-line no-restricted-imports
-import { createDb, openDatabase, type Db } from '#lib/server/db/index.ts';
-// eslint-disable-next-line no-restricted-imports
-import { applyMigrations, MIGRATIONS_FOLDER } from '#lib/server/db/migrate.ts';
 import { getCallFeed } from '#lib/server/db/queries/index.ts';
 import { loadAdminHome } from './admin-view.ts';
 import { buildCallItem, buildCallList, callDateLine, loadCalls } from './call-view.ts';
+import { memoryDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { insertBookingRow } from '#lib/server/test/rows.ts';
 
 const NOW = '2027-01-12T10:06:00Z';
 const HOT: Notice = { heat: 'hot', earliest: null, latest: null };
 const TOM_COLD: Notice = { heat: 'cold', earliest: '2027-01-12T15:35:00Z', latest: '2027-01-12T15:45:00Z' };
 
-let sqlite: Database.Database;
+let sqlite: Sqlite;
 let db: Db;
-let n = 0;
 
 beforeEach(() => {
-	sqlite = openDatabase(':memory:');
-	db = createDb(sqlite);
-	applyMigrations(db, MIGRATIONS_FOLDER);
+	({ sqlite, db } = memoryDb());
 	sqlite.exec("update setting set keybox_code = ' 4711 '");
 });
 
@@ -33,25 +25,16 @@ afterEach(() => sqlite.close());
 
 type Row = { start: string; durationMin?: number; name?: string | null; mobile?: string | null; lastTold?: Notice | null; deletedAt?: string };
 
-const insertBooking = (row: Row): number => {
-	const id = `CV${String(++n).padStart(20, '0')}`;
-	return Number(
-		sqlite
-			.prepare(
-				"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, public_id, submit_token, name, email, mobile, deleted_at, last_told_notice) values (?, ?, 15, '2027-01-07T10:00:00Z', 1, 2, 'de', ?, ?, ?, 'guest@example.ch', ?, ?, ?)"
-			)
-			.run(
-				row.start,
-				row.durationMin ?? 60,
-				id,
-				id,
-				row.name === undefined ? 'Tom Brunner' : row.name,
-				row.mobile === undefined ? '+41794123581' : row.mobile,
-				row.deletedAt ?? null,
-				row.lastTold === undefined ? serializeNotice(HOT) : row.lastTold === null ? null : serializeNotice(row.lastTold)
-			).lastInsertRowid
-	);
-};
+const insertBooking = (row: Row): number =>
+	insertBookingRow(sqlite, {
+		start: row.start,
+		durationMin: row.durationMin,
+		name: row.name === undefined ? 'Tom Brunner' : row.name,
+		email: 'guest@example.ch',
+		mobile: row.mobile === undefined ? '+41794123581' : row.mobile,
+		deletedAt: row.deletedAt,
+		lastTold: row.lastTold === undefined ? serializeNotice(HOT) : row.lastTold === null ? null : serializeNotice(row.lastTold)
+	});
 
 const insertOutbox = (bookingId: number, kind: string, state: string, dueAt: string) =>
 	sqlite.prepare('insert into outbox (booking_id, kind, state, due_at) values (?, ?, ?, ?)').run(bookingId, kind, state, dueAt);
