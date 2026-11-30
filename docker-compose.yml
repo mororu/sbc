@@ -25,8 +25,8 @@ services:
       # The client address is the last one in the header, the one Caddy adds. No ORIGIN: it is built in.
       ADDRESS_HEADER: x-forwarded-for
       XFF_DEPTH: "1"
-      # Seconds for requests still running at SIGTERM. With the worker's 10 s and the database's 5 s it
-      # stays below the grace period (src/hooks.server.ts).
+      # Seconds for requests still running at SIGTERM. The whole stop fits into the grace period
+      # (src/hooks.server.ts; a test checks the sum).
       SHUTDOWN_TIMEOUT: "10"
     stop_grace_period: 30s
     volumes:

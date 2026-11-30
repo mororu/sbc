@@ -40,6 +40,7 @@ test('SIGTERM with an idle kept-alive connection: ends at once, no WAL left', as
 	const end = await app.terminate();
 	agent.destroy();
 	expect(end).toMatchObject({ code: 0, signal: null });
+	expect(await app.terminate()).toMatchObject({ code: 0, signal: null });
 	// Well before SHUTDOWN_TIMEOUT, which only a running request waits for.
 	expect(end.ms).toBeLessThan(1500);
 	expect(existsSync(wal(app))).toBe(false);
@@ -92,9 +93,9 @@ test('SIGTERM while a mail hangs: cut off after the wait, the row stays claimed,
 		await connected;
 		const end = await app.terminate();
 		expect(end).toMatchObject({ code: 0, signal: null });
-		// WORKER_STOP_TIMEOUT_MS is 10 s; the mail itself would time out after 30 s.
-		expect(end.ms).toBeGreaterThan(9000);
-		expect(end.ms).toBeLessThan(15_000);
+		// WORKER_STOP_DEADLINE_MS is 12 s; the mail itself would time out after 30 s.
+		expect(end.ms).toBeGreaterThan(11_000);
+		expect(end.ms).toBeLessThan(16_000);
 		expect(existsSync(wal(app))).toBe(false);
 		const db = new Database(join(app.dir, 'app.sqlite'), { readonly: true });
 		expect(db.prepare("select state from outbox where kind = 'confirmation'").all()).toEqual([{ state: 'in_flight' }]);

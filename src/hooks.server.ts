@@ -21,42 +21,66 @@ import { isLockTimeout, touchSession, type TouchSessionResult } from '#lib/serve
 import { startWorker, stopWorker } from '#lib/server/worker/index.ts';
 
 /**
- * How long a shutdown waits for the mail being sent. Together with adapter-node's `SHUTDOWN_TIMEOUT`
- * (10 s in docker-compose.yml) and the database's busy timeout (5 s) it stays below the container's
- * `stop_grace_period` (30 s).
+ * How long after SIGTERM or SIGINT the mail being sent may still take. The budget of a stop, checked in
+ * hooks.server.init.test.ts against `SHUTDOWN_TIMEOUT` (10 s) and `stop_grace_period` (30 s) of
+ * docker-compose.yml: the running requests (10 s, plus one write that waits 5 s for the lock) and this
+ * wait overlap; then come the outcome write (5 s) and the WAL checkpoint (5 s).
  */
-export const WORKER_STOP_TIMEOUT_MS = 10_000;
+export const WORKER_STOP_DEADLINE_MS = 12_000;
 
 /**
- * Runs when adapter-node has answered its last request after SIGTERM or SIGINT (Story 5.1): the worker
- * ends, the database is closed after its WAL checkpoint, and the process exits. A mail still on its way
- * after the wait is cut off: its row stays `in_flight` and is released as stale later (AD-23).
+ * The clean stop (Story 5.1). At SIGTERM or SIGINT the worker claims nothing more. When adapter-node has
+ * answered its last request it emits `sveltekit:shutdown`; then the worker's send is awaited up to the
+ * deadline, the database is closed after its WAL checkpoint, and the process exits. A mail still on its
+ * way is cut off: its row stays `in_flight` and is released as stale later (AD-23).
  */
-async function shutdown(): Promise<void> {
-	let timer: ReturnType<typeof setTimeout> | undefined;
-	const timeout = new Promise<void>((resolve) => {
-		timer = setTimeout(resolve, WORKER_STOP_TIMEOUT_MS);
-	});
-	await Promise.race([stopWorker(), timeout]);
-	clearTimeout(timer);
+function stopCleanly(): void {
 	let exitCode = 0;
-	try {
-		closeDb();
-	} catch {
-		// The WAL stays and the next start replays it. No error text: it could name data.
-		console.error('[shutdown] the database was not closed cleanly');
+	const problem = (line: string) => {
+		// Never the error's text: it could name data.
+		console.error(`[shutdown] ${line}`);
 		exitCode = 1;
+	};
+
+	let worker: Promise<unknown> | undefined;
+	const stopWorkerOnce = () =>
+		(worker ??= Promise.race([
+			// Caught here, not where it is awaited: it may reject while requests are still running.
+			stopWorker().catch(() => problem('the worker did not stop cleanly')),
+			new Promise((resolve) => setTimeout(resolve, WORKER_STOP_DEADLINE_MS))
+		]));
+
+	let closing = false;
+	const shutdown = async () => {
+		if (closing) return;
+		closing = true;
+		await stopWorkerOnce();
+		try {
+			closeDb();
+		} catch {
+			// The WAL stays and the next start replays it.
+			problem('the database was not closed cleanly');
+		}
+		// An abandoned send would keep the process alive past the grace period.
+		process.exit(exitCode);
+	};
+
+	for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+		process.once(signal, () => {
+			void stopWorkerOnce();
+			// Nobody else handles the signal (the server is not listening yet, or `vite dev`), so nobody
+			// will announce the end of the requests either.
+			if (process.listenerCount(signal) === 0) void shutdown();
+		});
 	}
-	// An abandoned send would keep the process alive past the grace period.
-	process.exit(exitCode);
+	process.once('sveltekit:shutdown', () => void shutdown());
 }
 
 /** Runs once before the server handles its first request: migrate, then start the outbox worker. */
 export const init: ServerInit = () => {
 	applyMigrations();
-	// Only the first start in a process adds the listener (dev HMR runs `init` again). Only
-	// adapter-node emits the event, so the dev server stops as before.
-	if (!building && startWorker()) process.once('sveltekit:shutdown', () => void shutdown());
+	// Only the first start in a process adds the listeners (dev HMR runs `init` again).
+	if (!building && startWorker()) stopCleanly();
 };
 
 /**

@@ -118,6 +118,8 @@ export async function startApp({ port = 0, prefix = 'sauna-browser-', env: extra
 		// The app's connection is the last one then, as in production.
 		db?.close();
 		const from = performance.now();
+		// Already ended: no `close` would come.
+		if (server && (server.exitCode !== null || server.signalCode !== null)) return { code: server.exitCode, signal: server.signalCode, ms: 0 };
 		const ended = new Promise<{ code: number | null; signal: NodeJS.Signals | null; ms: number }>((resolve) =>
 			server?.once('close', (code, signal) => resolve({ code, signal, ms: performance.now() - from }))
 		);

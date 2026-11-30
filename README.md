@@ -542,7 +542,7 @@ On every tick, after the analytics snapshot, the worker runs `purgeContacts` (`s
 
 ### Clean stop (Story 5.1)
 
-On SIGTERM or SIGINT adapter-node takes no new requests, lets the running ones finish (at most `SHUTDOWN_TIMEOUT` seconds) and emits `sveltekit:shutdown`. `src/hooks.server.ts` then stops the worker (the mail being sent is finished and recorded, nothing more is claimed, at most 10 s), closes the database after its WAL checkpoint (`closeDb`) and exits. A mail that takes longer is cut off; its row stays `in_flight` and is released as stale later, so it may be sent twice (AD-23). A hard stop (SIGKILL, power loss) loses no committed data: the next start replays the WAL. `browser/shutdown.spec.ts` checks this on the built app.
+On SIGTERM or SIGINT the worker claims nothing more (`src/hooks.server.ts`), while adapter-node takes no new requests, lets the running ones finish (at most `SHUTDOWN_TIMEOUT` seconds) and emits `sveltekit:shutdown`. Then the mail being sent is awaited and recorded, at most until 12 s after the signal, the database is closed after its WAL checkpoint (`closeDb`) and the process exits: with 0, or with 1 and a `[shutdown]` line when the worker or the checkpoint failed (for example because another connection was reading). The whole stop fits into compose's 30 s. A mail that takes longer is cut off; its row stays `in_flight` and is released as stale later, so it may be sent twice (AD-23). A hard stop (SIGKILL, power loss) loses no committed data: the next start replays the WAL. `browser/shutdown.spec.ts` checks this on the built app.
 
 ### Origin
 

@@ -58,6 +58,25 @@ describe('closeDb', () => {
 		}
 	});
 
+	it('reports a checkpoint that another reader keeps from finishing, and still closes', () => {
+		const sqlite = writeRow();
+		sqlite.pragma('busy_timeout = 50');
+		const reader = new Database(path.value);
+		try {
+			reader.exec('begin');
+			reader.prepare('select n from t').get();
+			sqlite.exec('insert into t values (8)');
+			expect(() => closeDb()).toThrow('did not finish');
+			expect(sqlite.open).toBe(false);
+			// Nothing is lost: the WAL is replayed by whoever opens the file next.
+			const next = new Database(path.value);
+			expect(next.prepare('select count(*) as n from t').get()).toEqual({ n: 2 });
+			next.close();
+		} finally {
+			reader.close();
+		}
+	});
+
 	it('closes even when the checkpoint fails', () => {
 		const sqlite = writeRow();
 		vi.spyOn(sqlite, 'pragma').mockImplementation(() => {
