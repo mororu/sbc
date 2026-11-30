@@ -1,0 +1,56 @@
+# Production on the VPS (AD-17, Story 5.1): the app, and the one Caddy for app and website.
+# Runs from /opt/sauna-booking. Deploy notes: deploy/README.md.
+# Values in ${…} come from /opt/sauna-booking/.env (owner root, mode 600; names in
+# .env.production.example). Each service gets the variables named here and nothing else of that file.
+name: sauna-booking
+
+services:
+  app:
+    build: .
+    image: sauna-booking-app
+    # A small init as PID 1, so SIGTERM also ends the app while it is still starting.
+    init: true
+    restart: unless-stopped
+    # The measured peak is about 310 MiB (`npm run deploy:check`, see deploy/README.md).
+    mem_limit: 512m
+    # Never `ports:` here: Docker bypasses the host firewall for published ports.
+    environment:
+      DATABASE_PATH: /data/app.sqlite
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_PASS: ${SMTP_PASS}
+      MAIL_FROM: ${MAIL_FROM}
+      GUEST_KEY_SECRET: ${GUEST_KEY_SECRET}
+      # The client address is the last one in the header, the one Caddy adds. No ORIGIN: it is built in.
+      ADDRESS_HEADER: x-forwarded-for
+      XFF_DEPTH: "1"
+      # Seconds for requests still running at SIGTERM. The whole stop fits into the grace period
+      # (src/hooks.server.ts; a test checks the sum).
+      SHUTDOWN_TIMEOUT: "10"
+    stop_grace_period: 30s
+    volumes:
+      - app_data:/data
+
+  # No depends_on: the website is served also when the app is down.
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      # Without it Caddy cannot read its Caddyfile, and the website would be down too.
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    volumes:
+      # Directories, never the Caddyfile as a single file: rsync replaces the file, and a single-file
+      # mount would keep the old one.
+      - /opt/sauna-luegisee/deploy:/etc/caddy:ro
+      - /opt/sauna-luegisee/site:/srv/site:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  app_data:
+  caddy_data:
+  caddy_config:

@@ -24,11 +24,21 @@ const dbConnection = {
 		'The db layer is importable only by src/lib/server/commands and src/lib/server/db/queries. Write via commands, read via db/queries (AD-2).'
 };
 
-/** hooks.server.ts may import db/migrate.ts to apply migrations at boot, nothing else from db. */
-const dbConnectionExceptMigrate = {
-	...dbConnection,
-	regex: '(^|/)db(/(?!queries(/|$)|migrate(\\.(ts|js))?$)[^/]+)?$|^(better-sqlite3|drizzle-orm)(/|$)'
-};
+/**
+ * hooks.server.ts owns the process's start and stop: it may import db/migrate.ts to apply migrations
+ * at boot and `closeDb` from db/index.ts to close the database at shutdown, nothing else from db.
+ */
+const dbConnectionForHooks = [
+	{
+		...dbConnection,
+		regex: '(^|/)db(/(?!queries(/|$)|(migrate|index)(\\.(ts|js))?$)[^/]+)?$|^(better-sqlite3|drizzle-orm)(/|$)'
+	},
+	{
+		regex: '(^|/)db/index(\\.(ts|js))?$',
+		allowImportNames: ['closeDb'],
+		message: dbConnection.message
+	}
+];
 
 /** SvelteKit env modules: app env is read only in src/lib/server/env.ts. */
 const svelteKitEnv = {
@@ -136,7 +146,7 @@ export default defineConfig(
 	{
 		files: ['src/hooks.server.ts'],
 		rules: {
-			'no-restricted-imports': ['error', { patterns: [dbConnectionExceptMigrate, svelteKitEnv] }]
+			'no-restricted-imports': ['error', { patterns: [...dbConnectionForHooks, svelteKitEnv] }]
 		}
 	},
 	{

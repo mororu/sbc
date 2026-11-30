@@ -27,16 +27,21 @@ npm run dev
 | `npm run lint` | ESLint, including the layer boundary rules |
 | `npm run i18n:types` | Compiles `messages/` into `src/lib/paraglide` (also run by `check` and `lint`) |
 | `npm run db:generate` | Generates a SQL migration from `src/lib/server/db/schema.ts` |
+| `npm run deploy:check` | Builds the production image and runs the compose file behind a test Caddy (needs Docker; see [`deploy/README.md`](deploy/README.md)); not part of `npm test` |
 | `npm run set-admin-password` | Sets the shared admin password from stdin (`-- --reset` replaces it and signs out every admin) |
 
 ## Browser tests
 
-`npm run test:browser` tests the key flows in a real browser (Playwright, Chromium only, at 360 px and 1280 px): a guest books in German and in English, a stale offer, an admin deletes a booking through the impact dialog, an admin works the call list, and the brand (titles, logo, favicons, font from the own origin, the header at 320 px). It takes a little over a minute, because the confirmation mail goes out with the worker's next tick.
+`npm run test:browser` tests the key flows in a real browser (Playwright, Chromium only, at 360 px and 1280 px): a guest books in German and in English, a stale offer, an admin deletes a booking through the impact dialog, an admin works the call list, the clean stop on SIGTERM (Story 5.1), and the brand (titles, logo, favicons, font from the own origin, the header at 320 px). It takes a little over a minute, because the confirmation mail goes out with the worker's next tick.
 
 - **Needs:** Google Chrome installed on the machine. The tests use it through Playwright's `channel: 'chrome'`; no browser is ever downloaded. Install the packages with `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci` to be sure.
 - **Build:** the script first removes `build-browser/`, so it can never test an old build, and then runs `vite build --mode browser`, which writes to `build-browser/` and leaves out `kit.paths.origin`, so form posts from localhost pass the CSRF check. Only this mode does that: every other build keeps `https://buchen.luegiseesauna.ch` (`scripts/vite-config.test.ts`). `build-browser/` is ignored by git and must never be deployed.
 - **Isolation:** every test starts its own server (`browser/app.ts`) on a free port, with its own temp folder (database and mail sink), `DEV_NOW` 2027-01-12T09:00:00Z, a fixed small env and an admin password generated for that run. It reads no production data and sends no real mail, and a request to any other host fails the test. The folder is removed afterwards, also when the server does not start; the failure then shows the server log. After a failed test, screenshots are in `browser/results/`.
 - One test or one size: `npx playwright test --config browser/playwright.config.ts -g "call list" --project phone-360` (uses the last build).
+
+## Deployment
+
+`Dockerfile`, `docker-compose.yml` and `.env.production.example` run the app behind Caddy on the VPS; [`deploy/README.md`](deploy/README.md) has the steps, the secrets, the rollback and the checks on the server.
 
 ## Layers
 
@@ -45,7 +50,7 @@ npm run dev
 - `src/lib/domain` (pure core) imports only `src/lib/time`.
 - `src/lib/time` and `src/lib/schemas` import nothing from the app.
 - The pure layers never read the clock (`Date.now`, `Date()`, `performance.now`, `Temporal.Now`) or env, use only static imports, and do no I/O.
-- The db layer (everything directly in `src/lib/server/db` except `queries/`, plus `better-sqlite3` and `drizzle-orm`) is importable only by `src/lib/server/commands` and `src/lib/server/db/queries`. The one exception: `src/hooks.server.ts` imports `db/migrate.ts` to migrate at boot.
+- The db layer (everything directly in `src/lib/server/db` except `queries/`, plus `better-sqlite3` and `drizzle-orm`) is importable only by `src/lib/server/commands` and `src/lib/server/db/queries`. The one exception: `src/hooks.server.ts` imports `db/migrate.ts` to migrate at boot and `closeDb` from `db/index.ts` to close the database at shutdown (Story 5.1).
 - `process.env`, `import.meta.env` and `$env/*` are read only in `src/lib/server/env.ts`.
 
 Server view models and the core files they lean on:
@@ -531,9 +536,13 @@ On every tick, after the analytics snapshot, the worker runs `purgeContacts` (`s
 
 ### Environment: production vs development
 
-- Production means `NODE_ENV=production`, set in the Dockerfile (Epic 5). There, all seven variables (`DATABASE_PATH`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `GUEST_KEY_SECRET`) are required. The app fails at startup and names every missing variable.
+- Production means `NODE_ENV=production`, set in the `Dockerfile`. There, all seven variables (`DATABASE_PATH`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `GUEST_KEY_SECRET`) are required. The app fails at startup and names every missing variable.
 - Anything else is development. `SMTP_*` and `MAIL_FROM` are optional, and the mail transport is **always the local sink**, even if production-like SMTP values are present, so development can never email a real guest.
 - `.env.example` works for `npm run dev` as is. Its `GUEST_KEY_SECRET` is for development only and must never be used in production. Tests pass their own values to `parseEnv`.
+
+### Clean stop (Story 5.1)
+
+On SIGTERM or SIGINT the worker claims nothing more (`src/hooks.server.ts`), while adapter-node takes no new requests, lets the running ones finish (at most `SHUTDOWN_TIMEOUT` seconds) and emits `sveltekit:shutdown`. Then the mail being sent is awaited and recorded, at most until 12 s after the signal, the database is closed after its WAL checkpoint (`closeDb`) and the process exits: with 0, or with 1 and a `[shutdown]` line when the worker or the checkpoint failed (for example because another connection was reading). The whole stop fits into compose's 30 s. A mail that takes longer is cut off; its row stays `in_flight` and is released as stale later, so it may be sent twice (AD-23). A hard stop (SIGKILL, power loss) loses no committed data: the next start replays the WAL. `browser/shutdown.spec.ts` checks this on the built app.
 
 ### Origin
 

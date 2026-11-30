@@ -25,6 +25,7 @@
 		"test:browser": "rm -rf build-browser && vite build --mode browser && playwright test --config browser/playwright.config.ts",
 		"db:generate": "drizzle-kit generate",
 		"db:fixtures": "node scripts/dev-fixtures.ts",
+		"deploy:check": "node scripts/deploy-check.ts",
 		"set-admin-password": "node scripts/set-admin-password.ts"
 	},
 	"dependencies": {

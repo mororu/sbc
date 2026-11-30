@@ -1,0 +1,22 @@
+# Only for `npm run deploy:check`: laid over docker-compose.yml. Nothing is published on this machine,
+# Caddy gets a test Caddyfile and site, and two clients stand for two visitors with their own address.
+services:
+  app:
+    image: ${DEPLOY_CHECK_IMAGE:?}
+    build: !reset null
+
+  caddy:
+    ports: !reset []
+    volumes:
+      - ./scripts/deploy-check/caddy:/etc/caddy:ro
+      - ./scripts/deploy-check/site:/srv/site:ro
+    networks:
+      default:
+        aliases: [luegiseesauna.ch, www.luegiseesauna.ch, buchen.luegiseesauna.ch]
+
+  client-a: &client
+    image: node:26.13.0-alpine3.24
+    init: true
+    command: [sleep, infinity]
+
+  client-b: *client

@@ -64,6 +64,8 @@ export type WorkerDeps = {
 	log?: (line: string) => void;
 	/** The analytics guest-key secret; the env's by default. */
 	guestKeySecret?: string;
+	/** True once the loop is being stopped: the tick then claims no further row and runs no jobs. */
+	stopped?: () => boolean;
 };
 
 type Context = { guestKeySecret: string | undefined; db: Db | undefined; mailer: Mailer; now: () => Instant; log: (line: string) => void };
@@ -71,7 +73,7 @@ type Context = { guestKeySecret: string | undefined; db: Db | undefined; mailer:
 const WORKER = Symbol.for('sauna-booking.worker');
 const HELD = Symbol.for('sauna-booking.worker.held');
 
-type WorkerState = { timer: ReturnType<typeof setTimeout> | null; stopped: boolean };
+type WorkerState = { timer: ReturnType<typeof setTimeout> | null; stopped: boolean; running: Promise<void> };
 
 const defaultLog = (line: string) => console.log(line);
 
@@ -237,6 +239,7 @@ function runJobs(ctx: Omit<Context, 'mailer'>, at: Instant): void {
  * One tick: release stale claims, drain every due row, log the newly held keybox rows and run the
  * scheduled jobs (both also when the drain failed), then record the heartbeat if the drain succeeded.
  * One instant for the release, the claims, the held list and the jobs. Never throws.
+ * Once stopped, it finishes the send it is on (and records its outcome) and leaves the rest.
  */
 export async function tick(deps: WorkerDeps = {}): Promise<void> {
 	let ctx: Context;
@@ -261,7 +264,7 @@ export async function tick(deps: WorkerDeps = {}): Promise<void> {
 		if (released.released > 0 || released.superseded > 0) {
 			ctx.log(`[worker] released ${released.released} stale claims, superseded ${released.superseded}`);
 		}
-		for (;;) {
+		while (!deps.stopped?.()) {
 			const claim = claimDueRow({ now: at, db: ctx.db });
 			if (!claim.ok) break;
 			await sendClaimedRow(claim.row, { ...deps, mailer: ctx.mailer });
@@ -271,6 +274,7 @@ export async function tick(deps: WorkerDeps = {}): Promise<void> {
 		ctx.log(`[worker] tick failed: ${errorCode(error)}`);
 		drained = false;
 	}
+	if (deps.stopped?.()) return;
 	try {
 		logHeldRows(ctx, at);
 	} catch (error) {
@@ -296,7 +300,7 @@ function globalState(): { [WORKER]?: WorkerState } {
 export function startWorker(deps: WorkerDeps = {}): boolean {
 	const g = globalState();
 	if (g[WORKER]) return false;
-	const state: WorkerState = { timer: null, stopped: false };
+	const state: WorkerState = { timer: null, stopped: false, running: Promise.resolve() };
 	g[WORKER] = state;
 
 	const schedule = (delay: number) => {
@@ -306,30 +310,30 @@ export function startWorker(deps: WorkerDeps = {}): boolean {
 	};
 	// One transport for the life of the loop. Without one (SMTP_CONFIG), each tick retries creating
 	// it and logs the code.
-	let loopDeps = deps;
+	let loopDeps: WorkerDeps = { ...deps, stopped: () => state.stopped };
 	try {
-		loopDeps = { ...deps, mailer: deps.mailer ?? createMailer(getEnv()) };
+		loopDeps = { ...loopDeps, mailer: deps.mailer ?? createMailer(getEnv()) };
 	} catch (error) {
 		(deps.log ?? defaultLog)(`[worker] mailer failed: ${errorCode(error)}`);
 	}
-	const run = async () => {
-		try {
-			await tick(loopDeps);
-		} finally {
-			schedule(TICK_INTERVAL_MS);
-		}
+	const run = () => {
+		state.running = tick(loopDeps).finally(() => schedule(TICK_INTERVAL_MS));
 	};
 	schedule(0);
 	return true;
 }
 
-/** Stops the loop, clears the guard and forgets the held rows. For tests; the app's worker runs until the process ends. */
-export function stopWorker(): void {
+/**
+ * Stops the loop, clears the guard and forgets the held rows. Resolves once the tick under way (if
+ * any) has ended. The app calls it at shutdown (hooks.server.ts).
+ */
+export function stopWorker(): Promise<void> {
 	heldMemory().clear();
 	const g = globalState();
 	const state = g[WORKER];
-	if (!state) return;
+	if (!state) return Promise.resolve();
 	state.stopped = true;
 	if (state.timer) clearTimeout(state.timer);
 	delete g[WORKER];
+	return state.running;
 }
