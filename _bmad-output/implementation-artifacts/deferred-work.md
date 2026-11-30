@@ -126,3 +126,12 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-7-lueg-i-see-sauna-brand.md`
   summary: A long email address widens the admin day table beyond the page (sideways scrolling from 1024 px to about 1190 px): `overflow-wrap: break-word` does not lower the column's minimum width, although the component says the address breaks when it must.
   evidence: Story 5.7 review, measured with `alexandra.brunnschweiler@example.ch` and a changed notice, German, at 1024 px: page 1137 px wide with Manrope and 1154 px with the system font, so it is not new with the brand. The page starts to scroll at about 27 characters with Manrope and 25 with the system font (short name, one changed notice); longer names or a sent code lower that.
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-1-vps-caddy-https.md`
+  summary: Cap the Docker logs (size and file count in `docker-compose.yml`) and prune old images and the build cache on a schedule.
+  evidence: Story 5.1 review; nothing limits them yet on the 20 GB disk. Story 5.4 owns both; the deploy notes only have manual image cleanup that keeps the rollback tag.
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-1-vps-caddy-https.md`
+  summary: Pin the two inlang plugins: `project.inlang/settings.json` names them by floating major version on jsDelivr, so every image build downloads and runs code outside the lockfile.
+  evidence: Story 5.1; a build with an empty `project.inlang/cache` downloaded both. Pinning (exact versions or npm packages) changes the scaffold.
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-1-vps-caddy-https.md`
+  summary: Decide whether Caddy's error log may name client address and URL of each request while the app is away (update, crash).
+  evidence: Story 5.1, seen in `npm run deploy:check`; `log default { exclude http.log.error }` stopped it in a throwaway Caddy, but the Caddyfile belongs to the website (Ask First). Story 5.1 wants no client addresses or URLs per request.

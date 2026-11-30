@@ -51,7 +51,7 @@ context:
 
 ## Code Map
 
-- `better-sqlite3` has no musl prebuild for Node 26 in the tree (compile in the build stage: `python3`, `make`, `g++`); `argon2` ships linux prebuilds (check musl).
+- `better-sqlite3` (Node-API) and `argon2` ship musl prebuilds for x64 and arm64. Their install scripts would still run node-gyp (Python, compiler, a download), so the image installs with `npm ci --ignore-scripts` and loads both modules in the build.
 - `scripts/set-admin-password.ts` pulls 45 `src` files and no Paraglide output; `migrate.ts` needs `src/lib/server/db/migrations` relative to the working directory.
 - `build/server/adapter-index.js` -- `SHUTDOWN_TIMEOUT` (30 s), event `sveltekit:shutdown`. `worker/index.ts` `stopWorker`; `db/index.ts` `getDb`. Deferred work: close SQLite on SIGTERM (Story 1.1).
 - `adapter-node-handler.js` -- throws when `ADDRESS_HEADER` is set but absent: a direct request (health check) must not hit the sign-in path.
@@ -63,7 +63,7 @@ context:
 **Execution:**
 - [x] `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `.env.production.example`.
 - [x] `src/hooks.server.ts`, `worker/index.ts`, `db/index.ts` (+ tests) -- clean shutdown.
-- [ ] `deploy/README.md`, `README.md` -- notes.
+- [x] `deploy/README.md`, `README.md` -- notes.
 - [x] `scripts/deploy-check.*` -- local run: compose with a test Caddyfile (internal TLS, no real certificates) covering the matrix.
 - [x] `epics.md`, spine -- secrets decision, SMTP precondition.
 
@@ -73,6 +73,14 @@ context:
 - Given the server criteria of Story 5.1, when the operator has deployed, then each has a dated result in the notes; until then the story stays in review.
 
 ## Spec Change Log
+
+- 2026-11-30, review of the implementation (frozen block unchanged):
+  - Code Map corrected: `better-sqlite3` does have musl prebuilds; no compiler is installed, not even in the build stage.
+  - Deploy notes rewritten for an operator who pastes them block by block: guarded `.env`, swap, copy, restore and remove blocks, a rollback tied to the commit that runs (image label), the checks before Caddy starts, HSTS, Compose 5.7.0, the public repository (decided 2026-11-30). The local check runs the copy, restore and remove blocks; the `git`, `apt`, swap, firewall and `.env` blocks have never run on a server.
+  - Shutdown: the worker stops at the signal, a rejected stop or a busy checkpoint is logged and exits 1, and a test checks the time budget against compose.
+  - Image: modes independent of the checkout's umask, `.env*` excluded at any depth, the commit as a label.
+  - Local check: interruptible, reports what it leaves behind, scans the logs at every stage, names its limits in its last line.
+  - Ticked: the notes exist. Not done: every server check in them. Open: Caddy's error log while the app is away.
 
 ## Design Notes
 
