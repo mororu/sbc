@@ -2,7 +2,7 @@
 title: 'Story 5.1: The app runs on the VPS behind Caddy with HTTPS'
 type: 'feature'
 created: '2026-11-29'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: '57f99ce63c5fb2d516c24bdd1c8ea60a308d1a4d'
 review_loop_iteration: 0
 context:
@@ -91,3 +91,38 @@ context:
 ## Verification
 
 - `npm test`, `npm run check`, `npm run lint`, `npm run build`, `npm run test:browser`, the local deploy check.
+
+## Suggested Review Order
+
+**Production setup**
+
+- Entry point: what each service gets, and no published app port.
+  [`docker-compose.yml:7`](../../docker-compose.yml#L7)
+
+- Two stages; native modules must load or the build fails.
+  [`Dockerfile:2`](../../Dockerfile#L2)
+
+- No secret or local file reaches the image.
+  [`.dockerignore:2`](../../.dockerignore#L2)
+
+**Operator**
+
+- First deploy; to be run on the server.
+  [`README.md:144`](../../deploy/README.md#L144)
+
+- Rollback, also with a migration.
+  [`README.md:313`](../../deploy/README.md#L313)
+
+- What only the server can show.
+  [`README.md:383`](../../deploy/README.md#L383)
+
+**Clean stop**
+
+- Worker stops at the signal; the database closes after the drain.
+  [`hooks.server.ts:33`](../../src/hooks.server.ts#L33)
+
+- A busy checkpoint is reported, not ignored.
+  [`index.ts:50`](../../src/lib/server/db/index.ts#L50)
+
+- One command proves most rows locally.
+  [`deploy-check.ts:1`](../../scripts/deploy-check.ts#L1)
