@@ -11,6 +11,8 @@ COPY . .
 RUN npm run build \
 	&& npm prune --omit=dev --ignore-scripts --no-audit --no-fund \
 	&& node --input-type=commonjs -e "new (require('better-sqlite3'))(':memory:').close(); require('argon2')"
+# The app user must be able to read this whatever umask the checkout was made with.
+RUN chmod -R u=rwX,go=rX package.json node_modules scripts src build
 
 FROM node:26.13.0-alpine3.24
 ENV NODE_ENV=production
@@ -26,6 +28,9 @@ COPY --from=build /app/src ./src
 COPY --from=build /app/build ./build
 # A new named volume on /data takes over this owner.
 RUN mkdir /data && chown node:node /data
+# The commit, so the deploy notes can ask a container what it runs.
+ARG COMMIT=unknown
+LABEL org.opencontainers.image.revision=$COMMIT
 USER node
 EXPOSE 3000
 CMD ["node", "build"]

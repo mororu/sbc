@@ -1,5 +1,5 @@
 # Nothing secret and nothing local reaches the image (Story 5.1).
-.env*
+**/.env*
 data
 _bmad*
 .git
