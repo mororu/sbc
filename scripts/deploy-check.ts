@@ -482,6 +482,14 @@ async function checkCompose(config: Config, context: string): Promise<void> {
 	check('Password', 'the session cookie is Secure and HttpOnly', /Secure/i.test(cookie) && /HttpOnly/i.test(cookie));
 	private_.push(/admin_session=([^;,]+)/.exec(cookie)?.[1] ?? 'no session');
 
+	// Mail (Story 5.2): the test email command loads in the image and sends over SMTP; nothing listens on
+	// the run's SMTP host (the app container's own 127.0.0.1), so it reports an installation problem.
+	const outboxRows = () => appDb('console.log(d.prepare("select count(*) as n from outbox").get().n)');
+	const rowsBefore = await outboxRows();
+	const mailTest = await compose(['exec', '-T', 'app', 'npm', 'run', '-s', 'mail:test', '--', 'probe@deploy-check.invalid'], { timeout: 90_000 });
+	check('Mail', 'mail:test runs: transient without a server, exit 1', mailTest.code === 1 && /^transient \S+$/.test(mailTest.stdout.trim()), `exit ${mailTest.code} ${mailTest.stdout.trim()}`);
+	check('Mail', 'mail:test writes no outbox row and prints no secret', (await outboxRows()) === rowsBefore && !private_.some((p) => mailTest.out.includes(p)));
+
 	// Rate limit: every wrong try claims another address, the last one claims B's.
 	const ip = async (service: string) => Object.values(await inspect<Record<string, { IPAddress: string }>>(await containerId(service), '{{json .NetworkSettings.Networks}}'))[0].IPAddress;
 	const ips = { a: await ip('client-a'), b: await ip('client-b') };
