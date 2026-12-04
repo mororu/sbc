@@ -26,7 +26,8 @@
 		"db:generate": "drizzle-kit generate",
 		"db:fixtures": "node scripts/dev-fixtures.ts",
 		"deploy:check": "node scripts/deploy-check.ts",
-		"set-admin-password": "node scripts/set-admin-password.ts"
+		"set-admin-password": "node scripts/set-admin-password.ts",
+		"mail:test": "node scripts/mail-test.ts"
 	},
 	"dependencies": {
 		"argon2": "0.45.2",

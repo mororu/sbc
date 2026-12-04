@@ -1,6 +1,6 @@
 // Mail transport (AD-15). Production (`NODE_ENV=production`) sends over SMTP with STARTTLS required.
 // Everything else writes `<rowId>-<kind>-<attempt>.eml` files to the local sink next to the
-// database, even with SMTP values set. Only the worker calls `send`. A send never throws: it returns the outcome, the SMTP code and
+// database, even with SMTP values set. Only the worker and `npm run mail:test` call `send`. A send never throws: it returns the outcome, the SMTP code and
 // a reason that is `smtp <code>` or an error code, never the server's text (it can echo the address).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
