@@ -487,7 +487,210 @@ sudo docker compose logs --tail 30 app
 
 Do not build now. When a fix is on `main`, the next update brings the checkout back to `main` (its step 3). Its step 4 refuses to make a second copy for the same commit, so first check that the rollback stays, and remove the copy and the replaced files with the block in step 6 of the update.
 
-The copy is no backup; backups are Story 5.3.
+The copy is no backup; the backups are under "Backup and restore".
+
+## Backup and restore
+
+Every night the host's cron runs two scripts from this checkout as root (Story 5.3, AD-18):
+
+- `scripts/backup.sh` takes an online copy of the database in the app container (`npm run backup:db`: SQLite's backup API while the app keeps serving, then `PRAGMA integrity_check`), encrypts it with `age` and uploads it with `rclone` to Swiss Backup as `db/app-<UTC date and time>.sqlite.age`. An upload goes to `incoming/` first and gets its final name only when it is complete. Then the remote copies older than **30 days** are deleted, never tonight's and never the newest. The two newest encrypted copies stay in `/var/backups/sauna-booking`; the plain copy is deleted on both sides.
+- `scripts/backup-secrets.sh` encrypts `/opt/sauna-booking/.env` and uploads it as `secrets/env-<UTC date and time>.age`, but only when it changed since the last upload (or with `--force`). Secret copies are never deleted by the scripts.
+
+Both encrypt to an **age public key**. Its private key exists only in the operators' password manager, so the server cannot read its own backups, and a thief of the VPS gets none. Nothing personal or secret leaves the VPS unencrypted.
+
+**The retention period, 30 days**, is what the privacy statement says (`privacy_backups_body`, still marked `[PLATZHALTER]` for the operators' wording): personal data purged on the server (30 days after the season, FR-28) is gone from Swiss Backup at most 30 days later. Another period is the operators' decision and changes `RETENTION_DAYS` in `scripts/backup-lib.sh` and the privacy statement together.
+
+Statements here about Swiss Backup are **targets**: take the exact values from the Infomaniak Manager and from Infomaniak's own Swiss Backup guide for S3 and rclone, and write down which guide you used.
+
+| Path | What |
+| --- | --- |
+| `/etc/sauna-booking/backup-recipient.txt` | the age public key, `root:root 644` |
+| `/root/.config/rclone/rclone.conf` | the Swiss Backup credentials, `root:root 600` |
+| `/var/backups/sauna-booking` | the two newest encrypted copies, the last run's tool output (`last-db.log`, `last-secrets.log`), `root 700` |
+| `/etc/cron.d/sauna-booking-backup` | the two nightly jobs |
+| `/var/log/sauna-backup.log` | one line per run |
+
+### Setting up (once)
+
+**1. Swiss Backup.** In the Infomaniak Manager, set up Swiss Backup storage for **S3** (not Swift) and the access keys for it, as Infomaniak's guide says. Look up in that guide, and do not guess: the S3 **endpoint**, the **region**, how buckets are created (in the Manager, or by the client), and the **rclone settings** it gives (which `provider` to choose and any other option). Choose a bucket name. Put the access key and its secret into the password manager the same day.
+
+| What | Value or note | Date |
+| --- | --- | --- |
+| Guide used | | |
+| Endpoint and region (from the guide) | | |
+| rclone provider (from the guide) | | |
+| Bucket name | | |
+| Access keys in the password manager | | |
+
+**2. The tools**, then their versions. If the guide names a minimum rclone version that Debian's package does not have, stop and ask.
+
+```bash
+sudo apt-get update && sudo apt-get install rclone age
+rclone version | head -n 1
+age --version
+```
+
+**3. The remote.** `sudo rclone config`: a new remote named exactly `swissbackup`, of type `s3`, with the provider, endpoint, region and keys from step 1, everything else as the guide says. As root it is written to `/root/.config/rclone/rclone.conf`. Then, with your bucket name in place of `BUCKET` (create the bucket first if the guide says the client does it: `sudo rclone mkdir swissbackup:BUCKET`):
+
+```bash
+sudo stat -c '%U:%G %a' /root/.config/rclone/rclone.conf
+sudo rclone lsf swissbackup:BUCKET && echo "the bucket answers"
+```
+
+Expected: `root:root 600` and `the bucket answers`. If the mode is not 600: `sudo chmod 600 /root/.config/rclone/rclone.conf` (the scripts refuse to run otherwise).
+
+**4. The key pair, on your own computer, never on the server.** With `age` installed there:
+
+```bash
+age-keygen -o sauna-backup-key.txt
+```
+
+It prints `Public key: age1…`. Put the **whole file** (it holds the line `AGE-SECRET-KEY-1…`) into the password manager as "Sauna backup key", check that it is there, then delete the file (`rm sauna-backup-key.txt`). Without this key no backup can be read, not even by you. On the server, with the public key in place of `AGE-PUBLIC-KEY`:
+
+```bash
+sudo install -d -m 755 /etc/sauna-booking
+printf '%s\n' 'AGE-PUBLIC-KEY' | sudo tee /etc/sauna-booking/backup-recipient.txt > /dev/null
+sudo chmod 644 /etc/sauna-booking/backup-recipient.txt
+sudo stat -c '%U:%G %a' /etc/sauna-booking/backup-recipient.txt && cat /etc/sauna-booking/backup-recipient.txt
+```
+
+Expected: `root:root 644` and the one `age1…` line. The scripts refuse a file that holds a private key.
+
+**5. The first runs, by hand**, with your bucket name in place of `BUCKET`:
+
+```bash
+sudo env BACKUP_REMOTE=swissbackup:BUCKET /opt/sauna-booking/scripts/backup-secrets.sh --force
+sudo env BACKUP_REMOTE=swissbackup:BUCKET /opt/sauna-booking/scripts/backup.sh
+sudo rclone lsf -R swissbackup:BUCKET
+```
+
+Expected: one line each, starting with the time and ending in `ok: secrets/env-….age` and `ok: db/app-….sqlite.age (… bytes), 1 copies on the remote, 0 older than 30 days deleted`; the listing shows `db/` and `secrets/` with one file each. A line with `FAILED` names the step; see "When a run fails".
+
+**6. Cron.** The time is the server's time zone (`timedatectl` shows it); a night between 02:00 and 05:00 is right in UTC and in Zurich time.
+
+```bash
+printf '%s\n' \
+  'SHELL=/bin/bash' \
+  'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin' \
+  'BACKUP_REMOTE=swissbackup:BUCKET' \
+  '30 2 * * * root /opt/sauna-booking/scripts/backup-secrets.sh >> /var/log/sauna-backup.log 2>&1' \
+  '45 2 * * * root /opt/sauna-booking/scripts/backup.sh >> /var/log/sauna-backup.log 2>&1' |
+  sudo tee /etc/cron.d/sauna-booking-backup > /dev/null
+sudo chmod 644 /etc/cron.d/sauna-booking-backup && cat /etc/cron.d/sauna-booking-backup
+```
+
+Put your bucket name in place of `BUCKET` in the block before pasting it. The log grows by two short lines a night; it needs no rotation.
+
+**After every change of `.env`** (and after `sudoedit .env` in "Secrets"), upload it at once instead of waiting for the night:
+
+```bash
+sudo env BACKUP_REMOTE=swissbackup:BUCKET /opt/sauna-booking/scripts/backup-secrets.sh
+```
+
+### Every week, and when a run fails
+
+```bash
+sudo tail -n 6 /var/log/sauna-backup.log
+sudo rclone lsf swissbackup:BUCKET/db | tail -n 3
+```
+
+Expected: an `ok` line of `db` for every night, and copies named with the last nights. A failed night prints one line, `FAILED: <step> (exit N); details in …`, keeps nothing local of that night and deletes nothing on the remote; the next good night is a full backup again. The tools' output of the last run is in `sudo cat /var/backups/sauna-booking/last-db.log` (or `last-secrets.log`); it names no credential.
+
+| `FAILED:` | What to do |
+| --- | --- |
+| `run as root`, `… must be owned by root with mode …`, `… holds a private key …`, `BACKUP_REMOTE must be set` | the setup steps 3 to 6 |
+| `copy in the app container` | the app container is not running, the database failed its integrity check, or its disk is full: the log says which. A failed integrity check is serious: stop and ask, and do not delete older backups |
+| `copy to the host` | the host disk is full (`df -h /var/backups`) |
+| `upload of …` | network or Swiss Backup: the log has rclone's error; the next night tries again |
+| `another backup job still runs` | one hangs: `ps aux | grep backup` |
+
+### Restore test (before each season opens)
+
+On a **clean machine**: your own computer with Docker, git, rclone, age and sqlite3, or a second VPS. Never on the production VPS. It needs the age key and the Swiss Backup keys from the password manager. The restored copy holds personal data: it is destroyed at the end, the same day. Story 5.3 stays in review until the table at the end has a dated result.
+
+**1. On production: the summary, a fresh backup, the summary again.** Put an email address in place of `TEST-EMAIL`: the address of an operator's own test booking (for example one of "Mail", step 5). The summary prints no address and no value, only counts, short digests and the start of that email's guest key.
+
+```bash
+cd /opt/sauna-booking && printf '%s\n' 'TEST-EMAIL' | sudo docker compose exec -T app npm run -s backup:summary
+sudo env BACKUP_REMOTE=swissbackup:BUCKET /opt/sauna-booking/scripts/backup.sh
+printf '%s\n' 'TEST-EMAIL' | sudo docker compose exec -T app npm run -s backup:summary
+sudo docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' sauna-booking-app-1
+```
+
+The two summaries must be the same (a booking in between: run the block again). Keep that summary and the commit for the next steps. The guest key line shows how many analytics records carry the key of that email; with no record yet it says `in 0 analytics records` on both sides, and the start of the key still proves the secret.
+
+**2. On the clean machine: a folder, the code of that commit, the key.** In place of `COMMIT` the commit of step 1. Set up the rclone remote `swissbackup` there as in step 3 of the setup (`rclone config`, the keys from the password manager).
+
+```bash
+R=~/sauna-restore && mkdir -m 700 "$R" && git clone -q https://github.com/mororu/sbc.git "$R/code" && git -C "$R/code" checkout -q COMMIT && echo ready
+```
+
+Then the key: run the next line, paste the `AGE-SECRET-KEY-1…` line from the password manager, press Enter and then Ctrl-D.
+
+```bash
+(umask 077 && cat > "$R/key.txt")
+```
+
+**3. Fetch and decrypt the newest copy and secrets.** Set the two variables first (your bucket name in place of `BUCKET`), then the block. It decrypts to temporary names and keeps nothing when the key is wrong.
+
+```bash
+REMOTE=swissbackup:BUCKET
+KEY=$R/key.txt
+```
+
+<!-- backup-check: fetch -->
+```bash
+cd "${R:?}" &&
+  db=$(rclone lsf "${REMOTE:?}/db" | grep -E '^app-[0-9]{8}T[0-9]{6}Z\.sqlite\.age$' | sort | tail -n 1) &&
+  env=$(rclone lsf "$REMOTE/secrets" | grep -E '^env-[0-9]{8}T[0-9]{6}Z\.age$' | sort | tail -n 1) &&
+  echo "newest: db/$db secrets/$env" &&
+  rclone copyto "$REMOTE/db/$db" "$db" && rclone copyto "$REMOTE/secrets/$env" "$env" &&
+  age -d -i "${KEY:?}" -o app.sqlite.part "$db" && age -d -i "$KEY" -o env.part "$env" &&
+  chmod 600 app.sqlite.part env.part && mv app.sqlite.part app.sqlite && mv env.part .env &&
+  [ "$(sqlite3 app.sqlite 'pragma integrity_check')" = ok ] &&
+  echo "restored $db and $env" ||
+  { rm -f app.sqlite.part env.part app.sqlite .env; echo "STOP: not restored. Read the error above (a wrong key says: no identity matched any of the recipients)"; }
+```
+
+Expected: `newest: …` with last night's date (or step 1's backup), then `restored …`.
+
+**4. The restored copy, before the app starts** (the app's worker would start changing it). `deploy/restore.compose.yml` keeps the restored app from sending email and opens it on this machine only (`127.0.0.1:3000`).
+
+```bash
+cd "$R/code" && c() { docker compose -p sauna-restore --env-file "$R/.env" -f docker-compose.yml -f deploy/restore.compose.yml "$@"; }
+c build app && c create app
+docker run --rm -v sauna-restore_app_data:/data -v "$R":/in:ro node:26.13.0-alpine3.24 sh -c 'chown 1000:1000 /data && install -o 1000 -g 1000 -m 600 /in/app.sqlite /data/app.sqlite'
+printf '%s\n' 'TEST-EMAIL' | c run --rm --no-deps -T app npm run -s backup:summary
+```
+
+The summary must be **the same** as the one of step 1, line by line.
+
+**5. Start it and sign in** with the current admin password (typed at the prompt, not shown):
+
+```bash
+c up -d --no-build app && sleep 10 && c logs --tail 5 app
+read -rs -p 'Admin password: ' PW && echo &&
+  printf '%s' "$PW" | curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' -H 'Origin: https://buchen.luegiseesauna.ch' -H 'Accept: text/html' -H 'X-Forwarded-For: 203.0.113.1' --data 'username=admin&to=%2Fadmin' --data-urlencode 'password@-' http://127.0.0.1:3000/admin/login
+unset PW
+```
+
+Expected: `303` and an address ending in `/admin`. `400` means the password was refused.
+
+**6. Destroy the test copy**, the same day:
+
+```bash
+cd "$R/code" && docker compose -p sauna-restore --env-file "$R/.env" -f docker-compose.yml -f deploy/restore.compose.yml down -v && cd ~ && rm -rf "$R" && echo destroyed
+```
+
+On a computer that keeps no Swiss Backup access, also remove the remote: `rclone config delete swissbackup`.
+
+| Restore test | Date | Commit | Summary the same | Sign-in | Guest key | Destroyed |
+| --- | --- | --- | --- | --- | --- | --- |
+| | | | | | | |
+
+### Real restore (the VPS is lost)
+
+Set up the new VPS by these notes up to "The code"; then, instead of a new `.env` under "Secrets", steps 2 and 3 above with `R=/root/restore` in a root shell (`sudo -i`), the rclone remote and the key as there. Then `install -o root -g root -m 600 /root/restore/.env /opt/sauna-booking/.env`, the build of "First deploy", `docker compose create app`, the `docker run … install …` line of step 4 with `sauna-booking_app_data` and `/root/restore`, and `docker compose up -d --no-build`. Bookings made after the last backup (at most a day) are lost: compare with the confirmations guests show. Then delete `/root/restore` with the key, and set up the backups again ("Setting up", steps 2 to 6; the key pair stays).
 
 ## Local check
 
@@ -496,6 +699,8 @@ The copy is no backup; backups are Story 5.3.
 It runs `npm run mail:test` in the container against an SMTP host where nothing listens: it must load, report `transient` with exit 1, write no outbox row and print no secret.
 
 It cannot check: real DNS and certificates, the firewall, the build under 2 GB, a reboot, real client addresses (IPv6 included), real mail (SPF, DKIM, DMARC, delivery: "Mail", steps 3 to 5), the password prompt at a terminal, Compose 5.7.0, and the `git`, `apt`, `swap` and `.env` commands of these notes.
+
+`npm run backup:check` (Docker running) runs the backup scripts unchanged in a throwaway Alpine container with rclone, age and sqlite, against the app image built from the working tree and an rclone `local` remote on a volume: no connection to Swiss Backup or any S3, keys and secrets made for the run, everything of its own removed afterwards. It covers a backup while the app writes and serves, a corrupt copy, a full disk in the container and on the host, a remote that is down, an upload cut off in the middle, the next night, 40 days of copies, the secrets, the file modes, and the restore block of these notes with the right and a wrong key, then the restored app (summary, sign-in, guest key). It cannot check Swiss Backup itself, cron, the server's time zone and the real restore test above.
 
 ### Memory limit
 

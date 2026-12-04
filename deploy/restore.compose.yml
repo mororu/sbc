@@ -1,0 +1,10 @@
+# Only for the restore test on a clean machine (deploy/README.md, "Backup and restore"), laid over
+# docker-compose.yml: start `app` alone. The restored app sends no email (nothing listens on that
+# port, so every send fails and is retried) and answers on this machine only.
+services:
+  app:
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      SMTP_HOST: 127.0.0.1
+      SMTP_PORT: "9"
