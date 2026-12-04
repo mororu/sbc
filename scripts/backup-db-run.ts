@@ -6,8 +6,6 @@ import { dirname, join } from 'node:path';
 import Database from 'better-sqlite3';
 import { BUSY_TIMEOUT_MS } from '#lib/server/db/index.ts';
 
-/** Copies kept in the backup folder, the new one included; the host takes each one away at once. */
-export const LOCAL_KEEP = 2;
 /** `app-20261204T021500Z.sqlite`: the UTC time of the copy. */
 export const COPY_NAME = /^app-\d{8}T\d{6}Z\.sqlite$/;
 const PARTIAL = '.partial';
@@ -40,16 +38,15 @@ export type Copy = { path: string; sha256: string; bytes: number };
 /**
  * Copies `source` with SQLite's online backup API into `dir`, makes the copy one self-contained file
  * (no WAL) and runs `PRAGMA integrity_check` on it. Only a copy that passes gets its final name; on any
- * failure (a full disk included) nothing of this run is left. Then keeps the newest LOCAL_KEEP copies.
+ * failure (a full disk included) nothing of this run is left. A plain copy never outlives its night:
+ * every earlier copy and partial file in `dir` (a run that was killed, a host that never took its copy)
+ * is removed first, and scripts/backup.sh deletes the new one once it is on the host.
  */
-export async function backupDatabase(source: string, dir: string, now: string): Promise<Copy> {
+export async function backupDatabase(source: string, dir: string, now: string, digest: (path: string) => Promise<string> = sha256): Promise<Copy> {
 	if (!existsSync(source)) throw new Error(`There is no database at ${source}.`);
 	mkdirSync(dir, { recursive: true, mode: 0o700 });
-	const name = copyName(now);
-	const path = join(dir, name);
-	if (existsSync(path)) throw new Error(`${name} exists already.`);
-	// What a run that was killed left behind.
-	for (const file of readdirSync(dir)) if (file.includes(PARTIAL)) rmSync(join(dir, file), { force: true });
+	removeLeftovers(dir);
+	const path = join(dir, copyName(now));
 	const partial = `${path}${PARTIAL}`;
 	try {
 		// Read-only: the copy can never change the live database. Its locks wait at most the busy timeout.
@@ -63,7 +60,8 @@ export async function backupDatabase(source: string, dir: string, now: string): 
 		const copy = new Database(partial);
 		try {
 			// The copy says WAL like its source; as a backup it must be a single file.
-			copy.pragma('journal_mode = DELETE');
+			const mode = copy.pragma('journal_mode = DELETE', { simple: true });
+			if (mode !== 'delete') throw new Error(`The copy could not leave WAL mode (got "${String(mode)}").`);
 			const rows = copy.pragma('integrity_check') as { integrity_check: string }[];
 			if (rows.length !== 1 || rows[0].integrity_check !== 'ok') {
 				throw new IntegrityError(`The integrity check of the copy failed (${rows.length} problem${rows.length === 1 ? '' : 's'}).`);
@@ -72,18 +70,17 @@ export async function backupDatabase(source: string, dir: string, now: string): 
 			copy.close();
 		}
 		renameSync(partial, path);
+		return { path, sha256: await digest(path), bytes: statSync(path).size };
 	} catch (error) {
 		removeWithSidecars(partial);
+		removeWithSidecars(path);
 		throw error;
 	}
-	pruneCopies(dir, LOCAL_KEEP);
-	return { path, sha256: await sha256(path), bytes: statSync(path).size };
 }
 
-/** Deletes all but the newest `keep` copies (by the time in their name). */
-export function pruneCopies(dir: string, keep: number): string[] {
-	const copies = readdirSync(dir).filter((f) => COPY_NAME.test(f)).sort();
-	const old = copies.slice(0, Math.max(0, copies.length - keep));
-	for (const file of old) rmSync(join(dir, file), { force: true });
-	return old;
+/** Every copy and partial file of earlier runs; returns their names. */
+export function removeLeftovers(dir: string): string[] {
+	const left = readdirSync(dir).filter((f) => f.startsWith('app-') && (COPY_NAME.test(f.replace(/(\.partial)?(-wal|-shm|-journal)?$/, '')) || f.includes(PARTIAL)));
+	for (const file of left) rmSync(join(dir, file), { force: true });
+	return left;
 }

@@ -8,7 +8,7 @@ import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDb, openDatabase } from '#lib/server/db/index.ts';
 import { applyMigrations } from '#lib/server/db/migrate.ts';
-import { backupDatabase, backupDir, copyName, IntegrityError, LOCAL_KEEP, pruneCopies } from './backup-db-run.ts';
+import { backupDatabase, backupDir, copyName, IntegrityError } from './backup-db-run.ts';
 import { backupSummary } from './backup-summary-run.ts';
 
 const NOW = '2026-12-04T02:15:00Z';
@@ -100,21 +100,30 @@ describe('backupDatabase', () => {
 		expect(files()).toEqual([]);
 	});
 
-	it('removes what a killed run left, and never overwrites a copy', async () => {
+	it('removes every copy and partial file of earlier runs first, nothing else', async () => {
 		mkdirSync(backups);
-		writeFileSync(join(backups, 'app-20261203T021500Z.sqlite.partial'), 'half');
-		writeFileSync(join(backups, 'app-20261203T021500Z.sqlite.partial-wal'), 'half');
+		for (const f of ['app-20261203T021500Z.sqlite.partial', 'app-20261203T021500Z.sqlite.partial-wal', 'app-20261202T021500Z.sqlite', 'app-20261202T021500Z.sqlite-wal', 'other.txt']) {
+			writeFileSync(join(backups, f), 'left');
+		}
 		await backupDatabase(path, backups, NOW);
-		expect(files()).toEqual(['app-20261204T021500Z.sqlite']);
-		await expect(backupDatabase(path, backups, NOW)).rejects.toThrow('exists already');
+		expect(files()).toEqual(['app-20261204T021500Z.sqlite', 'other.txt']);
+		// A second run the same second replaces the first: one plain copy at most.
+		await backupDatabase(path, backups, NOW);
+		expect(files()).toEqual(['app-20261204T021500Z.sqlite', 'other.txt']);
 	});
 
-	it(`keeps the newest ${LOCAL_KEEP} copies`, async () => {
-		for (const now of ['2026-12-01T02:15:00Z', '2026-12-02T02:15:00Z', '2026-12-03T02:15:00Z', NOW]) await backupDatabase(path, backups, now);
-		expect(files()).toEqual(['app-20261203T021500Z.sqlite', 'app-20261204T021500Z.sqlite']);
-		writeFileSync(join(backups, 'other.txt'), 'x');
-		expect(pruneCopies(backups, 1)).toEqual(['app-20261203T021500Z.sqlite']);
-		expect(files()).toEqual(['app-20261204T021500Z.sqlite', 'other.txt']);
+	it('fails, keeping nothing, when the copy does not leave WAL mode', async () => {
+		const pragma = Database.prototype.pragma;
+		vi.spyOn(Database.prototype, 'pragma').mockImplementation(function (this: Database.Database, source: string, options?: Database.PragmaOptions) {
+			return source === 'journal_mode = DELETE' ? 'wal' : pragma.call(this, source, options);
+		});
+		await expect(backupDatabase(path, backups, NOW)).rejects.toThrow('The copy could not leave WAL mode (got "wal").');
+		expect(files()).toEqual([]);
+	});
+
+	it('removes the copy when something fails after it got its name', async () => {
+		await expect(backupDatabase(path, backups, NOW, () => Promise.reject(new Error('read error')))).rejects.toThrow('read error');
+		expect(files()).toEqual([]);
 	});
 
 	it('refuses a database that does not exist, creating nothing', async () => {

@@ -1,5 +1,5 @@
 // Story 5.3, the restore check's comparison: `backupSummary` and `npm run backup:summary`.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -54,31 +54,68 @@ describe('backupSummary', () => {
 		expect(after.filter((l, i) => l !== before[i])).toHaveLength(1);
 	});
 
+	it('changes the line of a table when a row other than the first changes', () => {
+		const db = new Database(path);
+		db.exec(`insert into block (start_at, end_at, reason) values ('2027-01-12T09:00:00Z', '2027-01-12T10:00:00Z', 'cleaning'), ('2027-01-13T09:00:00Z', '2027-01-13T10:00:00Z', 'cleaning')`);
+		db.close();
+		const before = backupSummary(path, SECRET, null);
+		const changed = new Database(path);
+		changed.exec(`update block set reason = 'maintenance' where id = (select max(id) from block)`);
+		changed.close();
+		const after = backupSummary(path, SECRET, null);
+		expect(after[3]).toMatch(/^block: 2 rows, content /);
+		expect(after[3]).not.toBe(before[3]);
+		expect(after.filter((l, i) => l !== before[i])).toHaveLength(1);
+	});
+
 	it('leaves the guest key out without an email', () => {
 		expect(backupSummary(path, SECRET, null)).toHaveLength(7);
 	});
 });
 
 describe('npm run backup:summary', { timeout: 20_000 }, () => {
-	const cli = (input: string) =>
-		spawnSync(process.execPath, ['scripts/backup-summary.ts'], {
+	const env = () => ({ ...process.env, NODE_ENV: 'development', DATABASE_PATH: path, GUEST_KEY_SECRET: SECRET });
+	const cli = (input: string, args = ['--guest-key']) =>
+		spawnSync(process.execPath, ['scripts/backup-summary.ts', ...args], {
 			input,
 			encoding: 'utf8',
-			env: { ...process.env, NODE_ENV: 'development', DATABASE_PATH: path, GUEST_KEY_SECRET: SECRET }
+			env: env()
 		});
 
-	it('reads the email from stdin and prints the summary', () => {
+	it('reads the email from stdin with --guest-key and prints the summary', () => {
 		const result = cli(`${EMAIL}\n`);
 		expect(result.status).toBe(0);
 		expect(result.stdout.split('\n')).toEqual([...backupSummary(path, SECRET, EMAIL), '']);
 	});
 
+	it.each([
+		['two lines', `${EMAIL}\nother@example.ch\n`],
+		['nothing', '']
+	])('refuses %s on stdin with --guest-key', (_label, input) => {
+		const result = cli(input);
+		expect(result.status).toBe(1);
+		expect(result.stdout).toBe('');
+		expect(result.stderr).toBe('--guest-key needs exactly one email on stdin, on one line.\n');
+	});
+
+	it('refuses another argument', () => {
+		expect(cli('', ['--email']).stderr).toContain('The only option is --guest-key');
+	});
+
+	it('does not read stdin without --guest-key, so an open stdin does not hold it up', async () => {
+		const child = spawn(process.execPath, ['scripts/backup-summary.ts'], { env: env() });
+		let out = '';
+		child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString()));
+		// stdin stays open, as with `docker compose exec -T` at a terminal.
+		const code = await new Promise<number | null>((done) => child.on('close', done));
+		child.stdin.end();
+		expect(code).toBe(0);
+		expect(out.split('\n')).toEqual([...backupSummary(path, SECRET, null), '']);
+	});
+
 	it('fails with one line for a database that is not there, creating nothing', () => {
 		rmSync(path);
-		const result = spawnSync(process.execPath, ['scripts/backup-summary.ts'], {
-			encoding: 'utf8',
-			env: { ...process.env, NODE_ENV: 'development', DATABASE_PATH: path, GUEST_KEY_SECRET: SECRET }
-		});
+		const result = spawnSync(process.execPath, ['scripts/backup-summary.ts'], { encoding: 'utf8', env: env() });
 		expect(result.status).toBe(1);
 		expect(result.stderr.split('\n')).toHaveLength(2);
 		expect(result.stderr).toContain('The summary could not be made');

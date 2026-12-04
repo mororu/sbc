@@ -1,8 +1,9 @@
 // For the restore test (Story 5.3): rows and digests of the tables a restore must bring back, and the
-// guest key of a known test email read from stdin. Run from the app's root folder, in production in the
-// container (deploy notes, "Backup and restore"):
-//   printf '%s\n' 'TEST-EMAIL' | sudo docker compose exec -T app npm run -s backup:summary
-// Without input on stdin the guest key line is left out. Reads the database only.
+// guest key of a known test email. Run from the app's root folder, in production in the container
+// (deploy notes, "Backup and restore"):
+//   sudo docker compose exec -T app node scripts/backup-summary.ts
+//   printf '%s\n' 'TEST-EMAIL' | sudo docker compose exec -T app node scripts/backup-summary.ts --guest-key
+// Only with --guest-key is stdin read: one line, the email. Reads the database only.
 import { getEnv } from '#lib/server/env.ts';
 import { backupSummary } from './backup-summary-run.ts';
 
@@ -11,14 +12,17 @@ function fail(message: string): never {
 	process.exit(1);
 }
 
-if (process.argv.length > 2) fail('backup:summary takes no argument; the email comes on stdin.');
+const args = process.argv.slice(2);
+if (args.length > 1 || (args.length === 1 && args[0] !== '--guest-key')) fail('The only option is --guest-key; the email then comes on stdin.');
 
-async function readEmail(): Promise<string | null> {
-	if (process.stdin.isTTY) return null;
+/** One line from stdin, piped: never waits for a terminal. */
+async function readEmail(): Promise<string> {
+	if (process.stdin.isTTY) fail('--guest-key reads the email from a pipe: printf \'%s\\n\' \'TEST-EMAIL\' | …');
 	const chunks: Buffer[] = [];
 	for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
 	const text = Buffer.concat(chunks).toString('utf8').trim();
-	return text === '' ? null : text;
+	if (text === '' || /[\r\n]/.test(text)) fail('--guest-key needs exactly one email on stdin, on one line.');
+	return text;
 }
 
 let env;
@@ -27,7 +31,7 @@ try {
 } catch {
 	fail('The env is missing or invalid: the app would not start either.');
 }
-const email = await readEmail();
+const email = args.length === 1 ? await readEmail() : null;
 try {
 	process.stdout.write(`${backupSummary(env.databasePath, env.guestKeySecret, email).join('\n')}\n`);
 } catch (error) {
