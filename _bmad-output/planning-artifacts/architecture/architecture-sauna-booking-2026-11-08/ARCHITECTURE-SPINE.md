@@ -423,12 +423,12 @@ scripts/backup.sh          # host cron: SQLite backup + encrypted secrets -> Swi
 - **App memory limit value** — 512 MB, pinned in `docker-compose.yml` (Story 5.1; measured locally, measured again on the VPS).
 - **Environments** — only production and local dev are implied; whether a staging instance exists is undecided and can wait until after launch.
 - **External uptime monitoring and alerting** — after launch; the in-app heartbeat warning (AD-5) and the call list cover the minimum.
-- **OS and image updates on an idle box** — patching cadence (unattended upgrades, base-image rebuilds between seasons) decided before the first public deploy.
+- **OS and image updates on an idle box** — settled in Story 5.4: unattended security upgrades on the host with an automatic reboot at 04:30; the pinned base images are bumped before each season and on a critical advisory for Node, Caddy or Alpine (deploy notes, "Quiet months").
 - **Secrets file mechanism** — settled 2026-11-29: `/opt/sauna-booking/.env`, owner root, mode 600, read by compose; each service gets only its named variables. The off-box copies are fixed by AD-18.
 - **Initial admin password bootstrap** — how the first argon2 hash gets into the DB (seed command or first-run env); settled at scaffold.
 - **Admin session lifetime** — idle/absolute expiry; owned by the sign-in command.
-- **Security headers** — HSTS, `frame-ancestors`, CSP (allowing the inline theme script by hash); set in one place before the first public deploy.
-- **Docker log rotation** — stdout logs on a 20 GB disk need a size cap; set in compose at first deploy.
+- **Security headers** — settled in Story 5.4: the CSP from SvelteKit's `kit.csp` in `vite.config.ts` (`default-src 'self'`, `frame-ancestors 'none'`, scripts by nonce and the theme script's hash, styles with `'unsafe-inline'` for style attributes); HSTS, nosniff and Referrer-Policy from the website's Caddy snippet only, and no CSP from Caddy for `buchen`.
+- **Docker log rotation** — settled in Story 5.4: `json-file`, 10 MB, three files per service in `docker-compose.yml`; a nightly disk check warns above 80 %.
 - **Backup retention** — number of local and off-box copies; must be bounded so data purged under FR-28 ages out of backups, and revisited when data growth changes.
 - **Migration tooling detail** — drizzle-kit workflow (generate vs push, run at boot vs deploy step).
 - **Timezone implementation** — inside `src/lib/time` only: Temporal (enabled by default in Node 26) on the server; browser support or a polyfill checked if client code imports the module.

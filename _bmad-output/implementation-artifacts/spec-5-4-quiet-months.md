@@ -60,11 +60,11 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `vite.config.ts` (+ hash test) -- CSP.
-- [ ] `browser/*` -- CSP violations, theme before paint, heartbeat drill.
-- [ ] `docker-compose.yml`, `scripts/deploy-check.ts` -- log rotation.
-- [ ] `scripts/disk-check.sh` (+ test) -- disk warning.
-- [ ] `deploy/README.md`, README, epics, spine -- quiet-months plan and server checks.
+- [x] `vite.config.ts` (+ hash test) -- CSP.
+- [x] `browser/*` -- CSP violations, theme before paint, heartbeat drill.
+- [x] `docker-compose.yml`, `scripts/deploy-check.ts` -- log rotation.
+- [x] `scripts/disk-check.sh` (+ test) -- disk warning.
+- [x] `deploy/README.md`, README, epics, spine -- quiet-months plan and server checks.
 
 **Acceptance Criteria:**
 - Given `npm test`, `check`, `lint`, `build`, `test:browser` and `deploy:check`, when they run, then all are clean and every matrix row has a check.
