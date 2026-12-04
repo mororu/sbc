@@ -56,9 +56,9 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `transport.ts` (+ tests with the fake server) -- classify by step.
-- [ ] `scripts/mail-test.ts`, `package.json` (+ tests) -- the test email.
-- [ ] `deploy/README.md`, `README.md`, epics, spine -- mail section and corrections.
+- [x] `transport.ts` (+ tests with the fake server) -- classify by step.
+- [x] `scripts/mail-test.ts`, `package.json` (+ tests) -- the test email.
+- [x] `deploy/README.md`, `README.md`, epics, spine -- mail section and corrections.
 
 **Acceptance Criteria:**
 - Given `npm test`, `check`, `lint`, `build`, `test:browser` and `deploy:check`, when they run, then all are clean and every matrix row has a test.
