@@ -21,7 +21,7 @@ The GitHub repository is and stays **public** (decided 2026-11-30), so the VPS c
 
 1. **Mail comes first** (Story 5.2, "Mail" below, steps 1 to 3: sender address, mailbox, SMTP values, SPF/DKIM/DMARC). In production the app refuses to start without all of `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM`, so there is no first start before the mailbox exists. The test email and the delivery tests (steps 4 to 6) follow after the first start.
 2. DNS and the host, then the code, the secrets, the first deploy.
-3. The site is up but **not announced** until the readiness check (Story 5.5) runs clean on the VPS, and backups (5.3) and hardening (5.4) are done.
+3. The site is up but **not announced** until the readiness check (Story 5.5) runs clean on the VPS, and backups (5.3, "Backup and restore", with a restore test) and hardening (5.4) are done.
 
 ## Folders
 
@@ -498,7 +498,7 @@ Every night the host's cron runs two scripts from this checkout as root (Story 5
 
 Both encrypt to an **age public key**. Its private key exists only in the operators' password manager, so the server cannot read its own backups, and a thief of the VPS gets none. Nothing personal or secret leaves the VPS unencrypted.
 
-**The retention period, 30 days**, is what the privacy statement says (`privacy_backups_body`, still marked `[PLATZHALTER]` for the operators' wording): personal data purged on the server (30 days after the season, FR-28) is gone from Swiss Backup at most 30 days later. Another period is the operators' decision and changes `RETENTION_DAYS` in `scripts/backup-lib.sh` and the privacy statement together.
+**The retention period, 30 days**, is what the privacy statement says (`privacy_backups_body`, still marked `[PLATZHALTER]` for the operators' wording): personal data purged on the server (30 days after the season, FR-28) is gone from Swiss Backup at most 30 days later. A copy goes at the first good night after it is 30 days old, so it can stay up to a day longer, and longer while the nights fail: old copies are deleted only after a new one is up. Another period is the operators' decision and changes `RETENTION_DAYS` in `scripts/backup-lib.sh` and the privacy statement together.
 
 Statements here about Swiss Backup are **targets**: take the exact values from the Infomaniak Manager and from Infomaniak's own Swiss Backup guide for S3 and rclone, and write down which guide you used.
 
