@@ -14,6 +14,7 @@ import type { ClaimedRow } from '#lib/server/commands/index.ts';
 import { sendClaimedRow, startWorker, stopWorker, tick, TICK_INTERVAL_MS } from './index.ts';
 import { fileDb, removeFileDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
 import { TEST_ENV } from '#lib/server/test/env.ts';
+import { startFakeSmtp, withoutStartTls, type FakeSmtp } from '#lib/server/test/fake-smtp.ts';
 
 const NOW = '2027-01-10T09:00:00Z';
 const COLD_1800: Notice = { heat: 'cold', earliest: '2027-01-12T16:20:00Z', latest: '2027-01-12T16:30:00Z' };
@@ -551,7 +552,7 @@ describe('tick: refused and stuck sends (Story 2.4)', () => {
 
 	it('logs a 5xx refusal with the row id, state and SMTP code only, and reports it as keybox_refused', async () => {
 		const response = '550 5.1.1 <lena@example.ch>: Recipient address rejected';
-		await tick({ ...lateDeps(), mailer: failingKeybox({ responseCode: 550, response }) });
+		await tick({ ...lateDeps(), mailer: failingKeybox({ responseCode: 550, command: 'RCPT TO', response }) });
 		const keybox = keyboxRow();
 		expect(keybox).toMatchObject({ state: 'refused', reason: 'smtp 550' });
 		expect(lines.filter((l) => l.includes(` ${keybox.id} `))).toEqual([
@@ -585,6 +586,78 @@ describe('tick: refused and stuck sends (Story 2.4)', () => {
 		expect(callList(getSendProblemRows(overdue, db), overdue)).toEqual([
 			expect.objectContaining({ callRequired: [{ rowId: keybox.id, reason: 'keybox_overdue' }], refusals: [] })
 		]);
+	});
+	it('keeps a wrong password (535 at AUTH) transient: not refused, and overdue on the call list (Story 5.2)', async () => {
+		const error = { responseCode: 535, code: 'EAUTH', command: 'AUTH PLAIN', response: '535 5.7.8 authentication failed' };
+		await tick({ ...lateDeps(), mailer: failingKeybox(error) });
+		const keybox = keyboxRow();
+		expect(keybox).toMatchObject({ state: 'transient_failure', reason: 'smtp 535' });
+		expect(lines.filter((l) => l.includes(` ${keybox.id} `))).toEqual([
+			`[worker] outbox ${keybox.id} keybox attempt=1 transient_failure smtp=535 due=2027-01-12T14:32:00Z`
+		]);
+		expect(callList(getSendProblemRows(SENT, db), SENT)).toEqual([]);
+		const overdue = '2027-01-12T14:45:00Z';
+		expect(callList(getSendProblemRows(overdue, db), overdue)).toEqual([
+			expect.objectContaining({ callRequired: [{ rowId: keybox.id, reason: 'keybox_overdue' }], refusals: [] })
+		]);
+	});
+});
+
+describe('tick over SMTP: installation problems retry (Story 5.2)', () => {
+	let server: FakeSmtp;
+	beforeEach(async () => {
+		withoutStartTls();
+		server = await startFakeSmtp();
+		mailer = createMailer({
+			production: true,
+			databasePath: join(dir, 'app.sqlite'),
+			guestKeySecret: 'x'.repeat(40),
+			mailTransport: 'smtp',
+			smtp: { host: '127.0.0.1', port: server.port, user: 'sauna@luegiseesauna.ch', pass: 'pw', from: 'sauna@luegiseesauna.ch' },
+			devNow: null
+		});
+	});
+	afterEach(async () => {
+		vi.restoreAllMocks();
+		await server.close();
+	});
+
+	it.each([
+		['a wrong password (535 at AUTH)', 'auth', '535 5.7.8 Error: authentication failed', 535],
+		['a wrong sender (553 at MAIL FROM)', 'mailFrom', '553 5.7.1 Sender address rejected: not owned by user', 553]
+	] as const)('retries %s with backoff, turns failing after 15 minutes, and sends once it is fixed', async (_label, step, reply, code) => {
+		server.replies[step] = reply;
+		let now = NOW;
+		const at = () => ({ ...deps(), now: () => now });
+		// An earlier tick beat with nothing to send: without a heartbeat row a failure writes nothing.
+		await tick({ ...deps(), now: () => addMinutes(NOW, -1) });
+		book();
+		for (let minute = 0; minute <= 15; minute++) {
+			now = addMinutes(NOW, minute);
+			await tick(at());
+			const [row] = states();
+			expect(row.state).toBe('transient_failure');
+			expect(getHeartbeat(db)).toEqual({ beatAt: now, failingSince: NOW });
+			expect(workerHealth(getHeartbeat(db), now)).toBe(minute < 15 ? 'ok' : 'failing');
+		}
+		expect(sqlite.prepare("select reason from outbox where kind = 'confirmation'").get()).toEqual({ reason: `smtp ${code}` });
+		expect(lines.filter((l) => l.includes('confirmation'))).toHaveLength(4);
+		expect(server.messages).toEqual([]);
+		// The operator fixes the setting: the next retry (18 minutes after the first try) sends.
+		delete server.replies[step];
+		now = addMinutes(NOW, 18);
+		await tick(at());
+		expect(states()[0].state).toBe('accepted');
+		expect(getHeartbeat(db)).toEqual({ beatAt: now, failingSince: null });
+		expect(workerHealth(getHeartbeat(db), now)).toBe('ok');
+		expect(server.messages).toHaveLength(1);
+	});
+
+	it('refuses an unknown recipient (550 at RCPT TO) for good', async () => {
+		server.replies.rcptTo = '550 5.1.1 Recipient address rejected: User unknown';
+		book();
+		await tick(deps());
+		expect(sqlite.prepare("select state, reason from outbox where kind = 'confirmation'").get()).toEqual({ state: 'refused', reason: 'smtp 550' });
 	});
 });
 
