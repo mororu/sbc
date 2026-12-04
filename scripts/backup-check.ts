@@ -117,8 +117,9 @@ async function until(what: string, seconds: number, done: () => boolean | Promis
 
 const tmp = mkdtempSync(join(tmpdir(), 'sauna-backup-check-'));
 const appValues: Record<string, string> = {
-	SMTP_HOST: '127.0.0.1',
-	SMTP_PORT: '9',
+	// Never reached: the name does not resolve. The restored app must not even use it.
+	SMTP_HOST: 'smtp.backup-check.invalid',
+	SMTP_PORT: '587',
 	SMTP_USER: `user-${randomBytes(6).toString('hex')}`,
 	SMTP_PASS: `pa$$w#1 'q" ${randomBytes(8).toString('hex')}`,
 	MAIL_FROM: 'noreply@backup-check.invalid',
