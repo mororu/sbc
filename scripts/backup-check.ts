@@ -462,7 +462,8 @@ async function halfWritten(good: string): Promise<void> {
 	const name = `${PROJECT}-killed`;
 	// Slowed down, so the run can be cut off in the middle of its upload, as by a power cut.
 	must(await host('bash /opt/sauna-booking/scripts/backup.sh', { name, detach: true, env: { RCLONE_BWLIMIT: '64k' } }), 'starting the slow run');
-	await until('the upload to start', 120, async () => [...(await remoteFiles()).keys()].some((f) => f.startsWith('incoming/')));
+	const before = new Set((await remoteFiles()).keys());
+	await until('the upload to start', 120, async () => [...(await remoteFiles()).keys()].some((f) => !before.has(f)));
 	await sleep(1500);
 	must(await docker(['kill', name]), 'killing the run');
 	await docker(['rm', '-f', name]);
