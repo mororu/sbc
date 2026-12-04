@@ -61,10 +61,10 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `scripts/backup-db.ts` (+ tests) -- online copy, integrity check.
-- [ ] `scripts/backup.sh`, `scripts/backup-secrets.sh` -- host job, encryption, upload, retention.
-- [ ] `scripts/backup-check.*`, `package.json` -- the local test of the matrix.
-- [ ] `deploy/README.md`, `messages/*.json`, README, epics, spine -- setup, cron, restore steps and table, period.
+- [x] `scripts/backup-db.ts` (+ tests) -- online copy, integrity check.
+- [x] `scripts/backup.sh`, `scripts/backup-secrets.sh` -- host job, encryption, upload, retention.
+- [x] `scripts/backup-check.*`, `package.json` -- the local test of the matrix.
+- [x] `deploy/README.md`, `messages/*.json`, README, epics, spine -- setup, cron, restore steps and table, period.
 
 **Acceptance Criteria:**
 - Given `npm test`, `check`, `lint`, `build`, `test:browser`, `deploy:check` and `backup:check`, when they run, then all are clean and every matrix row has a check.
