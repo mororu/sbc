@@ -1,0 +1,81 @@
+---
+title: 'Story 5.4: The server is ready for quiet months'
+type: 'feature'
+created: '2026-12-04'
+status: 'draft'
+baseline_commit: 'a5d7f58f74f2dad8f92c4a7a73bf03871561e5dc'
+review_loop_iteration: 0
+context:
+  - '{project-root}/_bmad-output/planning-artifacts/epics.md'
+---
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** The app sends no Content-Security-Policy, container logs grow without limit, nothing watches the disk, and there is no written plan for patches, reboots and certificate renewal over the quiet months.
+
+**Approach:** A strict CSP from SvelteKit with the theme script's hash, log rotation in compose, a disk check for the nightly job, and the patching and reboot plan in the deploy notes, each with a local test; the operator checks the rest on the server.
+
+## Boundaries & Constraints
+
+**Always:**
+- **CSP via `kit.csp`** in `vite.config.ts`: `default-src 'self'`, `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'self'`, `object-src 'none'`, `script-src 'self'` plus SvelteKit's nonce or hash and the **sha256 of the inline theme script**; no third-party origin, no `'unsafe-inline'` for scripts. Styles may need `'unsafe-inline'` (Svelte style attributes); say why in a comment.
+- **Hash check:** a test computes the sha256 of the script in `src/app.html` and fails when it differs from the configured hash.
+- **Other headers in one place:** `Strict-Transport-Security`, `X-Content-Type-Options` and `Referrer-Policy` stay in Caddy (the website's `(sicherheit)` snippet already sets them for `buchen`); the app sets none of them, and Caddy sets no CSP for `buchen`. A test asserts the app's side; the notes tell the operator to check Caddy's.
+- **No CSP violations:** the browser tests fail on any `securitypolicyviolation` and on any console CSP error, on day view, booking, confirmation, admin home, impact dialog and settings, in light and dark, and the theme is applied before first paint.
+- **Log rotation:** `logging` with `json-file`, `max-size: 10m`, `max-file: 3` on `app` and `caddy`; `deploy:check` asserts it.
+- **Disk check:** `scripts/disk-check.sh` logs one warning line above 80 % on the volume holding Docker's data and exits 0; the nightly cron runs it after the backup (Story 5.3). The notes describe pruning old images while keeping the rollback tag.
+- **Deploy notes, "Quiet months":** unattended security updates on the host with automatic reboot at night; the base-image bump before each season and on a critical advisory (where to watch, how to bump the pinned tags, test, deploy); after a reboot: services up, one worker, heartbeat within minutes, late keybox emails up to the start, certificate reused; certificate renewal check; heartbeat-warning drill on a restored copy.
+- **Heartbeat drill locally:** a browser test sets `worker_heartbeat.beat_at` 10 minutes back, sees the warning on admin home, and sees it gone after the next tick.
+
+**Ask First:** a CSP that needs `'unsafe-inline'` or `'unsafe-eval'` for scripts; changes to the website's Caddyfile; other log limits.
+
+**Never:** running anything on the VPS; disabling a header to make a test pass.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|----------|--------------|---------------------------|----------------|
+| Any page | guest or admin, DE/EN | CSP header as above | N/A |
+| Theme script edited | hash not updated | test fails | N/A |
+| Stored dark theme | reload | dark before first paint, no violation | N/A |
+| Forms and dialogs | booking, delete, settings | work, no violation | N/A |
+| Error page | 404, 500 | CSP header present | N/A |
+| Logs | compose config | 10m × 3 per service | N/A |
+| Disk | 79 % / 81 % | silent / one warning line, exit 0 | unreadable df → warning |
+| Heartbeat | 10 min old, then a tick | warning, then none | N/A |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `src/app.html:11-16` -- the inline theme script; `vite.config.ts` `sveltekit({...})` holds the kit options (`paths.origin`, adapter, browser mode).
+- `src/hooks.server.ts:128` -- sets only `cache-control`; no security header today.
+- Website `deploy/Caddyfile` `(sicherheit)` -- HSTS, nosniff, Referrer-Policy, `-Server`; `buchen` imports it and sets no CSP. Read only.
+- `docker-compose.yml`, `scripts/deploy-check.ts` -- static compose assertions.
+- `browser/*.spec.ts`, `browser/test.ts` -- fixtures; `src/lib/server/admin-view.ts:59` worker warning texts.
+- Story 5.3 (branch `story/5-3-backups`, not merged): its `scripts/backup.sh` calls the disk check once both are on `main`.
+
+## Tasks & Acceptance
+
+**Execution:**
+- [ ] `vite.config.ts` (+ hash test) -- CSP.
+- [ ] `browser/*` -- CSP violations, theme before paint, heartbeat drill.
+- [ ] `docker-compose.yml`, `scripts/deploy-check.ts` -- log rotation.
+- [ ] `scripts/disk-check.sh` (+ test) -- disk warning.
+- [ ] `deploy/README.md`, README, epics, spine -- quiet-months plan and server checks.
+
+**Acceptance Criteria:**
+- Given `npm test`, `check`, `lint`, `build`, `test:browser` and `deploy:check`, when they run, then all are clean and every matrix row has a check.
+- Given the server checks (headers through Caddy, iOS Safari and Android Chrome, reboot, renewal), when the operator has done them, then each has a dated result; until then the story stays in review.
+
+## Spec Change Log
+
+## Design Notes
+
+**Why the other headers stay in Caddy:** the website's Caddyfile sets them for both sites already; setting them in the app too would make two places, which the story forbids.
+
+## Verification
+
+- `npm test`, `npm run check`, `npm run lint`, `npm run build`, `npm run test:browser`, `npm run deploy:check`.
