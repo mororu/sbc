@@ -20,7 +20,6 @@ const APP_IMAGE = `${PROJECT}-app:1`;
 const HOST_IMAGE = `${PROJECT}-host:1`;
 const APP = `${PROJECT}-app-1`;
 const HOST_BASE = 'alpine:3.24';
-const NODE_IMAGE = 'node:26.13.0-alpine3.24';
 const REMOTE = 'swissbackup:/remote/bucket';
 const RETENTION_DAYS = 30;
 const BUSY_TIMEOUT_MS = 5000;
@@ -121,7 +120,8 @@ const appValues: Record<string, string> = {
 	SMTP_HOST: 'smtp.backup-check.invalid',
 	SMTP_PORT: '587',
 	SMTP_USER: `user-${randomBytes(6).toString('hex')}`,
-	SMTP_PASS: `pa$$w#1 'q" ${randomBytes(8).toString('hex')}`,
+	// No quote: .env holds a quote escaped, and the scan for secrets would miss that form.
+	SMTP_PASS: `pa$$w#1 \\${randomBytes(8).toString('hex')}`,
 	MAIL_FROM: 'noreply@backup-check.invalid',
 	GUEST_KEY_SECRET: randomBytes(32).toString('hex')
 };
@@ -130,7 +130,9 @@ const envText = (values: Record<string, string>) => `${Object.entries(values).ma
 const ENV_FILE = join(tmp, 'env');
 writeFileSync(ENV_FILE, envText(envValues), { mode: 0o600 });
 /** What may never show in a log line, an output or the remote. */
-const SECRETS = [appValues.SMTP_PASS, appValues.SMTP_USER, appValues.GUEST_KEY_SECRET, ADMIN_PASSWORD];
+/** A stand-in for the Swiss Backup secret in rclone's config: rclone ignores the unknown key. */
+const RCLONE_DUMMY = `dummy-${randomBytes(16).toString('hex')}`;
+const SECRETS = [appValues.SMTP_PASS, appValues.SMTP_USER, appValues.GUEST_KEY_SECRET, ADMIN_PASSWORD, RCLONE_DUMMY];
 
 const composeFiles = ['-f', 'docker-compose.yml', '-f', 'scripts/backup-check/compose.yml'];
 const compose = (command: string[], options: Options = {}) => docker(['compose', '-p', PROJECT, '--project-directory', ROOT, '--env-file', ENV_FILE, ...composeFiles, ...command], options);
@@ -146,12 +148,14 @@ const nodeIn = (container: string, program: string, options: Options = {}) => do
 // ---------------------------------------------------------------------------
 
 const vol = (name: string) => `${PROJECT}-${name}`;
-type Host = { remote?: 'rw' | 'ro'; local?: string; env?: Record<string, string>; name?: string; detach?: boolean; keys?: boolean; restore?: boolean };
+type Host = { remote?: 'rw' | 'ro'; local?: string; env?: Record<string, string>; name?: string; detach?: boolean; keys?: boolean; work?: boolean; network?: string; shim?: 'rw' };
+/** With the shims of /shim first: `SHIM=shrink|nodelete` for rclone, `SHIM_CLOCK=<seconds>` for `date -u +%s`. */
+const SHIM_PATH = '/shim:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
 let hostRuns = 0;
 const outputs: string[] = [];
 
 /** One run of a bash command on the "host", like cron runs the scripts. */
-async function host(command: string, { remote = 'rw', local, env = {}, name, detach = false, keys = false, restore = false }: Host = {}, options: Options = {}): Promise<Result> {
+async function host(command: string, { remote = 'rw', local, env = {}, name, detach = false, keys = false, work = false, network, shim }: Host = {}, options: Options = {}): Promise<Result> {
 	const mounts = [
 		'-v', '/var/run/docker.sock:/var/run/docker.sock',
 		'-v', `${vol('opt')}:/opt/sauna-booking`,
@@ -162,7 +166,10 @@ async function host(command: string, { remote = 'rw', local, env = {}, name, det
 		...(local ? ['--tmpfs', `/var/backups/sauna-booking:${local}`] : ['-v', `${vol('local')}:/var/backups/sauna-booking`]),
 		// The private keys stand for the password manager: never on the host of the backups.
 		...(keys ? ['-v', `${vol('keys')}:/keys`] : []),
-		...(restore ? ['-v', `${vol('fetch')}:/restore`] : [])
+		'-v', `${vol('shim')}:/shim${shim === 'rw' ? '' : ':ro'}`,
+		// The "clean machine" of the restore test, with the repository's files it needs.
+		...(work ? ['-v', `${vol('work')}:/work`, '-v', `${ROOT}:/src:ro`] : []),
+		...(network ? ['--network', network] : [])
 	];
 	const environment = Object.entries({ BACKUP_REMOTE: REMOTE, APP_CONTAINER: APP, ...env }).flatMap(([k, v]) => ['-e', `${k}=${v}`]);
 	const runName = name ?? `${PROJECT}-host-${++hostRuns}`;
@@ -217,7 +224,7 @@ async function buildImages(): Promise<void> {
 	const context = join(tmp, 'host');
 	rmSync(context, { recursive: true, force: true });
 	await run('mkdir', ['-p', context]);
-	writeFileSync(join(context, 'Dockerfile'), `FROM ${HOST_BASE}\nRUN apk add --no-cache bash coreutils flock docker-cli rclone age sqlite\n`);
+	writeFileSync(join(context, 'Dockerfile'), `FROM ${HOST_BASE}\nRUN apk add --no-cache bash coreutils flock docker-cli docker-cli-compose curl rclone age sqlite\n`);
 	must(await docker(['build', '-q', '-t', HOST_IMAGE, context], { timeout: 600_000 }), 'host image build');
 	const versions = must(await docker(['run', '--rm', HOST_IMAGE, 'sh', '-c', 'rclone version | head -n 1; age --version']), 'versions').stdout.trim().replace(/\n/g, ', ');
 	note(`host: ${HOST_BASE} with ${versions}`);
@@ -255,7 +262,7 @@ async function seed(container: string): Promise<void> {
 async function setupHost(): Promise<void> {
 	must(await host(`set -euo pipefail
 		umask 077
-		printf '[swissbackup]\\ntype = local\\n' > /root/.config/rclone/rclone.conf
+		printf '[swissbackup]\\ntype = local\\nsecret_access_key = ${RCLONE_DUMMY}\\n' > /root/.config/rclone/rclone.conf
 		chmod 600 /root/.config/rclone/rclone.conf
 		age-keygen -o /keys/key.txt 2>/dev/null
 		age-keygen -o /keys/wrong.txt 2>/dev/null
@@ -263,7 +270,22 @@ async function setupHost(): Promise<void> {
 		chmod 644 /etc/sauna-booking/backup-recipient.txt
 		cat > /opt/sauna-booking/.env
 		chmod 600 /opt/sauna-booking/.env
-		mkdir -p /remote/bucket`, { keys: true }, { input: envText(envValues) }), 'host setup');
+		mkdir -p /remote/bucket
+		cat > /shim/rclone <<'SHIM'
+#!/bin/sh
+case "\${SHIM:-}:$1" in
+	shrink:moveto) /usr/bin/rclone "$@" || exit; dest=$3; truncate -s 10 "\${dest#*:}"; exit 0 ;;
+	nodelete:deletefile) echo "shim: deletefile refused" >&2; exit 1 ;;
+esac
+exec /usr/bin/rclone "$@"
+SHIM
+		cat > /shim/date <<'SHIM'
+#!/bin/sh
+if [ -n "\${SHIM_CLOCK:-}" ] && [ "$*" = "-u +%s" ]; then echo $(( $(/bin/date -u +%s) + SHIM_CLOCK )); exit 0; fi
+exec /bin/date "$@"
+SHIM
+		chmod 755 /shim/rclone /shim/date
+		test -x /bin/date && test -x /usr/bin/rclone`, { keys: true, shim: 'rw' }, { input: envText(envValues) }), 'host setup');
 }
 
 // ---------------------------------------------------------------------------
@@ -330,6 +352,10 @@ async function secretsCopy(): Promise<void> {
 	const retried = await secrets();
 	files = await remoteFiles();
 	check(row, 'the next run uploads what the failed one could not', retried.code === 0 && secretObjects().length === 4, retried.out.trim());
+	must(await host('rm /remote/bucket/secrets/*'), 'emptying secrets/');
+	const empty = await secrets();
+	files = await remoteFiles();
+	check(row, 'no copy on the remote: an unchanged .env is uploaded all the same', empty.code === 0 && oneLine(empty, /secrets: ok: secrets\/env-/) && secretObjects().length === 1, empty.out.trim());
 	const decrypted = must(await host(`age -d -i /keys/key.txt /remote/bucket/${secretObjects().sort().at(-1)} | sha256sum; sha256sum < /opt/sauna-booking/.env`, { keys: true }), 'decrypting').stdout.trim().split('\n');
 	check(row, 'the newest copy decrypts to the .env as it is now', decrypted.length === 2 && decrypted[0] === decrypted[1]);
 }
@@ -414,6 +440,7 @@ async function corrupt(): Promise<void> {
 		db.close();
 		const bytes = readFileSync(file);
 		const at = pages.map((p) => bytes.indexOf('value-00250', (p - 1) * size)).find((i, n) => i >= 0 && i < pages[n] * size);
+		if (at === undefined || at < 0) throw new Error('index entry not found');
 		bytes.write('value-0025X', at);
 		writeFileSync(file, bytes);`), 'corrupting');
 	const before = await remoteFiles();
@@ -452,14 +479,33 @@ async function uploadFails(): Promise<void> {
 }
 
 /** The restore block of the notes, on the "clean machine": the restore volume and the keys. */
-async function fetchBlock(key: string): Promise<Result> {
+/** A block of deploy/README.md marked `<!-- backup-check: NAME -->`. */
+function notesBlock(name: string): string {
 	const notes = readFileSync(join(ROOT, 'deploy/README.md'), 'utf8');
-	const block = /<!-- backup-check: fetch -->\n```bash\n([\s\S]*?)```/.exec(notes)?.[1];
-	if (!block) throw new Error('deploy/README.md has no block marked backup-check: fetch');
-	must(await host('rm -rf /restore/* /restore/.[!.]*', { restore: true }), 'emptying the restore folder');
-	return host(`set -o pipefail\nREMOTE=${REMOTE}\nR=/restore\nKEY=${key}\n${block}`, { keys: true, restore: true });
+	const block = new RegExp(`<!-- backup-check: ${name} -->\\n\`\`\`bash\\n([\\s\\S]*?)\`\`\``).exec(notes)?.[1];
+	if (!block) throw new Error(`deploy/README.md has no block marked backup-check: ${name}`);
+	return block;
 }
-const restoreFiles = async () => must(await host('ls -A /restore', { restore: true }), 'restore listing').stdout.trim().split('\n').filter(Boolean).sort();
+
+/** The "clean machine" of the restore test: the folder R, as step 2 of the notes leaves it. */
+const R = '/work/sauna-restore';
+async function cleanMachine(): Promise<void> {
+	// The checkout holds what the blocks use: the two compose files, and this run's image instead of a build.
+	must(await host(`set -e; rm -rf ${R}; mkdir -p -m 700 ${R}; mkdir -p ${R}/code/deploy
+		cp /src/docker-compose.yml ${R}/code/ && cp /src/deploy/restore.compose.yml ${R}/code/deploy/
+		printf 'services:\\n  app:\\n    image: ${APP_IMAGE}\\n    build: !reset null\\n    ports: !reset []\\n' > ${R}/code/check.yml`, { work: true }), 'the clean machine');
+}
+
+/** Runs a block of the notes on the clean machine, after the variables and the shortcut `c` of the notes. */
+function onCleanMachine(block: string, { key = '/keys/key.txt', input = '', network }: { key?: string; input?: string; network?: string } = {}): Promise<Result> {
+	const prelude = `set -o pipefail\nREMOTE=${REMOTE}\nR=${R}\nKEY=${key}\nP=${RESTORE_PROJECT}\nc() { docker compose -p "$P" --env-file "$R/.env" -f docker-compose.yml -f deploy/restore.compose.yml -f check.yml "$@"; }\ncd "$R/code" 2> /dev/null || true\n`;
+	return host(prelude + block, { keys: true, work: true, network }, { input, timeout: 300_000 });
+}
+const fetchBlock = async (key: string) => {
+	await cleanMachine();
+	return onCleanMachine(notesBlock('fetch'), { key });
+};
+const restoreFiles = async () => must(await host(`ls -A ${R}`, { work: true }), 'restore listing').stdout.trim().split('\n').filter((f) => f && f !== 'code').sort();
 
 async function halfWritten(good: string): Promise<void> {
 	const row = 'Half-written upload';
@@ -477,13 +523,40 @@ async function halfWritten(good: string): Promise<void> {
 	check(row, 'the restore takes the last complete copy', restore.code === 0 && restore.out.includes(`restored ${good.slice(3)}`), restore.out.trim().split('\n').at(-1));
 }
 
+/** The host script killed while the app container makes its copy: the copy is left there, until the next run. */
+async function killedDuringCopy(): Promise<void> {
+	const row = 'Killed during the copy';
+	const name = `${PROJECT}-killed-copy`;
+	must(await host('bash /opt/sauna-booking/scripts/backup.sh', { name, detach: true }), 'starting the run');
+	await until('the copy to start in the container', 60, async () => (await containerCopies()).length > 0);
+	must(await docker(['kill', name]), 'killing the run');
+	await docker(['rm', '-f', name]);
+	// The copy in the container goes on without its host script.
+	await until('the orphaned copy to finish', 60, async () => (await docker(['exec', APP, 'sh', '-c', 'ps -o args | grep -v grep | grep -q backup-db'])).code !== 0);
+	const left = await containerCopies();
+	check(row, 'a killed host run leaves a plain copy in the container (the case to clean up)', left.some((f) => /^app-\d{8}T\d{6}Z\.sqlite(\.partial)?$/.test(f)), left.join(' '));
+}
+
 async function nextNight(): Promise<void> {
 	const row = 'Next night';
 	const night = await backup();
-	const files = await remoteFiles();
+	let files = await remoteFiles();
 	const newest = dbCopies(files).at(-1) ?? '';
 	check(row, 'the run is ok and the newest remote copy is at most 1 day old', night.code === 0 && Date.now() - timeOf(stampIn(newest)) < DAY, night.out.trim());
-	check(row, 'what the cut-off run left in incoming/ is gone', ![...files.keys()].some((f) => f.startsWith('incoming/')));
+	check('Killed during the copy', 'the next run removes what the killed one left in the container', (await containerCopies()).length === 0);
+	const leftover = [...files.keys()].filter((f) => f.startsWith('incoming/'));
+	check(row, 'a leftover in incoming/ younger than a day stays (it may be another upload)', leftover.length === 1, leftover.join(' '));
+	must(await host(`touch -d '2 days ago' /remote/bucket/${leftover[0]}`), 'ageing the leftover');
+	const again = await backup();
+	files = await remoteFiles();
+	check(row, 'a leftover in incoming/ older than a day is removed by the next good run', again.code === 0 && ![...files.keys()].some((f) => f.startsWith('incoming/')), again.out.trim());
+}
+
+async function sizeCheck(): Promise<void> {
+	const row = 'Upload fails';
+	const before = await remoteFiles();
+	const night = await backup({ env: { PATH: SHIM_PATH, SHIM: 'shrink' } });
+	check(row, 'an object that arrives with the wrong size: exit ≠ 0, one line, the object deleted again', night.code !== 0 && oneLine(night, FAILED('db\\/app-\\S+ had 10 bytes on the remote, not \\d+; it was deleted')) && sameFiles(await remoteFiles(), before), night.out.trim());
 }
 
 async function retention(): Promise<void> {
@@ -492,6 +565,32 @@ async function retention(): Promise<void> {
 	// Forty nights of copies, one per day, 1 to 40 days ago.
 	const old = Array.from({ length: 40 }, (_, i) => `db/app-${stampOf(now - (i + 1) * DAY - 3600_000)}.sqlite.age`);
 	must(await host(`set -e; cd /remote/bucket; for f in ${old.join(' ')}; do head -c 64 /dev/urandom | age -R /etc/sauna-booking/backup-recipient.txt -o "$f"; done`), 'forty old copies');
+	const kept = async () => old.filter((f) => [...dbCopies(remoteFiles_)].includes(f)).length;
+	let remoteFiles_ = await remoteFiles();
+	const warns = async (what: string, options: Host, pattern: RegExp, prepare = () => '', undo = '') => {
+		const command = prepare();
+		if (command) must(await host(command), `preparing: ${what}`);
+		const night = await backup(options);
+		remoteFiles_ = await remoteFiles();
+		if (undo) must(await host(undo), `undoing: ${what}`);
+		check(row, `${what}: the night is ok with a WARNING, no old copy deleted`, night.code === 0 && oneLine(night, pattern) && (await kept()) === 40, night.out.trim());
+	};
+	await warns('the host clock 2 hours off', { env: { PATH: SHIM_PATH, SHIM_CLOCK: '7200' } }, /ok: db\/app-.*WARNING: retention skipped: the copy's time \d{8}T\d{6}Z is not the host's time/);
+	const future = `db/app-${stampOf(now + 2 * DAY)}.sqlite.age`;
+	await warns('a copy from the future on the remote', {}, /ok: db\/app-.*WARNING: retention skipped: tonight's copy is not the newest/, () => `head -c 64 /dev/urandom > /remote/bucket/${future}`);
+	const fetched = await fetchBlock('/keys/key.txt');
+	const newestReal = dbCopies(remoteFiles_).filter((f) => f !== future).at(-1) ?? '';
+	check('Restore', 'the fetch block skips a copy named in the future', fetched.code === 0 && fetched.out.includes(`restored ${newestReal.slice(3)}`), fetched.out.trim().split('\n').at(-1));
+	must(await host(`rm /remote/bucket/${future}`), 'removing the future copy');
+	// The copy before tonight's: named a moment before the run, after every earlier copy.
+	let big = '';
+	const makeBig = () => {
+		big = `db/app-${stampOf(Date.now() - 1000)}.sqlite.age`;
+		return `truncate -s 2000M /remote/bucket/${big}`;
+	};
+	await warns('tonight\'s copy less than half the one before', {}, /ok: db\/app-.*WARNING: retention skipped: tonight's copy has \d+ bytes, less than half of the one before/, makeBig);
+	must(await host(`rm /remote/bucket/${big}`), 'removing the big copy');
+	await warns('a delete that fails', { env: { PATH: SHIM_PATH, SHIM: 'nodelete' } }, /ok: db\/app-.*WARNING: retention failed, nothing more deleted/);
 	const before = dbCopies(await remoteFiles());
 	const night = await backup();
 	const after = dbCopies(await remoteFiles());
@@ -505,15 +604,16 @@ async function retention(): Promise<void> {
 	check(row, 'only old copies on the remote: they go, tonight\'s (the newest) stays', lone.code === 0 && left.length === 1 && Date.now() - timeOf(stampIn(left[0])) < DAY, `${left.join(' ')}: ${lone.out.trim()}`);
 	must(await host('rm -rf /remote/old'), 'removing the old bucket');
 	const local = await localFiles();
-	check(row, '2 local copies after four good nights, no plain copy or work folder on the host or in the container', local.filter((f) => f.endsWith('.age')).length === 2 && local.every((f) => !f.startsWith('work.') && !f.endsWith('.sqlite')) && (await containerCopies()).length === 0, local.join(' '));
+	check(row, '2 local copies after many good nights, no plain copy or work folder on the host or in the container', local.filter((f) => f.endsWith('.age')).length === 2 && local.every((f) => !f.startsWith('work.') && !f.endsWith('.sqlite')) && (await containerCopies()).length === 0, local.join(' '));
 }
 
-const summaryOf = async (exec: (input: string) => Promise<Result>) => must(await exec(`${TEST_EMAIL}\n`), 'backup:summary').stdout.trim();
+const SUMMARY_LINE = /^(season|setting|booking|block|analytics_booking|analytics_day): |^admin password: |^guest key of the email: /;
+const summaryLines = (text: string) => text.split('\n').filter((l) => SUMMARY_LINE.test(l)).join('\n');
 
 async function restore(): Promise<void> {
 	const row = 'Restore';
 	// A quiet moment: the summary before and after the run must agree, then the copy must too.
-	const prod = () => summaryOf((input) => docker(['exec', '-i', APP, 'npm', 'run', '-s', 'backup:summary'], { input }));
+	const prod = async () => must(await docker(['exec', '-i', APP, 'node', 'scripts/backup-summary.ts', '--guest-key'], { input: `${TEST_EMAIL}\n` }), 'backup:summary').stdout.trim();
 	let summary: string;
 	for (let attempt = 1; ; attempt++) {
 		const before = await prod();
@@ -527,32 +627,29 @@ async function restore(): Promise<void> {
 	const fetched = await fetchBlock('/keys/key.txt');
 	const newest = dbCopies(await remoteFiles()).at(-1) ?? '';
 	check(row, 'the notes\' block fetches and decrypts the newest copy and secrets', fetched.code === 0 && fetched.out.includes(`restored ${newest.slice(3)}`) && JSON.stringify(await restoreFiles()) === JSON.stringify(['.env', 'app.sqlite', newest.slice(3), (fetched.out.match(/env-\d{8}T\d{6}Z\.age/) ?? [''])[0]].sort()), fetched.out.trim());
-	const envBack = must(await host('cat /restore/.env', { restore: true }), 'reading .env').stdout;
+	const envBack = must(await host(`cat ${R}/.env`, { work: true }), 'reading .env').stdout;
 	check(row, 'the .env comes back as it is on the server', envBack === must(await host('cat /opt/sauna-booking/.env'), 'reading .env').stdout);
-	writeFileSync(RESTORED_ENV, envBack, { mode: 0o600 });
-	// The notes' volume block, then the summary before the app starts (its worker may change data).
-	must(await restoreCompose(['create', 'app']), 'restore: create');
-	must(await host(`docker run --rm -v ${RESTORE_PROJECT}_app_data:/data -v ${vol('fetch')}:/in:ro ${NODE_IMAGE} sh -c 'chown 1000:1000 /data && install -o 1000 -g 1000 -m 600 /in/app.sqlite /data/app.sqlite'`), 'restore: into the volume');
-	const restored = await summaryOf((input) => restoreCompose(['run', '--rm', '--no-deps', '-T', 'app', 'npm', 'run', '-s', 'backup:summary'], { input }));
-	check(row, 'same bookings, blocks, settings, seasons and analytics as production', restored === summary, `\n${restored}\n--- production\n${summary}`);
-	check(row, 'the guest key of the test email matches its analytics records', /guest key of the email: [0-9a-f]{12}…, in 2 analytics records/.test(restored));
-	must(await restoreCompose(['up', '-d', '--no-build', 'app']), 'restore: up');
+	// Step 4 of the notes: the copy into the volume and its summary, before the app starts.
+	const copied = await onCleanMachine(notesBlock('restore-copy').replaceAll('TEST-EMAIL', TEST_EMAIL));
+	const restored = summaryLines(copied.stdout);
+	check(row, 'step 4: same bookings, blocks, settings, seasons and analytics as production', copied.code === 0 && restored === summary, `\n${restored || copied.out}\n--- production\n${summary}`);
+	check(row, 'step 4: the guest key of the test email matches its analytics records', /guest key of the email: [0-9a-f]{12}…, in 2 analytics records/.test(restored));
+	// Step 5: start it, then the sign-in block, as a visitor on that machine.
+	const started = await onCleanMachine(notesBlock('restore-start'));
+	check(row, 'step 5: the restored app starts', started.code === 0, started.out.trim().split('\n').at(-1));
 	const restoredApp = `${RESTORE_PROJECT}-app-1`;
 	await until('the restored app to answer', 90, async () => (await appGet('/', restoredApp)).startsWith('200'));
-	const signIn = (password: string) => nodeIn(restoredApp, `
-		const r = await fetch('http://127.0.0.1:3000/admin/login', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ username: 'admin', password: ${JSON.stringify(password)}, to: '/admin' }),
-			headers: { origin: 'https://buchen.luegiseesauna.ch', accept: 'text/html', 'x-forwarded-for': '203.0.113.9' } });
-		console.log(r.status, r.headers.get('location') ?? '', r.headers.getSetCookie().length);`);
-	const good = must(await signIn(ADMIN_PASSWORD), 'sign-in').stdout.trim();
-	const bad = must(await signIn('not the password at all'), 'sign-in').stdout.trim();
-	check(row, 'an admin signs in with the current password (and not with another)', good === '303 /admin 1' && bad.startsWith('400 '), `${good} | ${bad}`);
+	const signIn = (password: string) => onCleanMachine(notesBlock('restore-sign-in'), { input: `${password}\n`, network: `container:${restoredApp}` });
+	const good = (await signIn(ADMIN_PASSWORD)).out.trim();
+	const bad = (await signIn('not the password at all')).out.trim();
+	check(row, 'step 5: an admin signs in with the current password (and not with another)', /\n303 http:\/\/127\.0\.0\.1:3000\/admin$/.test(good) && /\n400\s*$/.test(bad), `${good} | ${bad}`);
 	const env = must(await docker(['inspect', '-f', '{{range .Config.Env}}{{println .}}{{end}}', restoredApp]), 'inspect').stdout;
 	check(row, 'the restored app sends no email (SMTP to a closed local port)', env.includes('SMTP_HOST=127.0.0.1\n') && env.includes('SMTP_PORT=9\n'));
-	// The notes' last step: the test copy is destroyed.
-	must(await restoreCompose(['down', '-v', '--timeout', '1']), 'restore: down');
-	rmSync(RESTORED_ENV, { force: true });
+	// Step 6: the test copy is destroyed.
+	const destroyed = await onCleanMachine(notesBlock('restore-destroy'));
 	const volumes = must(await docker(['volume', 'ls', '-q', '--filter', `name=${RESTORE_PROJECT}_`]), 'volumes').stdout.trim();
-	check(row, 'the test copy is destroyed afterwards', volumes === '', volumes);
+	const work = must(await host('ls -A /work', { work: true }), 'work listing').stdout.trim();
+	check(row, 'step 6: the test copy is destroyed (volume, folder, key)', destroyed.code === 0 && destroyed.out.includes('destroyed') && volumes === '' && work === '', `${volumes} ${work}`);
 
 	const wrong = await fetchBlock('/keys/wrong.txt');
 	const left = (await restoreFiles()).filter((f) => !f.endsWith('.age'));
@@ -628,7 +725,9 @@ try {
 	await diskFull();
 	await uploadFails();
 	await halfWritten(first);
+	await killedDuringCopy();
 	await nextNight();
+	await sizeCheck();
 	await retention();
 	await restore();
 	const logs = must(await host('cat /var/backups/sauna-booking/last-*.log'), 'run logs').stdout;

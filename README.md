@@ -30,8 +30,8 @@ npm run dev
 | `npm run deploy:check` | Builds the production image and runs the compose file behind a test Caddy (needs Docker; see [`deploy/README.md`](deploy/README.md)); not part of `npm test` |
 | `npm run set-admin-password` | Sets the shared admin password from stdin (`-- --reset` replaces it and signs out every admin) |
 | `npm run mail:test -- <address>` | Sends one test email in German and English through the app's transport (the local sink outside production) and prints the outcome; see "Mail from luegiseesauna.ch" |
-| `npm run backup:db` | An online copy of `DATABASE_PATH` into `backups/` next to it, checked with `PRAGMA integrity_check`; prints its path and sha256. Run by `scripts/backup.sh` in the container (Story 5.3) |
-| `npm run backup:summary` | Rows and digests of the tables a restore must bring back, and the guest key of an email on stdin; for the restore test |
+| `npm run backup:db` | An online copy of `DATABASE_PATH` into `backups/` next to it, checked with `PRAGMA integrity_check`; prints its path and sha256, and removes the copies of earlier runs. Run by `scripts/backup.sh` in the container as `node scripts/backup-db.ts` (Story 5.3) |
+| `npm run backup:summary` | Rows and digests of the tables a restore must bring back; with `-- --guest-key`, also the guest key of the one email on stdin; for the restore test |
 | `npm run backup:check` | Runs the nightly backup, its failures and the restore in Docker against an rclone `local` remote (needs Docker; see [`deploy/README.md`](deploy/README.md), "Backup and restore"); not part of `npm test` |
 
 ## Browser tests
