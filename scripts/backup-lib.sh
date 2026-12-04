@@ -17,6 +17,8 @@ ENV_FILE=${ENV_FILE:-/opt/sauna-booking/.env}
 # Remote database copies older than this are deleted (privacy statement, `privacy_backups_body`).
 readonly RETENTION_DAYS=30
 readonly LOCAL_KEEP=2
+# How far the time in tonight's copy name may be from the host's clock, in seconds.
+readonly CLOCK_SLACK=600
 
 JOB=${JOB:?}
 STEP=start
@@ -100,17 +102,21 @@ upload() {
 	if grep -qxF "$dest" <<<"$listing"; then fail "$dest exists on the remote already"; fi
 	run rclone copyto "$file" "$BACKUP_REMOTE/$temp"
 	run rclone moveto "$BACKUP_REMOTE/$temp" "$BACKUP_REMOTE/$dest"
-	size=$(rclone lsf --format s "$BACKUP_REMOTE/$dest" 2>>"$LOG")
-	[[ $size == "$(stat -c %s "$file")" ]] || fail "$dest has $size bytes on the remote, not $(stat -c %s "$file")"
+	size=$(rclone lsf --format s "$BACKUP_REMOTE/$dest" 2>>"$LOG") || size=none
+	if [[ $size != "$(stat -c %s "$file")" ]]; then
+		# Never leave a final name on an object that is not the whole file.
+		run rclone deletefile "$BACKUP_REMOTE/$dest" || true
+		fail "$dest had $size bytes on the remote, not $(stat -c %s "$file"); it was deleted"
+	fi
 }
 
-# After a complete upload: what earlier runs left in `incoming/` was never a backup.
+# After a complete upload: what earlier runs left in `incoming/` more than a day ago was never a backup.
+# A younger object may be another run's upload. Returns non-zero on a failure, never exits.
 clear_incoming() {
-	STEP="clean-up of incoming/"
-	local listing object
-	listing=$(remote_list)
-	while IFS= read -r object; do
-		if [[ $object == incoming/* ]]; then run rclone deletefile "$BACKUP_REMOTE/$object"; fi
-	done <<<"$listing"
+	local listing
+	listing=$(remote_list) || return 1
+	if grep -q '^incoming/' <<<"$listing"; then
+		run rclone delete --min-age 24h "$BACKUP_REMOTE/incoming" || return 1
+	fi
 	return 0
 }
