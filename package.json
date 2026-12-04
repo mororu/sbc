@@ -27,7 +27,10 @@
 		"db:fixtures": "node scripts/dev-fixtures.ts",
 		"deploy:check": "node scripts/deploy-check.ts",
 		"set-admin-password": "node scripts/set-admin-password.ts",
-		"mail:test": "node scripts/mail-test.ts"
+		"mail:test": "node scripts/mail-test.ts",
+		"backup:db": "node scripts/backup-db.ts",
+		"backup:summary": "node scripts/backup-summary.ts",
+		"backup:check": "node scripts/backup-check.ts"
 	},
 	"dependencies": {
 		"argon2": "0.45.2",
