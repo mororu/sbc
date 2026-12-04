@@ -1,0 +1,81 @@
+---
+title: 'Story 5.5: Launch readiness check'
+type: 'feature'
+created: '2026-12-04'
+status: 'draft'
+baseline_commit: 'a5d7f58f74f2dad8f92c4a7a73bf03871561e5dc'
+review_loop_iteration: 0
+context:
+  - '{project-root}/_bmad-output/planning-artifacts/epics.md'
+---
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** Nothing stops the site from opening with an empty keybox code, a `[Code]` left in the instructions, a placeholder contact address or `[PLATZHALTER]` texts; and a background job that keeps failing shows only in the log.
+
+**Approach:** One pure readiness function with a CLI and an admin-home message, a confirmation stamp for seeded hours and seasons, and per-job failure tracking with a warning (retro D3).
+
+## Boundaries & Constraints
+
+**Always:**
+- **Readiness** (`src/lib/server/readiness.ts`, rules pure in `src/lib/domain`): one item per open point of the story's list: keybox code; instructions DE/EN empty or with any `[…]` left (reported as "Platzhalter", never the text around it); admin contact empty or `platzhalter@sauna-luegisee.ch`; `placeholderSlots()` of `/info`, `/privacy`, `/imprint`; seeded season (9 Jan – 30 Apr 2027) not confirmed; seeded hours 10:00–22:00 not confirmed; no admin password hash; in production `GUEST_KEY_SECRET` missing or dev-only, any `SMTP_*`/`MAIL_FROM` missing. Items carry a code and a target (settings card id, or what to change), never a value.
+- **Migration `0011`:** nullable `setting.hours_confirmed_at`, `season.confirmed_at`, and table `job_health` (`job` primary key `analytics`|`purge`, nullable `failing_since` instant). Seed rows stay NULL. The hours and season saves (3.7, 3.8) set the stamp on every save, unchanged or not; "Nächste Saison anlegen" is confirmed at creation.
+- **CLI:** `npm run readiness` prints one line per item and exits 1, or "ready" and exits 0; runs in the container like `set-admin-password`.
+- **Admin home:** an error inline message at the top lists the items with links to the settings card (`/admin/settings#…`), or names the env value or operator text; gone when clean. Copy per the epics' list (#37), drafted in DE/EN and added to the copy list.
+- **Job failures (D3):** after each job the worker writes `failing_since` (set if null on failure, cleared on success) in its own transaction; a write error is logged and the tick goes on. `jobHealth(failingSince, now)` is pure, failing from 15 minutes (tested at 14:59 and 15:00). The admin home shows one message per failing job beside the worker warning, with the time and its meaning; no error text, no guest data.
+- **Launch steps:** the deploy notes require `npm run test:browser` on the deployed commit and `npm run readiness` exit 0 on the VPS before opening, with a dated table.
+
+**Ask First:** new copy beyond list #37; changes to the seed or other migrations.
+
+**Never:** values of secrets, the keybox code or the password in any item, log or page; a readiness item that blocks the app from starting.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|----------|--------------|---------------------------|----------------|
+| Fresh install | seed only | items: code, instructions, contact, texts, season, hours, password | exit 1 |
+| Instructions with `[Code]` | DE filled, EN `… [Code] …` | one EN placeholder item, no text | N/A |
+| Hours saved unchanged | 10–22 saved | hours item gone | N/A |
+| New season | "Nächste Saison anlegen" | confirmed | N/A |
+| Production env | dev secret / SMTP missing | env items, no values | N/A |
+| All set | everything filled | "ready", exit 0, no admin message | N/A |
+| Snapshot fails 15 min | analytics failing since 14:45, now 15:00 | snapshot warning with time | N/A |
+| Next success | job succeeds | warning gone | N/A |
+| job_health write fails | DB error | logged, tick continues | N/A |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `src/lib/content/pages.ts:98` `placeholderSlots()`, `PLACEHOLDER_MARKER`.
+- `src/lib/server/commands/change-settings.ts:102,128` -- hours and season saves; `db/queries/setting.ts` for settings reads.
+- `src/lib/server/worker/index.ts` `runJobs` -- snapshot then purge; `domain/worker-health.ts` as the pattern for `jobHealth`.
+- `src/lib/server/admin-view.ts:57-61` -- worker warning; admin home route and component.
+- `src/lib/server/env-parse.ts` -- production rules, `DEV_SECRET_PREFIX`.
+- Migrations up to `0010_analytics.sql`; `db.test.ts` migration tests.
+- Stories 5.3 and 5.4 are on other branches; this story touches none of their files except possibly `package.json` scripts and `deploy/README.md`.
+
+## Tasks & Acceptance
+
+**Execution:**
+- [ ] Migration `0011` (+ db test), schema.
+- [ ] Domain rules (+ tests), `readiness.ts`, CLI, `package.json`.
+- [ ] Settings commands stamp confirmations (+ tests).
+- [ ] Worker job health, `jobHealth` (+ tests).
+- [ ] Admin home messages (+ render and browser tests), copy.
+- [ ] Deploy notes, README, epics.
+
+**Acceptance Criteria:**
+- Given `npm test`, `check`, `lint`, `build`, `test:browser` and `deploy:check`, when they run, then all are clean and every matrix row has a test.
+
+## Spec Change Log
+
+## Design Notes
+
+**Why a `job_health` table:** the heartbeat row is about mail and the worker; a separate row per job keeps "neither touches the heartbeat or the other job" true by construction.
+
+## Verification
+
+- `npm test`, `npm run check`, `npm run lint`, `npm run build`, `npm run test:browser`, `npm run deploy:check`.
