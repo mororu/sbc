@@ -1,9 +1,11 @@
 // The client time guard must stay registered: removing it from vite.config.ts fails this test. Only
-// the explicit browser-test mode may drop the production origin (Story 5.6).
+// the explicit browser-test mode may drop the production origin (Story 5.6). The CSP is the same in
+// every build and allows the theme script of app.html by its hash (Story 5.4).
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolveConfig } from 'vite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import viteConfig from '../vite.config.ts';
+import viteConfig, { THEME_SCRIPT_HASH } from '../vite.config.ts';
 
 /** The options each call of adapter-node got when `vite.config.ts` is evaluated in this test. */
 const adapterOptions = vi.hoisted(() => [] as { out?: string }[]);
@@ -24,14 +26,43 @@ describe('vite.config.ts', () => {
 		expect(config.plugins.map((p) => p.name)).toContain('client-time-guard');
 	});
 
-	/** `kit.paths.origin` as SvelteKit builds it into the server. */
-	const origin = async (command: 'build' | 'serve', mode: string) => {
+	type KitOptions = { paths: { origin?: string }; csp: { mode: string; directives: Record<string, string[] | boolean | undefined> } };
+	/** The kit options as SvelteKit builds them into the server. */
+	const kit = async (command: 'build' | 'serve', mode: string) => {
 		const config = await resolveConfig({ configFile: 'vite.config.ts', mode }, command, mode);
 		const setup = config.plugins.find((p) => p.name === 'vite-plugin-sveltekit-setup');
-		const options = (setup?.api as { options?: { paths: { origin?: string } } } | undefined)?.options;
+		const options = (setup?.api as { options?: KitOptions } | undefined)?.options;
 		if (!options) throw new Error('SvelteKit no longer exposes its options: adapt this test');
-		return options.paths.origin;
+		return options;
 	};
+	const origin = async (command: 'build' | 'serve', mode: string) => (await kit(command, mode)).paths.origin;
+
+	it('knows the hash of the theme script in app.html', () => {
+		const scripts = [...readFileSync('src/app.html', 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+		expect(scripts).toHaveLength(1);
+		const hash = `sha256-${createHash('sha256').update(scripts[0]).digest('base64')}`;
+		expect(THEME_SCRIPT_HASH, 'the theme script in src/app.html changed: put its new hash into vite.config.ts').toBe(hash);
+	});
+
+	it.each([
+		['build', 'production'],
+		['build', 'browser'],
+		['serve', 'development']
+	] as const)('sends the strict CSP in %s with mode %j', async (command, mode) => {
+		const { csp } = await kit(command, mode);
+		expect(csp.mode).toBe('auto');
+		// SvelteKit fills in every directive it knows; those left unset are undefined or false, and not sent.
+		const set = Object.fromEntries(Object.entries(csp.directives).filter(([, value]) => value !== undefined && value !== false));
+		expect(set).toEqual({
+			'default-src': ['self'],
+			'script-src': ['self', THEME_SCRIPT_HASH],
+			'style-src': ['self', 'unsafe-inline'],
+			'object-src': ['none'],
+			'base-uri': ['self'],
+			'form-action': ['self'],
+			'frame-ancestors': ['none']
+		});
+	});
 
 	it.each(['production', 'development', 'staging', 'test', 'browser-test', ''])('keeps the production origin in a build with mode %j', async (mode) => {
 		expect(await origin('build', mode)).toBe('https://buchen.luegiseesauna.ch');
