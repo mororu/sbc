@@ -2,7 +2,7 @@
 title: 'Story 5.4: The server is ready for quiet months'
 type: 'feature'
 created: '2026-12-04'
-status: 'draft'
+status: 'in-progress'
 baseline_commit: 'a5d7f58f74f2dad8f92c4a7a73bf03871561e5dc'
 review_loop_iteration: 0
 context:
