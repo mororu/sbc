@@ -2,7 +2,7 @@
 title: 'Story 5.2: Emails reach mailboxes from luegiseesauna.ch'
 type: 'feature'
 created: '2026-12-04'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: '84d53ebf502f1e4c20192eb6d1d390c2695aeb45'
 review_loop_iteration: 0
 context:
@@ -75,3 +75,26 @@ context:
 ## Verification
 
 - `npm test`, `npm run check`, `npm run lint`, `npm run build`, `npm run test:browser`, `npm run deploy:check`.
+
+## Suggested Review Order
+
+**Classification**
+
+- Entry point: refused only at RCPT TO or DATA; everything earlier retries.
+  [`transport.ts:51`](../../src/lib/server/mail/transport.ts#L51)
+
+- Login is required, never skipped.
+  [`transport.ts:94`](../../src/lib/server/mail/transport.ts#L94)
+
+- A fake server answers at each SMTP step.
+  [`fake-smtp.ts:1`](../../src/lib/server/test/fake-smtp.ts#L1)
+
+**Test email**
+
+- One email, no booking, no secret printed.
+  [`mail-test-run.ts:31`](../../scripts/mail-test-run.ts#L31)
+
+**Operator**
+
+- Mailbox, DNS records and delivery tests, with the limits.
+  [`README.md:39`](../../deploy/README.md#L39)

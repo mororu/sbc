@@ -77,7 +77,7 @@ development_status:
   5-6-launch-groundwork-documents-test-fixtures-and-browser-tests: done
   5-7-the-app-carries-the-lueg-i-see-sauna-brand: done
   5-1-the-app-runs-on-the-vps-behind-caddy-with-https: review
-  5-2-emails-reach-mailboxes-from-luegiseesauna-ch: in-progress
+  5-2-emails-reach-mailboxes-from-luegiseesauna-ch: review
   5-3-nightly-backups-go-to-swiss-backup-with-a-tested-restore: backlog
   5-4-the-server-is-ready-for-quiet-months: backlog
   5-5-launch-readiness-check: backlog
