@@ -1,6 +1,6 @@
 // Mail transport (AD-15). Production (`NODE_ENV=production`) sends over SMTP with STARTTLS required.
 // Everything else writes `<rowId>-<kind>-<attempt>.eml` files to the local sink next to the
-// database, even with SMTP values set. Only the worker calls `send`. A send never throws: it returns the outcome, the SMTP code and
+// database, even with SMTP values set. Only the worker and `npm run mail:test` call `send`. A send never throws: it returns the outcome, the SMTP code and
 // a reason that is `smtp <code>` or an error code, never the server's text (it can echo the address).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -37,18 +37,22 @@ export function sinkDir(databasePath: string): string {
 }
 
 /**
- * A failed send, classified: SMTP 5xx is refused, SMTP 4xx, a connection error and anything
- * unexpected (a render error included) are transient.
+ * The SMTP steps at which the server speaks about this recipient or this message. Every step before
+ * them (connection, TLS, `AUTH`, `MAIL FROM`) is about the installation: a wrong password, sender or
+ * server, which is fixed on our side and then sends (Story 5.2).
+ */
+const MESSAGE_STEPS = new Set(['RCPT TO', 'DATA']);
+
+/**
+ * A failed send, classified by the SMTP step it happened in (nodemailer's `command`): a 5xx at
+ * `RCPT TO` or `DATA` is refused. Any other SMTP code (4xx anywhere, 5xx before `RCPT TO`), a
+ * connection or TLS error and anything unexpected (a render error included) are transient.
  */
 export function classifySendError(error: unknown): SendResult {
-	const { responseCode, code } = (error ?? {}) as { responseCode?: unknown; code?: unknown };
-	if (typeof responseCode === 'number' && Number.isInteger(responseCode)) {
-		if (responseCode >= 500 && responseCode < 600) {
-			return { outcome: 'refused', smtpCode: responseCode, reason: `smtp ${responseCode}` };
-		}
-		if (responseCode >= 400 && responseCode < 500) {
-			return { outcome: 'transient_failure', smtpCode: responseCode, reason: `smtp ${responseCode}` };
-		}
+	const { responseCode, code, command } = (error ?? {}) as { responseCode?: unknown; code?: unknown; command?: unknown };
+	if (typeof responseCode === 'number' && Number.isInteger(responseCode) && responseCode >= 400 && responseCode < 600) {
+		const refused = responseCode >= 500 && typeof command === 'string' && MESSAGE_STEPS.has(command);
+		return { outcome: refused ? 'refused' : 'transient_failure', smtpCode: responseCode, reason: `smtp ${responseCode}` };
 	}
 	const reason = typeof code === 'string' && /^[A-Z][A-Z0-9_]{0,40}$/.test(code) ? code : 'error';
 	return { outcome: 'transient_failure', smtpCode: null, reason };
@@ -85,6 +89,9 @@ export function createMailer(env: Env, options: { sinkDir?: string } = {}): Mail
 			secure: false,
 			requireTLS: true,
 			auth: { user: smtp.user, pass: smtp.pass },
+			// Log in even when the server offers no AUTH: without it nodemailer would send unauthenticated,
+			// and every guest would be refused at RCPT TO (relay denied) instead of a transient AUTH failure.
+			forceAuth: true,
 			connectionTimeout: 30_000,
 			greetingTimeout: 30_000,
 			socketTimeout: 60_000
@@ -95,8 +102,9 @@ export function createMailer(env: Env, options: { sinkDir?: string } = {}): Mail
 					const info = await transporter.sendMail(mailOptions(message, smtp.from));
 					if (info.rejected.length > 0) {
 						const code = info.rejectedErrors?.[0]?.responseCode;
+						// A rejected recipient in the result: the server spoke about this recipient.
 						return typeof code === 'number' && code >= 400 && code < 600
-							? classifySendError({ responseCode: code })
+							? classifySendError({ responseCode: code, command: 'RCPT TO' })
 							: { outcome: 'refused', smtpCode: null, reason: 'rejected' };
 					}
 					return { outcome: 'accepted', smtpCode: responseCodeOf(info.response), reason: null };

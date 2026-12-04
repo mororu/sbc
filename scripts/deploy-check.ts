@@ -321,10 +321,12 @@ async function checkRuns(tag: string, platform: string): Promise<void> {
 
 /** What no log may ever hold; grows as the run makes contacts, codes and sessions. */
 const private_: string[] = [SMTP_PASS, appValues.GUEST_KEY_SECRET, appValues.SMTP_USER];
+/** The index of the first private value in `text`, or -1. An empty value (a match that found nothing) is skipped: every text contains it. */
+const privateIn = (text: string) => private_.findIndex((p) => p !== '' && text.includes(p));
 
 /** `proof` must be in the text: an empty or wrong log proves nothing. */
 function checkPrivate(stage: string, text: string, proof: string): void {
-	const found = private_.findIndex((p) => text.includes(p));
+	const found = privateIn(text);
 	check('Logs', `${stage}: no contact data, code, password, secret or booking id`, text.includes(proof) && found === -1, found === -1 ? (text.includes(proof) ? '' : `"${proof}" is not in the log`) : `private value no. ${found}`);
 }
 
@@ -482,6 +484,15 @@ async function checkCompose(config: Config, context: string): Promise<void> {
 	check('Password', 'the session cookie is Secure and HttpOnly', /Secure/i.test(cookie) && /HttpOnly/i.test(cookie));
 	private_.push(/admin_session=([^;,]+)/.exec(cookie)?.[1] ?? 'no session');
 
+	// Mail (Story 5.2): the test email command loads in the image and sends over SMTP; nothing listens on
+	// the run's SMTP host (the app container's own 127.0.0.1), so it reports an installation problem.
+	const outboxRows = () => appDb('console.log(d.prepare("select count(*) as n from outbox").get().n)');
+	const rowsBefore = await outboxRows();
+	const mailTest = await compose(['exec', '-T', 'app', 'npm', 'run', '-s', 'mail:test', '--', 'probe@deploy-check.invalid'], { timeout: 90_000 });
+	check('Mail', 'mail:test ends within 90 s', !mailTest.out.includes('timed out after'), mailTest.out.includes('timed out after') ? 'mail:test timed out' : '');
+	check('Mail', 'mail:test runs: transient without a server, exit 1', mailTest.code === 1 && /^transient \S+$/.test(mailTest.stdout.trim()), `exit ${mailTest.code} ${mailTest.stdout.trim()}`);
+	check('Mail', 'mail:test writes no outbox row and prints no secret', (await outboxRows()) === rowsBefore && privateIn(mailTest.out) === -1);
+
 	// Rate limit: every wrong try claims another address, the last one claims B's.
 	const ip = async (service: string) => Object.values(await inspect<Record<string, { IPAddress: string }>>(await containerId(service), '{{json .NetworkSettings.Networks}}'))[0].IPAddress;
 	const ips = { a: await ip('client-a'), b: await ip('client-b') };
@@ -538,7 +549,7 @@ async function checkCompose(config: Config, context: string): Promise<void> {
 	checkPrivate('app after the stop', await logsOf('app'), '[worker] outbox');
 	const [outage] = await a([{ url: `${ORIGIN}/book/2027-01-12/1800` }]);
 	const outageLog = (await logsOf('caddy')).slice(logs.caddy.length);
-	check('Logs', 'caddy while the app is stopped: answers 502 and logs no contact data', outage.status === 502 && !private_.some((p) => outageLog.includes(p)), `${outage.status}`);
+	check('Logs', 'caddy while the app is stopped: answers 502 and logs no contact data', outage.status === 502 && privateIn(outageLog) === -1, `${outage.status}`);
 	const named = [outageLog.includes(ips.a) && 'the client address', outageLog.includes('/book/2027-01-12') && 'the URL'].filter(Boolean);
 	if (named.length > 0) openPoint(`Caddy's error log names ${named.join(' and ')} of each request while the app is away (decision open, deploy/README.md "Known")`);
 	else note("Caddy's error log names no client and no URL while the app is away");

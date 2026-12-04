@@ -29,6 +29,7 @@ npm run dev
 | `npm run db:generate` | Generates a SQL migration from `src/lib/server/db/schema.ts` |
 | `npm run deploy:check` | Builds the production image and runs the compose file behind a test Caddy (needs Docker; see [`deploy/README.md`](deploy/README.md)); not part of `npm test` |
 | `npm run set-admin-password` | Sets the shared admin password from stdin (`-- --reset` replaces it and signs out every admin) |
+| `npm run mail:test -- <address>` | Sends one test email in German and English through the app's transport (the local sink outside production) and prints the outcome; see "Mail from luegiseesauna.ch" |
 
 ## Browser tests
 
@@ -353,6 +354,13 @@ WHERE id = 1;"
   - urgent and still not sent (`pending`, `in_flight`, `transient_failure`) from `start − (pre-heat maximum + 20 min)` (`WARNING_OVERDUE_MARGIN_MIN`; 60 minutes with the default 30–40 window) gives `warning_overdue`. The feed carries the pre-heat maximum setting.
   - An urgent change enqueued inside that window is call required at once, before its settle delay ends: a late urgent change should be phoned. An `in_flight` urgent row past the window counts as overdue until its send outcome is recorded.
   - A newer non-urgent row (good news, or a change cancelled at recheck or by the keybox claim) supersedes an older urgent one: no call from the warning, and an older refused row is listed under refusals only. The keybox rules still apply, e.g. a refused keybox row still raises `keybox_refused`.
+
+## Mail from luegiseesauna.ch (Story 5.2)
+
+- **A failed send is classified by the SMTP step it happened in** (`classifySendError` in `src/lib/server/mail/transport.ts`, nodemailer's `command`). It is `refused` only when the server rejects this recipient or this message: a 5xx at `RCPT TO` or `DATA`, or a recipient rejected in the result. Everything before (connection, TLS, `AUTH`, `MAIL FROM`), any 4xx and anything unexpected is `transient_failure`. A wrong SMTP password (535 at `AUTH`) or sender (553 at `MAIL FROM`) is a problem of the installation, not of the guest: the rows retry with the Epic 2 backoff, `failing_since` is set, the admin home warns after 15 minutes, an overdue keybox or urgent warning still reaches the call list (AD-21), and the next retry after the fix sends. Before this story any 5xx was `refused` for good, and every confirmation and keybox email of such an outage was lost. The transport sets `forceAuth`: a server that offers no `AUTH` fails at the login (transient) instead of getting the mail unauthenticated and refusing every guest at `RCPT TO`. **Limit:** a server that reports a wrong sender, a full quota or an outbound spam block only at `RCPT TO` or after `DATA` makes those sends `refused` (deploy notes, "Mail", step 4).
+- The reason stays `smtp <code>` or an error code such as `EAUTH` or `ESOCKET` (nodemailer reports a refused connection and a broken TLS handshake as `ESOCKET`); never the server's text, an address or a password.
+- **`npm run mail:test -- <address>`** (`scripts/mail-test.ts`, the work in `scripts/mail-test-run.ts`) sends one test email in German and English (`renderTestEmail`, `src/lib/server/mail/test-email.ts`) through the transport the app uses and prints `accepted`, `refused` or `transient` with the reason; exit 0 only for `accepted`. It writes no outbox row and no booking, prints no value of the env, and sets no `Reply-To`. Outside production it writes `0-mail-test-<time>-<random>-1.eml` to the local sink, so a second test email keeps the first. A transport that cannot be created or a send that throws prints the fixed `transient` lines, never a stack. In production it runs in the container like `set-admin-password`: `docker compose exec app npm run -s mail:test -- <address>` (deploy notes, "Mail").
+- **Tests** run against a fake SMTP server on 127.0.0.1 (`src/lib/server/test/fake-smtp.ts`, `node:net`) that answers each step as told, so the classification is checked against real nodemailer over a real socket. It has no certificate: `withoutStartTls()` lets the transport skip STARTTLS, and the tests with STARTTLS required check that a missing or broken TLS start is transient. Nothing connects to a real mail server.
 
 ## Admin sign-in (Story 3.1)
 

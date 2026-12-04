@@ -12,6 +12,7 @@ import { renderKeybox, spacedCode, type KeyboxInput } from './keybox.ts';
 import { escapeHtml, renderEmail } from './layout.ts';
 import { classifySendError, createMailer, responseCodeOf, sinkDir } from './transport.ts';
 import { TEST_ENV } from '#lib/server/test/env.ts';
+import { closedPort, startFakeSmtp, withoutStartTls, type FakeSmtp } from '#lib/server/test/fake-smtp.ts';
 
 /** Tue 12 Jan 2027 18:00, cold start 17:20–17:30, booked on Sun 10 Jan. */
 const COLD_1800_JSON = '{"heat":"cold","earliest":"2027-01-12T16:20:00Z","latest":"2027-01-12T16:30:00Z"}';
@@ -544,12 +545,21 @@ describe('renderEmail', () => {
 });
 
 describe('classifySendError', () => {
+	const refused = (code: number) => ({ outcome: 'refused', smtpCode: code, reason: `smtp ${code}` });
+	const transient = (code: number) => ({ outcome: 'transient_failure', smtpCode: code, reason: `smtp ${code}` });
 	it.each([
-		['SMTP 550', { responseCode: 550, code: 'EENVELOPE' }, { outcome: 'refused', smtpCode: 550, reason: 'smtp 550' }],
-		['SMTP 554', { responseCode: 554 }, { outcome: 'refused', smtpCode: 554, reason: 'smtp 554' }],
-		['SMTP 421', { responseCode: 421 }, { outcome: 'transient_failure', smtpCode: 421, reason: 'smtp 421' }],
-		['SMTP 451', { responseCode: 451, code: 'EENVELOPE' }, { outcome: 'transient_failure', smtpCode: 451, reason: 'smtp 451' }],
-		['a connection error', { code: 'ECONNECTION' }, { outcome: 'transient_failure', smtpCode: null, reason: 'ECONNECTION' }],
+		// Story 5.2: by the step. Only RCPT TO and DATA speak about this recipient or message.
+		['SMTP 550 at RCPT TO', { responseCode: 550, code: 'EENVELOPE', command: 'RCPT TO' }, refused(550)],
+		['SMTP 554 at DATA', { responseCode: 554, code: 'EMESSAGE', command: 'DATA' }, refused(554)],
+		['SMTP 535 at AUTH', { responseCode: 535, code: 'EAUTH', command: 'AUTH PLAIN' }, transient(535)],
+		['SMTP 553 at MAIL FROM', { responseCode: 553, code: 'EENVELOPE', command: 'MAIL FROM' }, transient(553)],
+		['SMTP 554 at STARTTLS', { responseCode: 554, code: 'ETLS', command: 'STARTTLS' }, transient(554)],
+		['SMTP 554 on connecting', { responseCode: 554, code: 'ECONNECTION', command: 'CONN' }, transient(554)],
+		['SMTP 5xx without a step', { responseCode: 554 }, transient(554)],
+		['SMTP 421', { responseCode: 421, command: 'CONN' }, transient(421)],
+		['SMTP 451 at RCPT TO', { responseCode: 451, code: 'EENVELOPE', command: 'RCPT TO' }, transient(451)],
+		['a connection error', { code: 'ECONNECTION', command: 'CONN' }, { outcome: 'transient_failure', smtpCode: null, reason: 'ECONNECTION' }],
+		['a TLS error', { code: 'ETLS', command: 'CONN' }, { outcome: 'transient_failure', smtpCode: null, reason: 'ETLS' }],
 		['a timeout', { code: 'ETIMEDOUT' }, { outcome: 'transient_failure', smtpCode: null, reason: 'ETIMEDOUT' }],
 		['a render error', new TypeError('x is undefined'), { outcome: 'transient_failure', smtpCode: null, reason: 'error' }],
 		['a code that is not a code', { code: 'mail for lena@example.ch' }, { outcome: 'transient_failure', smtpCode: null, reason: 'error' }],
@@ -559,7 +569,7 @@ describe('classifySendError', () => {
 	});
 
 	it('never stores the server text', () => {
-		const result = classifySendError({ responseCode: 550, response: '550 5.1.1 <lena@example.ch>: unknown user' });
+		const result = classifySendError({ responseCode: 550, command: 'RCPT TO', response: '550 5.1.1 <lena@example.ch>: unknown user' });
 		expect(JSON.stringify(result)).not.toContain('lena');
 	});
 });
@@ -682,7 +692,8 @@ describe('the SMTP transport', () => {
 			auth: { user: 'u', pass: 'p' },
 			connectionTimeout: 30_000,
 			greetingTimeout: 30_000,
-			socketTimeout: 60_000
+			socketTimeout: 60_000,
+			forceAuth: true
 		});
 	});
 
@@ -722,5 +733,139 @@ describe('the SMTP transport', () => {
 
 	it('throws SMTP_CONFIG without SMTP settings', () => {
 		expect(() => createMailer({ ...env, smtp: null })).toThrow(expect.objectContaining({ code: 'SMTP_CONFIG' }));
+	});
+});
+
+describe('the SMTP transport against a fake server: classified by the step (Story 5.2)', () => {
+	let server: FakeSmtp;
+	const PASSWORD = 'secret-password-5-2';
+	const smtpEnv = (port: number): Env => ({
+		production: true,
+		databasePath: '/data/app.sqlite',
+		guestKeySecret: 'x'.repeat(40),
+		mailTransport: 'smtp',
+		smtp: { host: '127.0.0.1', port, user: 'sauna@luegiseesauna.ch', pass: PASSWORD, from: 'sauna@luegiseesauna.ch' },
+		devNow: null
+	});
+	const message = {
+		rowId: 3,
+		kind: 'confirmation',
+		attempt: 1,
+		to: 'lena@example.ch',
+		replyTo: 'admin@example.ch',
+		email: renderConfirmation(input({}, 'de'))
+	};
+	const send = (port = server.port) => createMailer(smtpEnv(port)).send(message);
+	const transient = (code: number) => ({ outcome: 'transient_failure', smtpCode: code, reason: `smtp ${code}` });
+	const refused = (code: number) => ({ outcome: 'refused', smtpCode: code, reason: `smtp ${code}` });
+	const steps = () => server.commands.map((c) => c.split(/[ :]/)[0]);
+
+	afterEach(async () => {
+		vi.restoreAllMocks();
+		await server?.close();
+	});
+
+	describe('without STARTTLS', () => {
+		beforeEach(async () => {
+			withoutStartTls();
+			server = await startFakeSmtp();
+		});
+
+		it('accepts a message the server queued, after logging in', async () => {
+			expect(await send()).toEqual({ outcome: 'accepted', smtpCode: 250, reason: null });
+			expect(steps().slice(0, 5)).toEqual(['EHLO', 'AUTH', 'MAIL', 'RCPT', 'DATA']);
+			expect(server.messages[0]).toMatch(/^From: Lueg i See Sauna <sauna@luegiseesauna\.ch>$/m);
+		});
+
+		it('keeps a wrong password (535 at AUTH) transient, and sends once it is fixed', async () => {
+			server.replies.auth = '535 5.7.8 Error: authentication failed: bad password for sauna@luegiseesauna.ch';
+			const failed = await send();
+			expect(failed).toEqual(transient(535));
+			expect(steps()).not.toContain('MAIL');
+			expect(JSON.stringify(failed)).not.toMatch(/sauna@|password|authentication/);
+			delete server.replies.auth;
+			expect(await send()).toEqual({ outcome: 'accepted', smtpCode: 250, reason: null });
+		});
+
+		it('keeps a wrong sender (553 at MAIL FROM) transient', async () => {
+			server.replies.mailFrom = '553 5.7.1 <sauna@luegiseesauna.ch>: Sender address rejected: not owned by user';
+			expect(await send()).toEqual(transient(553));
+			expect(steps()).not.toContain('RCPT');
+		});
+
+		it('refuses an unknown recipient (550 at RCPT TO), without the server text', async () => {
+			server.replies.rcptTo = '550 5.1.1 <lena@example.ch>: Recipient address rejected: User unknown';
+			const result = await send();
+			expect(result).toEqual(refused(550));
+			expect(JSON.stringify(result)).not.toContain('lena');
+		});
+
+		it('keeps a recipient deferred with 450 at RCPT TO transient', async () => {
+			server.replies.rcptTo = '450 4.2.0 <lena@example.ch>: Recipient address rejected: Greylisted';
+			expect(await send()).toEqual(transient(450));
+		});
+
+		it('refuses a message rejected with 554 after DATA', async () => {
+			server.replies.message = '554 5.7.1 Message rejected as spam';
+			expect(await send()).toEqual(refused(554));
+			expect(server.messages).toHaveLength(1);
+		});
+
+		it('refuses a message rejected with 554 at the DATA command', async () => {
+			server.replies.data = '554 5.5.1 Error: no valid recipients';
+			expect(await send()).toEqual(refused(554));
+		});
+	});
+
+	describe('a server that offers no AUTH', () => {
+		beforeEach(async () => {
+			withoutStartTls();
+			server = await startFakeSmtp({}, { auth: false });
+		});
+
+		it('still tries to log in and keeps the failure transient, never sending unauthenticated', async () => {
+			const result = await send();
+			expect(result).toEqual(transient(503));
+			expect(steps().slice(0, 2)).toEqual(['EHLO', 'AUTH']);
+			expect(steps()).not.toContain('MAIL');
+			expect(server.messages).toEqual([]);
+		});
+	});
+
+	describe('with PIPELINING', () => {
+		beforeEach(async () => {
+			withoutStartTls();
+			server = await startFakeSmtp({}, { pipelining: true });
+		});
+
+		it('keeps a wrong sender (553 at MAIL FROM) transient', async () => {
+			server.replies.mailFrom = '553 5.7.1 Sender address rejected';
+			expect(await send()).toEqual(transient(553));
+		});
+
+		it('refuses an unknown recipient (550 at RCPT TO)', async () => {
+			server.replies.rcptTo = '550 5.1.1 Recipient address rejected';
+			expect(await send()).toEqual(refused(550));
+		});
+	});
+
+	describe('with STARTTLS required, as in production', () => {
+		it('keeps a failed TLS handshake transient and logs nothing in', async () => {
+			server = await startFakeSmtp({ starttls: 'garbage' });
+			// nodemailer reports a broken handshake as a socket error, not ETLS.
+			expect(await send()).toEqual({ outcome: 'transient_failure', smtpCode: null, reason: 'ESOCKET' });
+			expect(steps()).toEqual(['EHLO', 'STARTTLS']);
+		});
+
+		it('keeps a server without STARTTLS transient and logs nothing in', async () => {
+			server = await startFakeSmtp();
+			expect(await send()).toEqual(transient(454));
+			expect(steps()).toEqual(['EHLO', 'STARTTLS']);
+		});
+	});
+
+	it('keeps a server that is down (ESOCKET, connection refused) transient', async () => {
+		server = await startFakeSmtp();
+		expect(await send(await closedPort())).toEqual({ outcome: 'transient_failure', smtpCode: null, reason: 'ESOCKET' });
 	});
 });

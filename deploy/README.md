@@ -19,7 +19,7 @@ The GitHub repository is and stays **public** (decided 2026-11-30), so the VPS c
 
 ## Order
 
-1. **Story 5.2 comes first** (sender address, mailbox, SMTP user and password, SPF/DKIM/DMARC). In production the app refuses to start without all of `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM`, so there is no first start before the mailbox exists. The delivery tests of Story 5.2 follow after the first start.
+1. **Mail comes first** (Story 5.2, "Mail" below, steps 1 to 3: sender address, mailbox, SMTP values, SPF/DKIM/DMARC). In production the app refuses to start without all of `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM`, so there is no first start before the mailbox exists. The test email and the delivery tests (steps 4 to 6) follow after the first start.
 2. DNS and the host, then the code, the secrets, the first deploy.
 3. The site is up but **not announced** until the readiness check (Story 5.5) runs clean on the VPS, and backups (5.3) and hardening (5.4) are done.
 
@@ -36,9 +36,128 @@ Caddy mounts the two website **directories** read-only. Never mount the `Caddyfi
 
 Volumes: `sauna-booking_app_data` (the database), `sauna-booking_caddy_data` (certificates), `sauna-booking_caddy_config`.
 
+## Mail
+
+The app sends the confirmation, keybox and heat-change emails over SMTP from one mailbox at Infomaniak (AD-15). Steps 1 to 3 come **before the first start**, 4 to 6 after it. Fill in the tables as you go: Story 5.2 stays in review until every row has a date and a result.
+
+Statements here about Infomaniak are **targets**, not record values: take the exact values from the Infomaniak Manager and from Infomaniak's own guides in its help centre, and check them there. Write down which guide you used.
+
+**1. Sender and mailbox.** The operators choose the sender address on `luegiseesauna.ch` (PRD OQ1). Create a mailbox for exactly that address in Infomaniak's Mail Service on the domain, with a long random password, stored in the password manager the same day. The app sends **as** this mailbox, so Infomaniak lets it use the address as sender. The From name "Lueg i See Sauna" is set by the app. Replies of guests go to the admin contact address from the settings (`Reply-To`), not here; bounces and auto-replies do arrive here (the app does not read them, FR-14), so someone looks into this mailbox now and then.
+
+| What | Chosen | Date |
+| --- | --- | --- |
+| Sender address (`MAIL_FROM`) | | |
+| Mailbox created in Infomaniak's Mail Service | | |
+| Guide used for the SMTP settings | | |
+
+**2. The five values into `.env`**, with `sudoedit` as under "Secrets", every value in single quotes:
+
+| Variable | Value |
+| --- | --- |
+| `SMTP_HOST` | Infomaniak's SMTP server, `mail.infomaniak.com` by AD-15; check it in the guide for sending from a mail client |
+| `SMTP_PORT` | `587`, with STARTTLS. The app requires TLS and does not send without it |
+| `SMTP_USER` | the login of the mailbox as the guide names it (check: usually the full address) |
+| `SMTP_PASS` | the mailbox password |
+| `MAIL_FROM` | the sender address of step 1 |
+
+After a change of `.env` while the app runs, recreate it (`restart` would keep the old values): `cd /opt/sauna-booking && sudo docker compose up -d --no-build app`.
+
+**3. SPF, DKIM and DMARC** in the DNS zone of `luegiseesauna.ch` at Infomaniak. Check first whether the Manager offers to set the mail records of the Mail Service itself; either way, the result must be:
+
+- **SPF:** exactly **one** `TXT` record on `luegiseesauna.ch` that starts with `v=spf1`, authorises Infomaniak's senders the way Infomaniak's SPF guide says, and ends in `~all` (softfail) or `-all` (fail). A second `v=spf1` record breaks SPF: if there is one already, merge them into one.
+- **DKIM:** DKIM signing switched on for the domain in Infomaniak's Mail Service, and its public key published in the zone under the selector the Manager shows (`SELECTOR._domainkey.luegiseesauna.ch`).
+- **DMARC:** one `TXT` record on `_dmarc.luegiseesauna.ch` that starts with `v=DMARC1`. The policy (`p=none` only reports, `quarantine` and `reject` make receivers file away or drop mail that fails) is the operators' choice: write it into the table. Do not make it stricter than chosen.
+- Leave the `MX` records as the Mail Service needs them; do not change the `A` records of "DNS" here.
+
+Check from outside, after the zone has been saved (it may take a while to show). Put the selector from the Manager in place of `SELECTOR`:
+
+```bash
+SELECTOR=SELECTOR
+for r in 1.1.1.1 9.9.9.9; do
+  echo "@$r SPF:   $(dig +short TXT luegiseesauna.ch "@$r" | grep -i 'v=spf1')"
+  dkim=$(dig +short TXT "$SELECTOR._domainkey.luegiseesauna.ch" "@$r" | tr -d '" \n')
+  echo "@$r DKIM:  $(echo "$dkim" | grep -o 'v=DKIM1') key $(echo "$dkim" | grep -o 'p=[A-Za-z0-9+/=]*' | cut -c1-20)"
+  echo "@$r DMARC: $(dig +short TXT _dmarc.luegiseesauna.ch "@$r")"
+  echo "@$r MX:    $(dig +short MX luegiseesauna.ch "@$r" | tr '\n' ' ')"
+done
+```
+
+Expected on both resolvers: one SPF line as above; a DKIM line with `v=DKIM1` and a key `p=…` with characters after the `=` (cut after 20; a bare `p=` means the key was revoked, nothing at all means no key is published); one DMARC line with `v=DMARC1` and the chosen policy; the `MX` the Manager shows for the Mail Service.
+
+| What | Seen | Date |
+| --- | --- | --- |
+| SPF (qualifier at the end) | | |
+| DKIM on, selector | | |
+| DMARC (policy chosen by the operators) | | |
+| Guide(s) used | | |
+
+**4. The test email**, after the first start, to an address of your own (never a guest's), first at Gmail:
+
+```bash
+cd /opt/sauna-booking && sudo docker compose exec app npm run -s mail:test -- YOUR-OWN-ADDRESS
+```
+
+It sends one email in German and English with the app's settings, writes no booking and no outbox row, and prints no value of `.env`. The first line is the outcome:
+
+| Output | Meaning | What to do |
+| --- | --- | --- |
+| `accepted smtp 250` | Infomaniak took it (exit 0) | look in the inbox, then the headers below |
+| `transient smtp 535` or `transient EAUTH` | the login was refused | `SMTP_USER`, `SMTP_PASS` |
+| `transient smtp` with another 5xx, e.g. 553 | the sender (or the TLS start) was refused before any recipient | `MAIL_FROM` must be the mailbox's own address |
+| `transient EDNS` | the host name does not resolve | `SMTP_HOST` |
+| `transient ESOCKET`, `ECONNECTION`, `ETIMEDOUT` | no connection | `SMTP_HOST`, `SMTP_PORT`, outgoing port 587 from the VPS |
+| `transient ETLS` or `ESOCKET`, right after connecting | the TLS start failed (nodemailer reports a broken handshake as `ESOCKET`) | `SMTP_HOST` must be the server whose certificate it is; `SMTP_PORT` 587 |
+| `transient smtp 4xx` | the server asks to try later | again in a few minutes |
+| `refused smtp 5xx` | the server refused this address or this message, **or** see below | to your own address: first `MAIL_FROM`, the mailbox and its login; then another address |
+
+**A limit of `refused`.** The app calls a send `refused` when the server rejects it at `RCPT TO` or after `DATA`. Some servers report a wrong sender, a full quota or a block of outgoing spam only there, not at login or `MAIL FROM`; then `mail:test` and the app say `refused` although the guest's address is fine, and the app does not retry. Whether Infomaniak does this is **not verified**. So when `mail:test` to your own address says `refused`, check `MAIL_FROM`, the mailbox (not full, not blocked in the Manager) and its login first.
+
+In the received email, open the original message (Gmail: "Show original") and find `Authentication-Results`. What counts is `dmarc=pass`: it needs SPF or DKIM to pass **for** `luegiseesauna.ch`, the From domain. Also note `spf=pass` and `dkim=pass` with `header.d=luegiseesauna.ch` (some providers write `header.i=@luegiseesauna.ch`). Copy that line into the table without addresses.
+
+| Test email | Date | Result (`Authentication-Results`, inbox or spam) |
+| --- | --- | --- |
+| Gmail | | |
+
+While the login, the sender (refused at `MAIL FROM`) or the connection is wrong, the app's own emails are retried until the booking's start, then they expire: the rows are `transient_failure`, the admin home says after 15 minutes that no mail goes out, and a keybox email that is overdue puts the booking on the call list. Fix `.env`, recreate the app (step 2) and the next retry (at most 15 minutes later) sends. A problem the server reports only at `RCPT TO` or after `DATA` is `refused` and not retried (above).
+
+**5. Delivery tests.** With addresses of your own at each provider, one booking in German and one in English. The keybox email carries the **real** keybox code, so only your own mailboxes. For each booking:
+
+- Book a start a little more than 24 hours ahead, in the language of the row, with the address of the row. The confirmation comes at once.
+- Then create a block next to it that the impact dialog shows as **emailed** (not "call"); the heat-change email comes after the settle delay (10 minutes). Afterwards delete the block again.
+- The keybox email comes 24 hours before the start (keybox code and instructions must be set). Book a start less than 24 hours ahead if it should come at once; a heat change of such a booking is no longer emailed.
+- Check for each email: in the **inbox**, not spam or junk; in the booking's language; with an HTML and a plain-text part (the original message shows `multipart/alternative`); "Reply" addresses the admin contact address from the settings.
+
+Write `inbox` or `spam` per email, and anything else seen. No addresses in this file: the repository is public.
+
+| Provider | Language | Confirmation | Keybox | Heat change | Reply-To | HTML + text | Date | Result |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Gmail | DE | | | | | | | |
+| Gmail | EN | | | | | | | |
+| Outlook.com | DE | | | | | | | |
+| Outlook.com | EN | | | | | | | |
+| iCloud | DE | | | | | | | |
+| iCloud | EN | | | | | | | |
+| Bluewin | DE | | | | | | | |
+| Bluewin | EN | | | | | | | |
+| GMX | DE | | | | | | | |
+| GMX | EN | | | | | | | |
+
+**6. Delete the test bookings** in the admin portal (booking detail, "Buchung löschen") and the test blocks, before their start. Deleting sends the guest nothing. Then check the day views: no test booking is left.
+
+| Test bookings and blocks deleted | Date |
+| --- | --- |
+| | |
+
+**When an email lands in spam:**
+
+1. Open the original message: does `Authentication-Results` show `spf=pass`, `dkim=pass` and `dmarc=pass`, with `header.d` and the From domain both `luegiseesauna.ch`? If not, the record that fails is the cause: check it with the block in step 3 and in the Manager.
+2. All three pass: the cause is the content or the young domain. Compare with the provider's own help on junk mail; do not change the wording of the emails without the operators (it is the product's copy).
+3. Fix the cause, then repeat the test **for that provider** until the email reaches the inbox. Moving it out of spam by hand fixes nothing for the guests.
+4. If it stays in spam, write the provider, the date and the remaining risk under "Known".
+
 ## DNS
 
-At Infomaniak, `A` records of `luegiseesauna.ch`, `www` and `buchen` on the VPS address. **No `AAAA` record** on any of the three. Let's Encrypt prefers IPv6, so a wrong or old `AAAA` makes the certificate fail. And without IPv6 on the compose network, Docker's proxy may hand Caddy one and the same address for all IPv6 visitors, who would then share one sign-in limit. Only add `AAAA` later, together with server check 10 over IPv6. The mail records stay untouched.
+At Infomaniak, `A` records of `luegiseesauna.ch`, `www` and `buchen` on the VPS address. **No `AAAA` record** on any of the three. Let's Encrypt prefers IPv6, so a wrong or old `AAAA` makes the certificate fail. And without IPv6 on the compose network, Docker's proxy may hand Caddy one and the same address for all IPv6 visitors, who would then share one sign-in limit. Only add `AAAA` later, together with server check 10 over IPv6. The mail records (`MX`, SPF, DKIM, DMARC) are set under "Mail"; this block neither checks nor changes them.
 
 ```bash
 for n in luegiseesauna.ch www.luegiseesauna.ch buchen.luegiseesauna.ch; do
@@ -124,7 +243,7 @@ cd /opt/sauna-booking && sudoedit .env
 ```
 
 - `GUEST_KEY_SECRET`: run `openssl rand -hex 32` **once**, put the value into `.env` and into the operators' password manager the same day, and never make a new one (AD-22).
-- The SMTP values come from Story 5.2, also kept in the password manager.
+- The five mail values: "Mail", step 2. `SMTP_PASS` is also kept in the password manager.
 - `ACME_EMAIL` must be set: with an empty value Caddy rejects its Caddyfile and the website would be down. Compose therefore refuses to run when it is missing or empty.
 - **Put every value in single quotes**: `SMTP_PASS='pa$$w#1 x'`. Compose then takes it as it is, with `$`, `#`, spaces and backslashes. Only a single quote inside the value needs a backslash: `\'`.
 - **A value that ends in a backslash** cannot be in single quotes (`\'` would not close them), and Compose then refuses the whole file. Better make a new password. If it has to stay, use double quotes and write `\` as `\\`, `"` as `\"` and `$` as `\$`: the value `ab$c\` becomes `"ab\$c\\"`.
@@ -374,7 +493,9 @@ The copy is no backup; backups are Story 5.3.
 
 `npm run deploy:check` on the dev machine (Docker running) builds the image from the committed state for linux/arm64 and linux/amd64 and runs the compose file behind a test Caddy with its own certificate authority: no published port, no real certificate, secrets made for the run, everything of its own removed afterwards. It also runs the copy, restore and remove blocks of these notes on its own volume. `-- --static` needs no daemon, `-- --native` skips the other platform. `npm run test:browser` covers a stop while a mail hangs.
 
-It cannot check: real DNS and certificates, the firewall, the build under 2 GB, a reboot, real client addresses (IPv6 included), real mail, the password prompt at a terminal, Compose 5.7.0, and the `git`, `apt`, `swap` and `.env` commands of these notes.
+It runs `npm run mail:test` in the container against an SMTP host where nothing listens: it must load, report `transient` with exit 1, write no outbox row and print no secret.
+
+It cannot check: real DNS and certificates, the firewall, the build under 2 GB, a reboot, real client addresses (IPv6 included), real mail (SPF, DKIM, DMARC, delivery: "Mail", steps 3 to 5), the password prompt at a terminal, Compose 5.7.0, and the `git`, `apt`, `swap` and `.env` commands of these notes.
 
 ### Memory limit
 
