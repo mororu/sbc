@@ -2,7 +2,7 @@
 title: 'Story 5.2: Emails reach mailboxes from luegiseesauna.ch'
 type: 'feature'
 created: '2026-12-04'
-status: 'draft'
+status: 'in-progress'
 baseline_commit: '84d53ebf502f1e4c20192eb6d1d390c2695aeb45'
 review_loop_iteration: 0
 context:
