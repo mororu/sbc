@@ -89,6 +89,9 @@ export function createMailer(env: Env, options: { sinkDir?: string } = {}): Mail
 			secure: false,
 			requireTLS: true,
 			auth: { user: smtp.user, pass: smtp.pass },
+			// Log in even when the server offers no AUTH: without it nodemailer would send unauthenticated,
+			// and every guest would be refused at RCPT TO (relay denied) instead of a transient AUTH failure.
+			forceAuth: true,
 			connectionTimeout: 30_000,
 			greetingTimeout: 30_000,
 			socketTimeout: 60_000

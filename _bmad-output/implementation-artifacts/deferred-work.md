@@ -135,3 +135,12 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-1-vps-caddy-https.md`
   summary: Decide whether Caddy's error log may name client address and URL of each request while the app is away (update, crash).
   evidence: Story 5.1, seen in `npm run deploy:check`; `log default { exclude http.log.error }` stopped it in a throwaway Caddy, but the Caddyfile belongs to the website (Ask First). Story 5.1 wants no client addresses or URLs per request.
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-2-mail-from-luegiseesauna.md`
+  summary: A 552 at `MAIL FROM` (message too large for the declared `SIZE`) is classified transient, although it is permanent for that message: the row retries until the booking's start and then expires.
+  evidence: Story 5.2 review; `classifySendError` refuses only at `RCPT TO` and `DATA`. Our emails are small, so it is unlikely.
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-2-mail-from-luegiseesauna.md`
+  summary: A 5xx error without a `command` is classified transient; nodemailer always sets one for SMTP replies today, but a future version or another transport might not.
+  evidence: Story 5.2 review; the `SMTP 5xx without a step` row of the `classifySendError` table in `src/lib/server/mail/mail.test.ts`.
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-2-mail-from-luegiseesauna.md`
+  summary: The lint-boundary test `src/eslint-boundaries.test.ts > blocks domain → db by alias` failed once under full-suite load and passed on four reruns; likely the first ESLint load hitting the test timeout.
+  evidence: Story 5.2 review (coordinator's run). A longer timeout for that file, or warming ESLint once in `beforeAll`, would settle it.

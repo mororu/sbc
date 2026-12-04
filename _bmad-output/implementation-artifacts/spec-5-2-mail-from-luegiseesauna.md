@@ -66,6 +66,8 @@ context:
 
 ## Spec Change Log
 
+- 2026-12-04, review (iteration 1): no change to the frozen intent. Findings fixed in "Fix the review findings of story 5.2": `forceAuth` so a server without `AUTH` fails at the login (transient) instead of refusing every guest at `RCPT TO`; `mail:test` sends to the trimmed address, reports a mailer that cannot be created or a send that throws as transient without a stack, has a default branch and no longer overwrites an earlier sink file; deploy check skips empty private values and names a timed-out `mail:test`; the fake server undoes dot-stuffing and `closedPort` checks for ECONNREFUSED; deploy notes state the limit of `refused` (a server that reports a sender, quota or spam problem only at `RCPT TO` or after `DATA`; unverified for Infomaniak), the real reach of the retries, `EDNS` and TLS rows, `dmarc=pass` as the criterion, and a DKIM check for `p=`. Matrix row "Server down, TLS fails": nodemailer 10.4.0 reports both as `ESOCKET` (a wrong host as `EDNS`), not `ETLS`; the outcome is transient as specified. Deferred: 552 at `MAIL FROM`, 5xx without a `command`, a flaky lint-boundary test (deferred-work.md).
+
 ## Design Notes
 
 **Why by step:** before `RCPT TO` the server says nothing about the guest. A 535 there means our login is wrong; refusing the mail for good would lose every confirmation and keybox email of an outage.

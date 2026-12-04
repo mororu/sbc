@@ -75,13 +75,14 @@ Check from outside, after the zone has been saved (it may take a while to show).
 SELECTOR=SELECTOR
 for r in 1.1.1.1 9.9.9.9; do
   echo "@$r SPF:   $(dig +short TXT luegiseesauna.ch "@$r" | grep -i 'v=spf1')"
-  echo "@$r DKIM:  $(dig +short TXT "$SELECTOR._domainkey.luegiseesauna.ch" "@$r" | grep -o 'v=DKIM1.\{0,40\}')"
+  dkim=$(dig +short TXT "$SELECTOR._domainkey.luegiseesauna.ch" "@$r" | tr -d '" \n')
+  echo "@$r DKIM:  $(echo "$dkim" | grep -o 'v=DKIM1') key $(echo "$dkim" | grep -o 'p=[A-Za-z0-9+/=]*' | cut -c1-20)"
   echo "@$r DMARC: $(dig +short TXT _dmarc.luegiseesauna.ch "@$r")"
   echo "@$r MX:    $(dig +short MX luegiseesauna.ch "@$r" | tr '\n' ' ')"
 done
 ```
 
-Expected on both resolvers: one SPF line as above; a DKIM line that starts with `v=DKIM1` (cut after 40 more characters; the key `p=…` follows); one DMARC line with `v=DMARC1` and the chosen policy; the `MX` the Manager shows for the Mail Service.
+Expected on both resolvers: one SPF line as above; a DKIM line with `v=DKIM1` and a key `p=…` with characters after the `=` (cut after 20; a bare `p=` means the key was revoked, nothing at all means no key is published); one DMARC line with `v=DMARC1` and the chosen policy; the `MX` the Manager shows for the Mail Service.
 
 | What | Seen | Date |
 | --- | --- | --- |
@@ -103,17 +104,21 @@ It sends one email in German and English with the app's settings, writes no book
 | `accepted smtp 250` | Infomaniak took it (exit 0) | look in the inbox, then the headers below |
 | `transient smtp 535` or `transient EAUTH` | the login was refused | `SMTP_USER`, `SMTP_PASS` |
 | `transient smtp` with another 5xx, e.g. 553 | the sender (or the TLS start) was refused before any recipient | `MAIL_FROM` must be the mailbox's own address |
-| `transient ESOCKET`, `ECONNECTION`, `ETIMEDOUT` | no connection, or the TLS start failed | `SMTP_HOST`, `SMTP_PORT`, outgoing port 587 from the VPS |
+| `transient EDNS` | the host name does not resolve | `SMTP_HOST` |
+| `transient ESOCKET`, `ECONNECTION`, `ETIMEDOUT` | no connection | `SMTP_HOST`, `SMTP_PORT`, outgoing port 587 from the VPS |
+| `transient ETLS` or `ESOCKET`, right after connecting | the TLS start failed (nodemailer reports a broken handshake as `ESOCKET`) | `SMTP_HOST` must be the server whose certificate it is; `SMTP_PORT` 587 |
 | `transient smtp 4xx` | the server asks to try later | again in a few minutes |
-| `refused smtp 5xx` | the server refused this address or this message | another address; if every address is refused, the content |
+| `refused smtp 5xx` | the server refused this address or this message, **or** see below | to your own address: first `MAIL_FROM`, the mailbox and its login; then another address |
 
-In the received email, open the original message (Gmail: "Show original") and find `Authentication-Results`. It must show `spf=pass`, `dkim=pass` with `header.d=luegiseesauna.ch` (the From domain: aligned) and `dmarc=pass`. Copy that line into the table without addresses.
+**A limit of `refused`.** The app calls a send `refused` when the server rejects it at `RCPT TO` or after `DATA`. Some servers report a wrong sender, a full quota or a block of outgoing spam only there, not at login or `MAIL FROM`; then `mail:test` and the app say `refused` although the guest's address is fine, and the app does not retry. Whether Infomaniak does this is **not verified**. So when `mail:test` to your own address says `refused`, check `MAIL_FROM`, the mailbox (not full, not blocked in the Manager) and its login first.
+
+In the received email, open the original message (Gmail: "Show original") and find `Authentication-Results`. What counts is `dmarc=pass`: it needs SPF or DKIM to pass **for** `luegiseesauna.ch`, the From domain. Also note `spf=pass` and `dkim=pass` with `header.d=luegiseesauna.ch` (some providers write `header.i=@luegiseesauna.ch`). Copy that line into the table without addresses.
 
 | Test email | Date | Result (`Authentication-Results`, inbox or spam) |
 | --- | --- | --- |
 | Gmail | | |
 
-While a setting is wrong, the app's own emails wait and retry, they are not lost: the rows are `transient_failure`, the admin home says after 15 minutes that no mail goes out, and a keybox email that is overdue puts the booking on the call list. Fix `.env`, recreate the app (step 2) and the next retry (at most 15 minutes later) sends.
+While the login, the sender (refused at `MAIL FROM`) or the connection is wrong, the app's own emails are retried until the booking's start, then they expire: the rows are `transient_failure`, the admin home says after 15 minutes that no mail goes out, and a keybox email that is overdue puts the booking on the call list. Fix `.env`, recreate the app (step 2) and the next retry (at most 15 minutes later) sends. A problem the server reports only at `RCPT TO` or after `DATA` is `refused` and not retried (above).
 
 **5. Delivery tests.** With addresses of your own at each provider, one booking in German and one in English. The keybox email carries the **real** keybox code, so only your own mailboxes. For each booking:
 

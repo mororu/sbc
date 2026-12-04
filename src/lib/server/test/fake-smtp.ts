@@ -1,7 +1,7 @@
 // Test only (Story 5.2): a fake SMTP server on 127.0.0.1 that answers each step as told, so the
 // transport's classification runs against real nodemailer over a real socket. No TLS: a test either
 // lets the transport skip STARTTLS (`withoutStartTls`) or checks that STARTTLS fails.
-import { createServer, type Socket } from 'node:net';
+import { connect, createServer, type Socket } from 'node:net';
 import nodemailer from 'nodemailer';
 import { vi } from 'vitest';
 
@@ -23,12 +23,19 @@ export type FakeSmtp = {
 	replies: FakeSmtpReplies;
 	/** Every command received, in order; the AUTH line without its credentials. */
 	commands: string[];
-	/** Every message received in full. */
+	/** Every message received in full, as the client meant it (dot-stuffing undone). */
 	messages: string[];
 	close(): Promise<void>;
 };
 
-export async function startFakeSmtp(replies: FakeSmtpReplies = {}, options: { pipelining?: boolean } = {}): Promise<FakeSmtp> {
+export type FakeSmtpOptions = {
+	pipelining?: boolean;
+	/** False: EHLO offers no AUTH, AUTH is answered 503, and RCPT TO is refused as relaying (554). */
+	auth?: boolean;
+};
+
+export async function startFakeSmtp(replies: FakeSmtpReplies = {}, options: FakeSmtpOptions = {}): Promise<FakeSmtp> {
+	const offersAuth = options.auth !== false;
 	const sockets = new Set<Socket>();
 	const fake: Omit<FakeSmtp, 'port' | 'close'> = { replies, commands: [], messages: [] };
 
@@ -49,7 +56,8 @@ export async function startFakeSmtp(replies: FakeSmtpReplies = {}, options: { pi
 		const onLine = (line: string) => {
 			if (inData) {
 				if (line !== '.') {
-					message.push(line);
+					// Undo the client's dot-stuffing (RFC 5321 4.5.2): a line that starts with a dot was sent with two.
+					message.push(line.startsWith('.') ? line.slice(1) : line);
 					return;
 				}
 				inData = false;
@@ -61,7 +69,7 @@ export async function startFakeSmtp(replies: FakeSmtpReplies = {}, options: { pi
 			fake.commands.push(verb === 'AUTH' ? line.split(' ').slice(0, 2).join(' ') : line);
 			switch (verb) {
 				case 'EHLO':
-					return say(['250-fake.invalid', '250-AUTH PLAIN', ...(options.pipelining ? ['250-PIPELINING'] : []), '250 8BITMIME'].join('\r\n'));
+					return say(['250-fake.invalid', ...(offersAuth ? ['250-AUTH PLAIN'] : []), ...(options.pipelining ? ['250-PIPELINING'] : []), '250 8BITMIME'].join('\r\n'));
 				case 'STARTTLS': {
 					const reply = fake.replies.starttls ?? '454 4.7.0 TLS not available';
 					if (reply !== 'garbage') return say(reply);
@@ -69,6 +77,7 @@ export async function startFakeSmtp(replies: FakeSmtpReplies = {}, options: { pi
 					return say('220 2.0.0 Ready to start TLS');
 				}
 				case 'AUTH':
+					if (!offersAuth) return say('503 5.5.1 Error: authentication not enabled');
 					return say(fake.replies.auth ?? '235 2.7.0 Authentication successful');
 				case 'MAIL': {
 					const reply = fake.replies.mailFrom ?? '250 2.1.0 Ok';
@@ -77,7 +86,7 @@ export async function startFakeSmtp(replies: FakeSmtpReplies = {}, options: { pi
 					return say(reply);
 				}
 				case 'RCPT': {
-					const reply = fake.replies.rcptTo ?? '250 2.1.5 Ok';
+					const reply = fake.replies.rcptTo ?? (offersAuth ? '250 2.1.5 Ok' : '554 5.7.1 Relay access denied');
 					if (reply.startsWith('2')) recipients++;
 					return say(reply);
 				}
@@ -131,13 +140,30 @@ export async function startFakeSmtp(replies: FakeSmtpReplies = {}, options: { pi
 	};
 }
 
-/** A port on 127.0.0.1 that nothing listens on (it was free a moment ago). */
+/** Whether a connection to the port on 127.0.0.1 is refused right now. */
+const refuses = (port: number) =>
+	new Promise<boolean>((resolve) => {
+		const socket = connect(port, '127.0.0.1');
+		socket.once('connect', () => {
+			socket.destroy();
+			resolve(false);
+		});
+		socket.once('error', (error: NodeJS.ErrnoException) => resolve(error.code === 'ECONNREFUSED'));
+	});
+
+/**
+ * A port on 127.0.0.1 that nothing listens on: one that was free a moment ago and refuses a
+ * connection now (checked, since another process could take it in between).
+ */
 export async function closedPort(): Promise<number> {
-	const server = createServer();
-	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-	const { port } = server.address() as { port: number };
-	await new Promise<void>((resolve) => server.close(() => resolve()));
-	return port;
+	for (let tries = 0; tries < 10; tries++) {
+		const server = createServer();
+		await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+		const { port } = server.address() as { port: number };
+		await new Promise<void>((resolve) => server.close(() => resolve()));
+		if (await refuses(port)) return port;
+	}
+	throw new Error('no closed port found on 127.0.0.1');
 }
 
 /**

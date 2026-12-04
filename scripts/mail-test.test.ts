@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Env } from '#lib/server/env.ts';
 import { createDb, openDatabase } from '#lib/server/db/index.ts';
 import { applyMigrations } from '#lib/server/db/migrate.ts';
-import { renderTestEmail } from '#lib/server/mail/index.ts';
+import { renderTestEmail, type SendResult } from '#lib/server/mail/index.ts';
 import { closedPort, startFakeSmtp, withoutStartTls, type FakeSmtp } from '#lib/server/test/fake-smtp.ts';
 import { mailTest, USAGE } from './mail-test-run.ts';
 
@@ -113,6 +113,13 @@ describe('mail:test over SMTP', () => {
 		expect(result).toMatchObject({ status: 1, stdout: 'transient ESOCKET\n' });
 	});
 
+	it('sends to the address as checked: trimmed', async () => {
+		const to: string[] = [];
+		const mailer = { send: async (message: { to: string }) => (to.push(message.to), { outcome: 'accepted', smtpCode: 250, reason: null }) as SendResult };
+		expect(await mailTest([`  ${ADDRESS} `], { env: smtpEnv(server!.port), now: NOW, mailer })).toMatchObject({ status: 0 });
+		expect(to).toEqual([ADDRESS]);
+	});
+
 	it.each([
 		['no address', []],
 		['two addresses', [ADDRESS, 'second@example.ch']],
@@ -122,6 +129,30 @@ describe('mail:test over SMTP', () => {
 		expect(result.status).toBe(1);
 		expect(result.stderr).toContain(USAGE);
 		expect(server!.commands).toEqual([]);
+	});
+});
+
+describe('mail:test when the transport fails unexpectedly', () => {
+	const INSTALLATION = /^The server could not be reached, the TLS start failed, or the login or the sender was refused: check SMTP_HOST/;
+
+	it('reports a mailer that cannot be created (SMTP_CONFIG) as transient, exit 1', async () => {
+		const result = await mailTest([ADDRESS], { env: { ...smtpEnv(1), smtp: null }, now: NOW });
+		expect(result).toMatchObject({ status: 1, stdout: 'transient SMTP_CONFIG\n' });
+		expect(result.stderr).toMatch(INSTALLATION);
+	});
+
+	it('reports a send that throws as transient, exit 1, without a stack trace', async () => {
+		const mailer = { send: async () => Promise.reject(new Error(`boom for ${ADDRESS}`)) };
+		const result = await mailTest([ADDRESS], { env: smtpEnv(1), now: NOW, mailer });
+		expect(result).toMatchObject({ status: 1, stdout: 'transient error\n' });
+		expect(result.stderr).toMatch(INSTALLATION);
+		expect(printed(result)).not.toMatch(/boom|\n\s+at /);
+	});
+
+	it('reports an unexpected outcome with exit 1', async () => {
+		const mailer = { send: async () => ({ outcome: 'bounced', smtpCode: null, reason: null }) as unknown as SendResult };
+		const result = await mailTest([ADDRESS], { env: smtpEnv(1), now: NOW, mailer });
+		expect(result).toMatchObject({ status: 1, stdout: 'unknown\n' });
 	});
 });
 
@@ -158,8 +189,12 @@ describe('mail:test as a command', { timeout: 20_000 }, () => {
 		expect(result).toMatchObject({ status: 0, stdout: 'accepted\n' });
 		expect(result.stderr).toContain('local mail sink');
 		expect(server.commands).toEqual([]);
-		expect(readdirSync(join(dir, 'mail-sink'))).toEqual(['0-mail-test-1.eml']);
-		expect(readFileSync(join(dir, 'mail-sink', '0-mail-test-1.eml'), 'utf8')).toMatch(/^To: operator@example\.ch$/m);
+		const [file] = readdirSync(join(dir, 'mail-sink'));
+		expect(file).toMatch(/^0-mail-test-\d{8}T\d{6}Z-[0-9a-f]{6}-1\.eml$/);
+		expect(readFileSync(join(dir, 'mail-sink', file), 'utf8')).toMatch(/^To: operator@example\.ch$/m);
+		// A second test email keeps the first.
+		expect((await cli([ADDRESS], { NODE_ENV: 'development', ...cwdEnv() })).status).toBe(0);
+		expect(readdirSync(join(dir, 'mail-sink'))).toHaveLength(2);
 		expect(counts()).toEqual({ outbox: 0, booking: 0 });
 		expectNoSecret(printed(result));
 	});

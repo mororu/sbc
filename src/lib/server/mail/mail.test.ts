@@ -692,7 +692,8 @@ describe('the SMTP transport', () => {
 			auth: { user: 'u', pass: 'p' },
 			connectionTimeout: 30_000,
 			greetingTimeout: 30_000,
-			socketTimeout: 60_000
+			socketTimeout: 60_000,
+			forceAuth: true
 		});
 	});
 
@@ -813,6 +814,21 @@ describe('the SMTP transport against a fake server: classified by the step (Stor
 		it('refuses a message rejected with 554 at the DATA command', async () => {
 			server.replies.data = '554 5.5.1 Error: no valid recipients';
 			expect(await send()).toEqual(refused(554));
+		});
+	});
+
+	describe('a server that offers no AUTH', () => {
+		beforeEach(async () => {
+			withoutStartTls();
+			server = await startFakeSmtp({}, { auth: false });
+		});
+
+		it('still tries to log in and keeps the failure transient, never sending unauthenticated', async () => {
+			const result = await send();
+			expect(result).toEqual(transient(503));
+			expect(steps().slice(0, 2)).toEqual(['EHLO', 'AUTH']);
+			expect(steps()).not.toContain('MAIL');
+			expect(server.messages).toEqual([]);
 		});
 	});
 
