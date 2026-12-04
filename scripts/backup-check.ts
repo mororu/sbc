@@ -305,6 +305,9 @@ async function secretsCopy(): Promise<void> {
 	let files = await remoteFiles();
 	const secretObjects = () => [...files.keys()].filter((f) => /^secrets\/env-\d{8}T\d{6}Z\.age$/.test(f));
 	check(row, 'first run: an encrypted copy is uploaded', first.code === 0 && oneLine(first, /secrets: ok: secrets\/env-/) && secretObjects().length === 1, first.out.trim());
+	const scan = await host(`cd /remote/bucket && for f in secrets/*; do head -c 21 "$f"; echo; done; grep -rlF -e ${SECRETS.map((v) => `'${v.replaceAll("'", "'\\''")}'`).join(' -e ')} . || true`);
+	const scanned = scan.stdout.trim().split('\n');
+	check(row, 'the copy is age-encrypted; no secret of .env on the remote in plain text', scan.code === 0 && scanned.length === 1 && scanned[0] === 'age-encryption.org/v1', scanned.join(' | '));
 	const again = await secrets();
 	files = await remoteFiles();
 	check(row, 'unchanged .env: nothing uploaded', again.code === 0 && oneLine(again, /unchanged since the last upload/) && secretObjects().length === 1, again.out.trim());
