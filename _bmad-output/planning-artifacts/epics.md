@@ -2288,6 +2288,8 @@ So that a dead VPS or a bad mistake never loses a guest's booking or the secret 
 
 **Covers:** NFR-6, FR-24, FR-28, AD-18, AD-22, AD-25, Additional Requirements (Backups and secrets)
 
+**Settled in implementation (spec 5.3):** `age` with a public key (the private key only in the password manager, so the server cannot read its backups) instead of a passphrase; `rclone`; remote retention **30 days**, the period in the privacy statement; restore steps and the comparison (`npm run backup:summary`) in `deploy/README.md`, "Backup and restore".
+
 ### Story 5.4: The server is ready for quiet months
 
 As an operator,

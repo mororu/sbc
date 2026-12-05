@@ -30,6 +30,9 @@ npm run dev
 | `npm run deploy:check` | Builds the production image and runs the compose file behind a test Caddy (needs Docker; see [`deploy/README.md`](deploy/README.md)); not part of `npm test` |
 | `npm run set-admin-password` | Sets the shared admin password from stdin (`-- --reset` replaces it and signs out every admin) |
 | `npm run mail:test -- <address>` | Sends one test email in German and English through the app's transport (the local sink outside production) and prints the outcome; see "Mail from luegiseesauna.ch" |
+| `npm run backup:db` | An online copy of `DATABASE_PATH` into `backups/` next to it, checked with `PRAGMA integrity_check`; prints its path and sha256, and removes the copies of earlier runs. Run by `scripts/backup.sh` in the container as `node scripts/backup-db.ts` (Story 5.3) |
+| `npm run backup:summary` | Rows and digests of the tables a restore must bring back; with `-- --guest-key`, also the guest key of the one email on stdin; for the restore test |
+| `npm run backup:check` | Runs the nightly backup, its failures and the restore in Docker against an rclone `local` remote (needs Docker; see [`deploy/README.md`](deploy/README.md), "Backup and restore"); not part of `npm test` |
 
 ## Browser tests
 
@@ -42,7 +45,7 @@ npm run dev
 
 ## Deployment
 
-`Dockerfile`, `docker-compose.yml` and `.env.production.example` run the app behind Caddy on the VPS; [`deploy/README.md`](deploy/README.md) has the steps, the secrets, the rollback and the checks on the server.
+`Dockerfile`, `docker-compose.yml` and `.env.production.example` run the app behind Caddy on the VPS; [`deploy/README.md`](deploy/README.md) has the steps, the secrets, the rollback, the backups and the checks on the server.
 
 ## Layers
 
@@ -265,13 +268,13 @@ Each slot has two messages in `messages/de.json` and `messages/en.json`: `{slot}
 | Page | Slots, in order |
 | --- | --- |
 | `/info` | `info_location`, `info_heating` (hot vs cold start, lighting the fire), `info_keybox`, `info_cancelling` (by email to the admins), `info_contact` |
-| `/privacy` | `privacy_operator`, `privacy_contact`, `privacy_purposes` (name, email, mobile), `privacy_retention`, `privacy_backups` (period from Story 5.3), `privacy_tracking` |
+| `/privacy` | `privacy_operator`, `privacy_contact`, `privacy_purposes` (name, email, mobile), `privacy_retention`, `privacy_backups` (30 days, Story 5.3), `privacy_tracking` |
 | `/imprint` | `imprint_operator`, `imprint_address`, `imprint_contact`, `imprint_responsible` |
 
 ### For the operators: filling a slot
 
 - **Every text that starts with `[PLATZHALTER]` is a placeholder** and must be replaced before launch. Any other bracketed gap (`[Frist]`, `[period]`) is also still open.
-- **The drafted facts after the marker must be checked before you remove it:** the cookies (only the language cookie for guests; the theme stays in the browser; the booking form's contact details stay in session storage until the booking succeeds), the retention (deletion 30 days after the season ends), the keybox timing (code by email 24 hours before the start), the backups (nightly, in Switzerland; the period comes from Story 5.3) and the field purposes. Keep only what is true.
+- **The drafted facts after the marker must be checked before you remove it:** the cookies (only the language cookie for guests; the theme stays in the browser; the booking form's contact details stay in session storage until the booking succeeds), the retention (deletion 30 days after the season ends), the keybox timing (code by email 24 hours before the start), the backups (nightly, in Switzerland; deleted after 30 days, Story 5.3) and the field purposes. Keep only what is true.
 - To fill a slot, edit its `_body` value (and, if needed, its `_heading`) in `messages/de.json` and `messages/en.json` and delete the marker. Nothing else changes: no code, no test. There is no CMS and no admin editing for these texts.
 - **No English yet?** Set the English `_body` to `""`. English mode then shows the German text, marked `lang="de"` so screen readers pronounce it as German. German is never empty, and headings are never empty in either language.
 - `npm test` fails if a slot lacks a DE or EN entry, if a German entry or an English heading is empty, if `PLATZHALTER` appears anywhere but as the exact `[PLATZHALTER] ` prefix, or if a heading or text is a placeholder in one language but not in the other. So remove the marker in both languages at once (or set the English body to `""`).
@@ -532,7 +535,7 @@ On every tick, after the analytics snapshot, the worker runs `purgeContacts` (`s
 - **Catch-up**: overdue bookings are purged on the first tick after downtime; purged ones are skipped. The purge runs even when the snapshot failed. The log holds the count only (`[worker] purge bookings=3`), an error its code.
 - **Reply reminders** of purged deleted bookings disappear, because they need an email.
 - **Admin views**: an erased (NULL) name, email or mobile shows `admin_contact_erased` in the day rows, the table and the detail, without a link. A blank value keeps "(ohne Name)" or "–".
-- **Really gone**: the connection sets `secure_delete`, and a purge that changed rows truncates the WAL, so the erased values leave the database files too. Older backups still hold them until they expire (Story 5.3).
+- **Really gone**: the connection sets `secure_delete`, and a purge that changed rows truncates the WAL, so the erased values leave the database files too. Older backups still hold them until they expire: remote copies are deleted 30 days after they were made (Story 5.3, deploy notes "Backup and restore").
 - **`DEV_NOW`** drives the jobs as well: a date past the purge erases the contact data in your dev database for good.
 
 ## Scaffold decisions
