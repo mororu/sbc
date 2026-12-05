@@ -1,9 +1,17 @@
 // Keeps the layer rules in eslint.config.js honest (AD-1, AD-2): each row lints a snippet as if it
 // lived at `file` and checks whether a boundary rule fires.
 import { ESLint } from 'eslint';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 const eslint = new ESLint({ cwd: process.cwd() });
+
+/**
+ * The first lint loads the config and every plugin, which takes several seconds when the machine is busy
+ * (the whole suite in parallel, Docker builds beside it); it once ran past the default 5 s test timeout.
+ * So it happens once in `beforeAll`, with time to spare, and each row gets more than 5 s as well.
+ */
+const LOAD_TIMEOUT_MS = 120_000;
+const ROW_TIMEOUT_MS = 30_000;
 
 const BOUNDARY_RULES = new Set(['no-restricted-imports', 'no-restricted-syntax']);
 
@@ -77,7 +85,11 @@ const allowed: [string, string, string][] = [
 	['env.ts process.env', 'src/lib/server/env.ts', 'export const v = process.env.X;']
 ];
 
-describe('layer boundaries', () => {
+describe('layer boundaries', { timeout: ROW_TIMEOUT_MS }, () => {
+	beforeAll(async () => {
+		await eslint.lintText('export {};', { filePath: 'src/lib/domain/warm-up.ts' });
+	}, LOAD_TIMEOUT_MS);
+
 	it.each(blocked)('blocks %s', async (_label, file, code) => {
 		expect(await boundaryErrors(file, code)).not.toEqual([]);
 	});

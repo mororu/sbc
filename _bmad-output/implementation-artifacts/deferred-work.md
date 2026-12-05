@@ -144,3 +144,4 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-2-mail-from-luegiseesauna.md`
   summary: The lint-boundary test `src/eslint-boundaries.test.ts > blocks domain → db by alias` failed once under full-suite load and passed on four reruns; likely the first ESLint load hitting the test timeout.
   evidence: Story 5.2 review (coordinator's run). A longer timeout for that file, or warming ESLint once in `beforeAll`, would settle it.
+  resolved: Story 5.4 review, 2026-12-04. The file loads ESLint once in `beforeAll` (120 s) and gives each row 30 s; it failed again under full-suite load with parallel Docker builds before the change.
