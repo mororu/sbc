@@ -2,7 +2,7 @@
 title: 'Story 5.3: Nightly backups go to Swiss Backup with a tested restore'
 type: 'feature'
 created: '2026-12-04'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: 'a5d7f58f74f2dad8f92c4a7a73bf03871561e5dc'
 review_loop_iteration: 0
 context:
@@ -72,6 +72,8 @@ context:
 
 ## Spec Change Log
 
+- 2026-12-05, review 1 (no blocker; 16 patches, frozen block unchanged): no plain copy outlives its night in the container (`backup:db` removes earlier copies and partials first, and the copy when anything fails after its rename) and the switch out of WAL mode is verified; an upload of the wrong size is deleted again and fails the night; a failing retention or `incoming/` clean-up only warns, and `incoming/` loses only objects older than a day; retention skips with a warning on a clock that is off, a copy from the future or a copy less than half the one before, and the restore block takes the newest copy not in the future; the secrets copy is uploaded whenever the remote has none; `backup:summary` reads stdin only with `--guest-key`, one line; `backup:check` runs the restore test's steps 3 to 6 from marked blocks, kills a run during the container copy and scans for a dummy rclone secret; the deploy notes add cron, a seven-night weekly look, a portable prompt run in bash, a real restore for a lost VPS (key pair kept), the rollback warning and the cases in which a copy stays longer than 30 days. `backup.sh` calls `node scripts/backup-db.ts` directly.
+
 ## Design Notes
 
 **Why age with a public key:** the server only ever encrypts. A thief of the VPS gets no readable backup, and the private key that decrypts sits in the password manager with the other secrets.
@@ -81,3 +83,29 @@ context:
 ## Verification
 
 - All seven commands above.
+
+## Suggested Review Order
+
+**Copy and encryption**
+
+- Entry point: online copy, integrity check, no plain copy left.
+  [`backup-db-run.ts:45`](../../scripts/backup-db-run.ts#L45)
+
+- Host job: copy out, encrypt to the public key, upload, retention.
+  [`backup.sh:44`](../../scripts/backup.sh#L44)
+
+- Upload under a temporary name, rename when complete, size check.
+  [`backup-lib.sh:97`](../../scripts/backup-lib.sh#L97)
+
+**Retention and guards**
+
+- Deletes old copies only after tonight, with clock, future and size guards.
+  [`backup.sh:62`](../../scripts/backup.sh#L62)
+
+**Restore**
+
+- Steps the operator follows; the check runs the marked blocks.
+  [`README.md:494`](../../deploy/README.md#L494)
+
+- The whole matrix in Docker against a local remote.
+  [`backup-check.ts:1`](../../scripts/backup-check.ts#L1)
