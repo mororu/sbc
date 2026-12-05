@@ -2,7 +2,7 @@
 title: 'Story 5.5: Launch readiness check'
 type: 'feature'
 created: '2026-12-04'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: 'a5d7f58f74f2dad8f92c4a7a73bf03871561e5dc'
 review_loop_iteration: 0
 context:
@@ -81,3 +81,32 @@ context:
 ## Verification
 
 - `npm test`, `npm run check`, `npm run lint`, `npm run build`, `npm run test:browser`, `npm run deploy:check`.
+
+## Suggested Review Order
+
+**Readiness**
+
+- Entry point: the pure list of open points, never a value.
+  [`readiness.ts:68`](../../src/lib/domain/readiness.ts#L68)
+
+- Loads settings, texts and env gaps for the CLI and the admin home.
+  [`readiness.ts:18`](../../src/lib/server/readiness.ts#L18)
+
+- The CLI: one line per item, exit 1, or ready.
+  [`readiness-run.ts:1`](../../scripts/readiness-run.ts#L1)
+
+- Saving hours or a season confirms it.
+  [`change-settings.ts:117`](../../src/lib/server/commands/change-settings.ts#L117)
+
+**Failing jobs (D3)**
+
+- Failing from 15 minutes.
+  [`job-health.ts:10`](../../src/lib/domain/job-health.ts#L10)
+
+- Each job outcome written in its own transaction, the first failure kept.
+  [`job-health.ts:1`](../../src/lib/server/commands/job-health.ts#L1)
+
+**Operator**
+
+- Opening to guests: browser tests and readiness, dated.
+  [`README.md:330`](../../deploy/README.md#L330)

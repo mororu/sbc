@@ -80,7 +80,7 @@ development_status:
   5-2-emails-reach-mailboxes-from-luegiseesauna-ch: review
   5-3-nightly-backups-go-to-swiss-backup-with-a-tested-restore: review
   5-4-the-server-is-ready-for-quiet-months: review
-  5-5-launch-readiness-check: in-progress
+  5-5-launch-readiness-check: review
   epic-5-retrospective: optional
 
   epic-6: backlog
