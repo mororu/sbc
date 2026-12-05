@@ -72,6 +72,8 @@ context:
 
 ## Spec Change Log
 
+- 2026-12-05, review 1 (no change to the frozen intent). Found: an error thrown in a hook got SvelteKit's built-in error page without CSP; the disk check could hang on `docker info` or `df`; the heartbeat drill could race a tick; late CSP reports were not flushed; small assets could be inlined as `data:`; the notes missed `--pull` for same-tag fixes, the replacement of the interim `buchen` block, cron's journal for Q5 and the rollback effect; `src/eslint-boundaries.test.ts` was flaky under load. Done: the outermost hook answers such errors with the policy from `src/lib/server/csp.ts` (shared with `kit.csp`); `docker info` and `df` run under a 20 s watchdog with stderr dropped; the drill starts right after a tick; reports are flushed; `build.assetsInlineLimit: 0`; the notes fixed; ESLint loads once in `beforeAll`. Avoids: an error page without CSP, a hung cron job, a flaky drill.
+
 ## Design Notes
 
 **Why the other headers stay in Caddy:** the website's Caddyfile sets them for both sites already; setting them in the app too would make two places, which the story forbids.
