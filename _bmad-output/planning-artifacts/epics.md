@@ -487,7 +487,7 @@ Rules: each string must exist in `messages/` in DE and EN and follow the voice r
 
 For the operators, not a message: the draft of the keybox instructions (README, "Keybox instructions: draft for the settings") says "Schlüsselkasten", the app says "Schlüsselbox" (`info_keybox_heading`, `info_keybox_body`, `admin_settings_keybox`). One word should be used in both.
 
-**Admin pages** (129 keys)
+**Admin pages** (131 keys)
 
 | Story | Key | DE | EN | Drafted | Note |
 | --- | --- | --- | --- | --- | --- |
@@ -617,6 +617,8 @@ For the operators, not a message: the draft of the keybox instructions (README, 
 | 5.5 | `admin_ready_password` | Kein Admin-Passwort gesetzt: npm run set-admin-password | No admin password set: npm run set-admin-password | DE, EN | **draft**; no link (nobody can sign in to see it; for completeness) |
 | 5.5 | `admin_ready_env_missing` | {name} fehlt in der Server-Umgebung | {name} is missing from the server env | DE, EN | **draft**; production only; `{name}` is the variable, never its value |
 | 5.5 | `admin_ready_env_dev_value` | {name} hat noch den Entwicklungswert | {name} still has the development value | DE, EN | **draft**; production only, `GUEST_KEY_SECRET` |
+| 5.5 | `admin_ready_env_invalid` | {name} ist für den Betrieb ungültig | {name} isn't valid for production | DE, EN | **draft**; production only: a `GUEST_KEY_SECRET` under 32 characters or an `SMTP_PORT` that is no port |
+| 5.5 | `admin_ready_env_not_allowed` | {name} darf im Betrieb nicht gesetzt sein | {name} must not be set in production | DE, EN | **draft**; production only, `DEV_NOW` |
 | 5.5 | `admin_job_analytics_failing` | Seit {time} klappt die Auswertung nicht: Die Zahlen der Saison haben Lücken. | The analytics snapshot has failed since {time}: the season's figures have gaps. | DE, EN | **draft**; the snapshot has failed for 15 minutes; beside the worker warning |
 | 5.5 | `admin_job_purge_failing` | Seit {time} klappt das Löschen der Gästedaten nicht: Sie bleiben länger gespeichert als versprochen. | Deleting guest data has failed since {time}: it's kept longer than we promised. | DE, EN | **draft**; the purge has failed for 15 minutes; beside the worker warning |
 
@@ -681,7 +683,7 @@ The numbers are the ones the stories cite.
 | 34 | 3.6 | Call-list reasons and the code line | `admin_call_reason_keybox_expired`, `admin_call_reason_keybox_overdue`, `admin_call_reason_warning_expired`, `admin_call_reason_warning_overdue`, `admin_call_code` |
 | 35 | 3.8 | Next season, overlap error, ended season, old-code heading | `admin_settings_season_create`, `settings_season_overlap`, `admin_settings_season_last`, `admin_settings_old_code_heading` |
 | 36 | 4.2 | Placeholder for purged contact fields | `admin_contact_erased` |
-| 37 | 5.5 | Readiness warning on admin home: heading and one line per item; a warning per failing job with its "since" time (drafted in Story 5.5, see "Drafted copy for operator review") | `admin_ready_heading`, `admin_ready_keybox_code`, `admin_ready_instructions_missing`, `admin_ready_instructions_placeholder`, `admin_ready_contact_missing`, `admin_ready_contact_placeholder`, `admin_ready_texts`, `admin_ready_season`, `admin_ready_hours`, `admin_ready_password`, `admin_ready_env_missing`, `admin_ready_env_dev_value`, `admin_job_analytics_failing`, `admin_job_purge_failing` |
+| 37 | 5.5 | Readiness warning on admin home: heading and one line per item; a warning per failing job with its "since" time (drafted in Story 5.5, see "Drafted copy for operator review") | `admin_ready_heading`, `admin_ready_keybox_code`, `admin_ready_instructions_missing`, `admin_ready_instructions_placeholder`, `admin_ready_contact_missing`, `admin_ready_contact_placeholder`, `admin_ready_texts`, `admin_ready_season`, `admin_ready_hours`, `admin_ready_password`, `admin_ready_env_missing`, `admin_ready_env_dev_value`, `admin_ready_env_invalid`, `admin_ready_env_not_allowed`, `admin_job_analytics_failing`, `admin_job_purge_failing` |
 
 **Not built yet**
 

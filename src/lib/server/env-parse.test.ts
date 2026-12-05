@@ -138,6 +138,20 @@ describe('envGaps (Story 5.5)', () => {
 		expect(JSON.stringify(gaps)).not.toContain('dev-only-');
 	});
 
+	it('flags what parseEnv refuses: a short secret, a port that is no port, DEV_NOW set; never the values', () => {
+		const source = { ...prod, GUEST_KEY_SECRET: 'short-but-real-secret', SMTP_PORT: '70000', DEV_NOW: '2027-01-12T09:00:00Z' };
+		const gaps = envGaps(source, 'production');
+		expect(gaps).toEqual([
+			{ name: 'SMTP_PORT', problem: 'invalid' },
+			{ name: 'GUEST_KEY_SECRET', problem: 'invalid' },
+			{ name: 'DEV_NOW', problem: 'not_allowed' }
+		]);
+		expect(() => parseEnv(source, 'production')).toThrow();
+		for (const value of ['short-but-real-secret', '70000', '2027-01-12']) expect(JSON.stringify(gaps)).not.toContain(value);
+		for (const port of ['0', 'abc', '587x', '65536']) expect(envGaps({ ...prod, SMTP_PORT: port }, 'production')).toEqual([{ name: 'SMTP_PORT', problem: 'invalid' }]);
+		expect(envGaps({ ...prod, SMTP_PORT: '65535', GUEST_KEY_SECRET: 'b'.repeat(32) }, 'production')).toEqual([]);
+	});
+
 	it('names every value when the production env is empty', () => {
 		expect(envGaps({}, 'production').map((g) => g.name)).toEqual(['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'MAIL_FROM', 'GUEST_KEY_SECRET']);
 	});

@@ -12,6 +12,7 @@ const FRESH: ReadinessInput = {
 	seasons: [{ startDate: '2027-01-09', endDate: '2027-04-30', confirmedAt: null }],
 	hours: { openMinute: 600, closeMinute: 1320, confirmedAt: null },
 	passwordSet: false,
+	today: '2026-12-20',
 	env: []
 };
 
@@ -24,6 +25,7 @@ const READY: ReadinessInput = {
 	seasons: [{ startDate: '2027-01-09', endDate: '2027-04-30', confirmedAt: '2026-12-20T10:00:00Z' }],
 	hours: { openMinute: 600, closeMinute: 1320, confirmedAt: '2026-12-20T10:00:00Z' },
 	passwordSet: true,
+	today: '2026-12-20',
 	env: []
 };
 
@@ -71,8 +73,17 @@ describe('readinessItems', () => {
 		expect(JSON.stringify(items)).not.toMatch(/Code\]|box|lock/);
 	});
 
-	it('blank instructions are missing; brackets across a line break are no gap', () => {
-		expect(codes({ ...READY, instructions: { de: ' \n ', en: 'a [b\nc] d' } })).toEqual(['instructions_missing:de']);
+	it('blank instructions are missing', () => {
+		expect(codes({ ...READY, instructions: { de: ' \n ', en: READY.instructions.en } })).toEqual(['instructions_missing:de']);
+	});
+
+	it.each([
+		['an empty pair', 'Open the box with [] and lock it.'],
+		['a gap split across lines', 'Open the box with [Co\nde] and lock it.'],
+		['an unclosed bracket', 'Open the box with [Code and lock it.'],
+		['a lone closing bracket', 'Open the box with Code] and lock it.']
+	])('counts %s as a placeholder', (_, en) => {
+		expect(codes({ ...READY, instructions: { de: READY.instructions.de, en } })).toEqual(['instructions_placeholder:en']);
 	});
 
 	it('contact: empty is missing, the placeholder in any case is a placeholder', () => {
@@ -96,17 +107,27 @@ describe('readinessItems', () => {
 		expect(codes({ ...READY, seasons: [] })).toEqual([]);
 	});
 
+	it('an ended seeded season is no item (it can no longer be saved); the last day still is one', () => {
+		const seed = { startDate: '2027-01-09', endDate: '2027-04-30', confirmedAt: null };
+		expect(codes({ ...READY, seasons: [seed], today: '2027-04-30' })).toEqual(['season_unconfirmed']);
+		expect(codes({ ...READY, seasons: [seed], today: '2027-05-01' })).toEqual([]);
+	});
+
 	it('Production env: one item per gap, naming the variable only', () => {
 		const items = readinessItems({
 			...READY,
 			env: [
 				{ name: 'SMTP_PASS', problem: 'missing' },
-				{ name: 'GUEST_KEY_SECRET', problem: 'dev_value' }
+				{ name: 'GUEST_KEY_SECRET', problem: 'dev_value' },
+				{ name: 'SMTP_PORT', problem: 'invalid' },
+				{ name: 'DEV_NOW', problem: 'not_allowed' }
 			]
 		});
 		expect(items).toEqual([
 			{ code: 'env_missing', target: { kind: 'env', name: 'SMTP_PASS' } },
-			{ code: 'env_dev_value', target: { kind: 'env', name: 'GUEST_KEY_SECRET' } }
+			{ code: 'env_dev_value', target: { kind: 'env', name: 'GUEST_KEY_SECRET' } },
+			{ code: 'env_invalid', target: { kind: 'env', name: 'SMTP_PORT' } },
+			{ code: 'env_not_allowed', target: { kind: 'env', name: 'DEV_NOW' } }
 		]);
 	});
 

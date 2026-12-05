@@ -3,6 +3,7 @@
 // the placeholder slots and the env gaps and passes them in.
 // An item carries a code and a target (the settings card that fixes it, the env variable, the slot
 // keys or the command), never a value: no keybox code, instruction text, address, secret or hash.
+import { compareDates, type LocalDate } from '#lib/time/index.ts';
 
 /** The seeded placeholder season (migration 0001). */
 export const SEED_SEASON = { startDate: '2027-01-09', endDate: '2027-04-30' } as const;
@@ -11,8 +12,11 @@ export const SEED_HOURS = { openMinute: 600, closeMinute: 1320 } as const;
 /** The seeded placeholder admin contact (migration 0003, Story 1.8). */
 export const PLACEHOLDER_CONTACT = 'platzhalter@sauna-luegisee.ch';
 
-/** Any bracketed gap such as `[Code]` or `[PLATZHALTER]`, on one line. */
-const BRACKETED = /\[[^[\]\n]+\]/;
+/**
+ * A gap left in drafted text: any square bracket, so `[Code]`, `[]`, a gap split across lines and an
+ * unclosed `[` all count. Real instructions have no reason to hold one.
+ */
+const BRACKET = /[[\]]/;
 
 export type ReadinessLocale = 'de' | 'en';
 
@@ -20,7 +24,12 @@ export type ReadinessLocale = 'de' | 'en';
 export type ReadinessCard = 'keybox' | 'instructions' | 'contact' | 'season' | 'hours';
 
 /** A production env value the check found missing, or left at the development value. */
-export type EnvGap = { name: string; problem: 'missing' | 'dev_value' };
+/**
+ * A production env value the app would refuse (`parseEnv`): `missing`; `dev_value`, the
+ * `.env.example` secret; `invalid`, a secret too short or a port that is no port; `not_allowed`, a
+ * development-only value (`DEV_NOW`) that is set.
+ */
+export type EnvGap = { name: string; problem: 'missing' | 'dev_value' | 'invalid' | 'not_allowed' };
 
 export type ReadinessTarget =
 	| { kind: 'card'; card: ReadinessCard }
@@ -36,7 +45,7 @@ export type ReadinessItem =
 	| { code: 'season_unconfirmed'; target: { kind: 'card'; card: 'season' } }
 	| { code: 'hours_unconfirmed'; target: { kind: 'card'; card: 'hours' } }
 	| { code: 'password_missing'; target: { kind: 'command'; command: 'set-admin-password' } }
-	| { code: 'env_missing' | 'env_dev_value'; target: { kind: 'env'; name: string } };
+	| { code: 'env_missing' | 'env_dev_value' | 'env_invalid' | 'env_not_allowed'; target: { kind: 'env'; name: string } };
 
 export type ReadinessInput = {
 	keyboxCode: string | null;
@@ -47,6 +56,8 @@ export type ReadinessInput = {
 	seasons: { startDate: string; endDate: string; confirmedAt: string | null }[];
 	hours: { openMinute: number; closeMinute: number; confirmedAt: string | null };
 	passwordSet: boolean;
+	/** Today in Zurich: a seeded season that has ended is no longer an open point (it cannot be saved). */
+	today: LocalDate;
 	/** Empty outside production. */
 	env: EnvGap[];
 };
@@ -59,7 +70,7 @@ export function readinessItems(input: ReadinessInput): ReadinessItem[] {
 	if (blank(input.keyboxCode)) items.push({ code: 'keybox_code_missing', target: { kind: 'card', card: 'keybox' } });
 	for (const locale of ['de', 'en'] as const) {
 		const text = input.instructions[locale];
-		const code = blank(text) ? 'instructions_missing' : BRACKETED.test(text!) ? 'instructions_placeholder' : null;
+		const code = blank(text) ? 'instructions_missing' : BRACKET.test(text!) ? 'instructions_placeholder' : null;
 		if (code) items.push({ code, locale, target: { kind: 'card', card: 'instructions' } });
 	}
 	const contact = input.adminContact?.trim().toLowerCase() ?? '';
@@ -69,7 +80,11 @@ export function readinessItems(input: ReadinessInput): ReadinessItem[] {
 		items.push({ code: 'texts_placeholder', target: { kind: 'texts', slots: [...input.placeholderSlots] } });
 	}
 	const seedSeason = input.seasons.some(
-		(s) => s.confirmedAt === null && s.startDate === SEED_SEASON.startDate && s.endDate === SEED_SEASON.endDate
+		(s) =>
+			s.confirmedAt === null &&
+			s.startDate === SEED_SEASON.startDate &&
+			s.endDate === SEED_SEASON.endDate &&
+			compareDates(s.endDate, input.today) >= 0
 	);
 	if (seedSeason) items.push({ code: 'season_unconfirmed', target: { kind: 'card', card: 'season' } });
 	const { openMinute, closeMinute, confirmedAt } = input.hours;
@@ -83,5 +98,5 @@ export function readinessItems(input: ReadinessInput): ReadinessItem[] {
 
 /** The item for one production env gap. */
 export function envItem(gap: EnvGap): ReadinessItem {
-	return { code: gap.problem === 'missing' ? 'env_missing' : 'env_dev_value', target: { kind: 'env', name: gap.name } };
+	return { code: `env_${gap.problem}`, target: { kind: 'env', name: gap.name } };
 }

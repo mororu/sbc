@@ -2,7 +2,7 @@
 // install, production env), and its work (`readinessRun`) for the clean case, which needs the
 // content pages' placeholders filled.
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
@@ -93,6 +93,34 @@ describe('npm run readiness', { timeout: 20_000 }, () => {
 		const result = spawnSync(process.execPath, ['scripts/readiness.ts'], { encoding: 'utf8', env: { PATH: process.env.PATH, NODE_ENV: 'production' } });
 		expect(result.status).toBe(1);
 		expect(result.stdout).toContain('GUEST_KEY_SECRET missing from the production env\nDATABASE_PATH missing: the settings could not be read\n');
+	});
+
+	it('a DATABASE_PATH with no database behind it is an item; nothing is created there', () => {
+		const nowhere = join(dir, 'missing', 'app.sqlite');
+		const result = cli({ ...DEV, DATABASE_PATH: nowhere });
+		expect(result.status).toBe(1);
+		expect(result.stdout).toBe('DATABASE_PATH points to no database: the settings could not be read\n');
+		expect(result.out).not.toContain(dir);
+		expect(existsSync(join(dir, 'missing'))).toBe(false);
+	});
+
+	it('a database that cannot be read: a fixed line with the code, status 1, no stack and no path', () => {
+		const folder = join(dir, 'not-a-database');
+		mkdirSync(folder);
+		const result = cli({ NODE_ENV: 'production', DATABASE_PATH: folder, GUEST_KEY_SECRET: SECRET, SMTP_HOST: 'h', SMTP_PORT: '587', SMTP_USER: 'u', SMTP_PASS: 'p', MAIL_FROM: 'f' });
+		expect(result.status).toBe(1);
+		expect(result.stdout).toBe('GUEST_KEY_SECRET is still the development value\nThe settings could not be read (SQLITE_CANTOPEN).\n');
+		expect(result.out).not.toContain(dir);
+		expect(result.out).not.toMatch(/\n\s+at /);
+		expect(result.out).not.toContain(SECRET);
+	});
+
+	it('names the short secret, the bad port and DEV_NOW in production, never their values', () => {
+		fillSettings();
+		const result = cli({ NODE_ENV: 'production', GUEST_KEY_SECRET: 'short-real-secret', SMTP_HOST: 'h', SMTP_PORT: '99999', SMTP_USER: 'u', SMTP_PASS: 'p', MAIL_FROM: 'f', DEV_NOW: '2027-01-12T09:00:00Z' });
+		expect(result.status).toBe(1);
+		expect(result.stdout).toContain('SMTP_PORT is not valid for production\nGUEST_KEY_SECRET is not valid for production\nDEV_NOW must not be set in production\n');
+		for (const value of ['short-real-secret', '99999', '2027-01-12T09']) expect(result.out).not.toContain(value);
 	});
 
 	it('All set: "ready", status 0 (the page texts filled)', () => {

@@ -261,6 +261,15 @@ describe('loadAdminHome: readiness and jobs (Story 5.5)', () => {
 		expect(hrefs).not.toContain('/admin/settings#settings-season-title');
 	});
 
+	it('an ended, never confirmed seeded season: its save is refused (`past`) and it is no longer an item', () => {
+		const later = '2027-05-10T08:00:00Z';
+		const seasonHref = '/admin/settings#settings-season-title';
+		expect(loadAdminHome('de', '2027-04-30T20:00:00Z', db).readiness?.items.map((i) => i.href)).toContain(seasonHref);
+		expect(changeSettings({ card: 'season', id: 1, startDate: '2027-01-09', endDate: '2027-04-30' }, { now: later, db })).toEqual({ ok: false, code: 'past' });
+		expect(sqlite.prepare('select confirmed_at from season').get()).toEqual({ confirmed_at: null });
+		expect(loadAdminHome('de', later, db).readiness?.items.map((i) => i.href)).not.toContain(seasonHref);
+	});
+
 	it('Snapshot fails 15 min, then the next success: the warning comes and goes', () => {
 		recordJobOutcome('analytics', 'failed', { now: '2027-01-12T08:45:00Z', db });
 		expect(loadAdminHome('de', NOW, db).jobs).toEqual(['Seit 09:45 klappt die Auswertung nicht: Die Zahlen der Saison haben Lücken.']);

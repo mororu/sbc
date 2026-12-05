@@ -5,20 +5,23 @@
 // never a value: no keybox code, instruction text, address, secret or password.
 import { readinessItems, type EnvGap, type ReadinessItem } from '#lib/domain/index.ts';
 import { placeholderSlots } from '#lib/content/pages.ts';
+import { today, type Instant } from '#lib/time/index.ts';
 import { getReadinessData } from './db/queries/index.ts';
 import { readEnvGaps } from './env.ts';
 
 export type { ReadinessItem } from '#lib/domain/index.ts';
 
 /**
- * The open items now. `env` defaults to the process env's gaps (none outside production), `slots`
- * to the content pages' `placeholderSlots()` (tests pass their own).
+ * The open items at `now`. `env` defaults to the process env's gaps (none outside production),
+ * `slots` to the content pages' `placeholderSlots()` (tests pass their own).
  */
 export function loadReadiness(
+	now: Instant,
 	options: { db?: Parameters<typeof getReadinessData>[0]; env?: EnvGap[]; slots?: string[] } = {}
 ): ReadinessItem[] {
 	return readinessItems({
 		...getReadinessData(options.db),
+		today: today(now),
 		placeholderSlots: options.slots ?? placeholderSlots(),
 		env: options.env ?? readEnvGaps()
 	});
@@ -52,5 +55,9 @@ export function readinessLine(item: ReadinessItem): string {
 			return `${item.target.name} missing from the production env`;
 		case 'env_dev_value':
 			return `${item.target.name} is still the development value`;
+		case 'env_invalid':
+			return `${item.target.name} is not valid for production`;
+		case 'env_not_allowed':
+			return `${item.target.name} must not be set in production`;
 	}
 }

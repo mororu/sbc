@@ -278,6 +278,8 @@
 	"admin_ready_password": "No admin password set: npm run set-admin-password",
 	"admin_ready_env_missing": "{name} is missing from the server env",
 	"admin_ready_env_dev_value": "{name} still has the development value",
+	"admin_ready_env_invalid": "{name} isn't valid for production",
+	"admin_ready_env_not_allowed": "{name} must not be set in production",
 	"admin_job_analytics_failing": "The analytics snapshot has failed since {time}: the season's figures have gaps.",
 	"admin_job_purge_failing": "Deleting guest data has failed since {time}: it's kept longer than we promised.",
 	"skip_to_bookings": "Skip to bookings",

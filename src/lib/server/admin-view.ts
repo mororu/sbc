@@ -94,6 +94,10 @@ function readinessText(item: ReadinessItem, locale: Locale): string {
 			return m.admin_ready_env_missing({ name: item.target.name }, o);
 		case 'env_dev_value':
 			return m.admin_ready_env_dev_value({ name: item.target.name }, o);
+		case 'env_invalid':
+			return m.admin_ready_env_invalid({ name: item.target.name }, o);
+		case 'env_not_allowed':
+			return m.admin_ready_env_not_allowed({ name: item.target.name }, o);
 	}
 }
 
@@ -191,6 +195,25 @@ export function buildHomeFlags(candidates: FlagCandidate[], context: AdminRowCon
 	return flags;
 }
 
+/** An error's code for the log, never its message. */
+function errorCode(error: unknown): string {
+	const code = (error as { code?: unknown } | null)?.code;
+	return typeof code === 'string' && /^[A-Z][A-Z0-9_]{0,40}$/.test(code) ? code : 'error';
+}
+
+/**
+ * The readiness message, or null when the check is clean. A failing lookup must not take down the
+ * admin home: it is logged with its code and the message is left out.
+ */
+function safeReadiness(now: Instant, locale: Locale, db?: Parameters<typeof getHeartbeat>[0]): ReadinessView | null {
+	try {
+		return readinessView(loadReadiness(now, { db }), locale);
+	} catch (error) {
+		console.error(`[admin] readiness check failed: ${errorCode(error)}`);
+		return null;
+	}
+}
+
 export function loadAdminHome(
 	locale: Locale,
 	now: Instant = clockNow(),
@@ -200,7 +223,7 @@ export function loadAdminHome(
 	const day = today(now);
 	const bookings = getAdminBookings(toInstant(day, 0), toInstant(addDays(day, 2), 0), db);
 	return {
-		readiness: readinessView(loadReadiness({ db }), locale),
+		readiness: safeReadiness(now, locale, db),
 		warning: workerWarning(getHeartbeat(db), now, locale),
 		jobs: jobWarnings(getJobHealth(db), now, locale),
 		next: buildNextBookings(bookings, context),

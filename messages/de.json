@@ -278,6 +278,8 @@
 	"admin_ready_password": "Kein Admin-Passwort gesetzt: npm run set-admin-password",
 	"admin_ready_env_missing": "{name} fehlt in der Server-Umgebung",
 	"admin_ready_env_dev_value": "{name} hat noch den Entwicklungswert",
+	"admin_ready_env_invalid": "{name} ist für den Betrieb ungültig",
+	"admin_ready_env_not_allowed": "{name} darf im Betrieb nicht gesetzt sein",
 	"admin_job_analytics_failing": "Seit {time} klappt die Auswertung nicht: Die Zahlen der Saison haben Lücken.",
 	"admin_job_purge_failing": "Seit {time} klappt das Löschen der Gästedaten nicht: Sie bleiben länger gespeichert als versprochen.",
 	"skip_to_bookings": "Zu den Buchungen",
