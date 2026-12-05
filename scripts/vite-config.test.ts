@@ -69,6 +69,11 @@ describe('vite.config.ts', () => {
 		expect(await origin('build', mode)).toBe('https://buchen.luegiseesauna.ch');
 	});
 
+	it.each(['production', 'browser'])('inlines no asset as a data: URL in a build with mode %j (the CSP allows only the own origin)', async (mode) => {
+		const config = await resolveConfig({ configFile: 'vite.config.ts', mode }, 'build', mode);
+		expect(config.build.assetsInlineLimit).toBe(0);
+	});
+
 	it('has no fixed origin in the browser-test build and in the dev server', async () => {
 		expect(await origin('build', 'browser')).toBeUndefined();
 		expect(await origin('serve', 'development')).toBeUndefined();

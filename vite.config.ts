@@ -9,6 +9,11 @@ import { CSP_DIRECTIVES } from './src/lib/server/csp.ts';
 const BROWSER_TEST_MODE = 'browser';
 
 export default defineConfig(({ command, mode }) => ({
+	build: {
+		// Every asset as a file of the own origin, never a `data:` URL: the CSP allows images, fonts and
+		// styles from 'self' only (Story 5.4).
+		assetsInlineLimit: 0
+	},
 	plugins: [
 		sveltekit({
 			compilerOptions: {
