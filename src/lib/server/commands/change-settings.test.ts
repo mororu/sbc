@@ -441,3 +441,37 @@ describe('Season: past dates and edges (Story 3.8 review)', () => {
 		]);
 	});
 });
+
+describe('Confirmation stamps (Story 5.5)', () => {
+	const confirmed = () => sqlite.prepare('select id, confirmed_at from season order by id').all();
+	const hoursConfirmed = () => settingRow().hours_confirmed_at;
+
+	it('Hours saved unchanged: 10:00–22:00 again stamps hours_confirmed_at; other cards and refusals do not', () => {
+		expect(hoursConfirmed()).toBeNull();
+		expect(change({ card: 'changeover', changeoverMin: 30 })).toEqual({ ok: true });
+		expect(change({ card: 'hours', openMinute: 1320, closeMinute: 600 })).toEqual({ ok: false, code: 'invalid' });
+		expect(hoursConfirmed()).toBeNull();
+		expect(change({ card: 'hours', openMinute: 600, closeMinute: 1320 })).toEqual({ ok: true });
+		expect(settingRow()).toMatchObject({ open_minute: 600, close_minute: 1320, hours_confirmed_at: NOW });
+		const later = '2027-01-13T08:00:00Z';
+		expect(change({ card: 'hours', openMinute: 600, closeMinute: 1320 }, later)).toEqual({ ok: true });
+		expect(hoursConfirmed()).toBe(later);
+	});
+
+	it('Season saved unchanged: the seeded row is confirmed; a refused save confirms nothing', () => {
+		expect(confirmed()).toEqual([{ id: 1, confirmed_at: null }]);
+		expect(change({ card: 'season', id: 1, startDate: '2027-01-10', endDate: '2027-04-30' })).toEqual({ ok: false, code: 'past' });
+		expect(confirmed()).toEqual([{ id: 1, confirmed_at: null }]);
+		expect(change({ card: 'season', id: 1, startDate: '2027-01-09', endDate: '2027-04-30' })).toEqual({ ok: true });
+		expect(confirmed()).toEqual([{ id: 1, confirmed_at: NOW }]);
+	});
+
+	it('New season: "Nächste Saison anlegen" is confirmed at creation; the ended seed row stays as it was', () => {
+		const later = '2027-05-10T08:00:00Z';
+		expect(change({ card: 'season', id: null, startDate: '2027-12-20', endDate: '2028-04-30' }, later)).toEqual({ ok: true });
+		expect(confirmed()).toEqual([
+			{ id: 1, confirmed_at: null },
+			{ id: 2, confirmed_at: later }
+		]);
+	});
+});
