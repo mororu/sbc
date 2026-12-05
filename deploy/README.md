@@ -331,7 +331,13 @@ cd /opt/sauna-booking && sudo docker compose exec caddy caddy reload --config /e
 
 Before the first opening (Story 5.5), and again before every later season opening, two checks run clean, in this order, and their dates go into the table below. Until both are clean the site is up but not announced.
 
-**1. Browser tests**, on the dev machine, for the commit that runs on the VPS (`cd /opt/sauna-booking && sudo git rev-parse HEAD`): check out that commit and run `npm run test:browser` (README, "Browser tests"). All pass.
+**1. Browser tests**, on the dev machine, for the commit the running app was built from. Take it from the image's label, not from the checkout (which can be ahead of or behind what runs):
+
+```bash
+sudo docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' sauna-booking-app-1
+```
+
+It must be 40 characters of hex; if not, stop: the image was built without its commit. Check out that commit on the dev machine and run `npm run test:browser` (README, "Browser tests"). All pass. Write the commit into the table.
 
 **2. The readiness check**, on the VPS:
 
