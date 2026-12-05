@@ -3,15 +3,10 @@ import { defineConfig } from 'vitest/config';
 import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { clientTimeGuard } from './scripts/client-time-guard.ts';
+import { CSP_DIRECTIVES } from './src/lib/server/csp.ts';
 
 /** `vite build --mode browser`: the build the browser tests run on localhost, never deployed (see README). */
 const BROWSER_TEST_MODE = 'browser';
-
-/**
- * The sha256 of the inline theme script in src/app.html (UX-DR10). When the script changes, this must
- * change with it, or the browser blocks the script: scripts/vite-config.test.ts fails until it does.
- */
-export const THEME_SCRIPT_HASH = 'sha256-T2Mcg8DZ+ZtlP8Be/TnKVZmPykig5ki7TKMTpCnEoHM=';
 
 export default defineConfig(({ command, mode }) => ({
 	plugins: [
@@ -30,27 +25,10 @@ export default defineConfig(({ command, mode }) => ({
 				// holds for the browser-test build; every other build keeps the production origin.
 				origin: command === 'build' && mode !== BROWSER_TEST_MODE ? 'https://buchen.luegiseesauna.ch' : undefined
 			},
-			// The Content-Security-Policy of every page (Story 5.4). SvelteKit sends it as a header and adds
-			// the nonce of its own inline hydration script per response ('auto': nonces, as no page is
-			// prerendered). HSTS, nosniff and Referrer-Policy come from Caddy only (the website's
-			// `(sicherheit)` snippet); Caddy sets no CSP for buchen. Nothing here names another origin.
-			csp: {
-				mode: 'auto',
-				directives: {
-					'default-src': ['self'],
-					// No 'unsafe-inline' for scripts: the theme script in app.html is allowed by its hash.
-					'script-src': ['self', THEME_SCRIPT_HASH],
-					// Style attributes need 'unsafe-inline': app.html's `<div style="display: contents">`
-					// and the style attribute of SvelteKit's route announcer, which Svelte creates from an
-					// HTML template on the client. A nonce or hash would turn 'unsafe-inline' off, and
-					// browsers without `style-src-attr` would then block both. Styles cannot run code.
-					'style-src': ['self', 'unsafe-inline'],
-					'object-src': ['none'],
-					'base-uri': ['self'],
-					'form-action': ['self'],
-					'frame-ancestors': ['none']
-				}
-			}
+			// The Content-Security-Policy of every page (Story 5.4), from src/lib/server/csp.ts. SvelteKit sends
+			// it as a header and adds the nonce of its own inline hydration script per response ('auto':
+			// nonces, as no page is prerendered).
+			csp: { mode: 'auto', directives: CSP_DIRECTIVES }
 		}),
 
 		paraglideVitePlugin({

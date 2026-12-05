@@ -5,7 +5,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolveConfig } from 'vite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import viteConfig, { THEME_SCRIPT_HASH } from '../vite.config.ts';
+import { THEME_SCRIPT_HASH } from '../src/lib/server/csp.ts';
+import viteConfig from '../vite.config.ts';
 
 /** The options each call of adapter-node got when `vite.config.ts` is evaluated in this test. */
 const adapterOptions = vi.hoisted(() => [] as { out?: string }[]);
@@ -41,7 +42,7 @@ describe('vite.config.ts', () => {
 		const scripts = [...readFileSync('src/app.html', 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 		expect(scripts).toHaveLength(1);
 		const hash = `sha256-${createHash('sha256').update(scripts[0]).digest('base64')}`;
-		expect(THEME_SCRIPT_HASH, 'the theme script in src/app.html changed: put its new hash into vite.config.ts').toBe(hash);
+		expect(THEME_SCRIPT_HASH, 'the theme script in src/app.html changed: put its new hash into src/lib/server/csp.ts').toBe(hash);
 	});
 
 	it.each([

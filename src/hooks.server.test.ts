@@ -7,6 +7,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 // The test migrates its own in-memory database.
 // eslint-disable-next-line no-restricted-imports
 import { applyMigrations } from '#lib/server/db/migrate.ts';
+import { cspHeader } from '#lib/server/csp.ts';
 import { hashPassword } from '#lib/server/password.ts';
 import { resetSignInAttempts, setAdminPassword, signIn } from '#lib/server/commands/index.ts';
 import { handle as sequenced } from './hooks.server.ts';
@@ -181,9 +182,35 @@ describe('admin guard', () => {
 		expect(await english.response?.text()).toBe("That didn't work. Nothing changed. Please try again.");
 	});
 
-	it('rethrows any other error of the session check', async () => {
+	// Story 5.4 matrix, "Error page": SvelteKit's own error page for an error in a hook carries no CSP.
+	it('answers any other error of the session check with a 500 page that carries the CSP, never cached', async () => {
 		clock.fail = 'other';
-		await expect(request('/admin', sessionId)).rejects.toThrow('disk I/O error');
+		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+		try {
+			const outcome = await request('/admin', sessionId, 'GET', { accept: 'text/html' });
+			expect(outcome.response?.status).toBe(500);
+			expect(outcome.resolve).not.toHaveBeenCalled();
+			expect(outcome.response?.headers.get('content-security-policy')).toBe(cspHeader());
+			expect(outcome.response?.headers.get('content-type')).toBe('text/html; charset=utf-8');
+			expect(outcome.response?.headers.get('cache-control')).toBe('private, no-store');
+			const html = await outcome.response!.text();
+			expect(html).toContain('<html lang="de-CH" dir="ltr">');
+			expect(html).toContain('<title>Fehler · Lueg i See Sauna</title>');
+			expect(html).toContain('<h1>Das hat nicht geklappt.</h1>');
+			expect(html).not.toContain('disk I/O error');
+			expect(html).not.toMatch(/<script|style=/);
+			expect(logged).toHaveBeenCalledWith(expect.objectContaining({ message: 'disk I/O error' }));
+
+			const json = await request('/admin', sessionId, 'GET', { accept: 'application/json' });
+			expect(json.response?.status).toBe(500);
+			expect(await json.response?.json()).toEqual({ message: 'Internal Error' });
+			expect(json.response?.headers.get('content-security-policy')).toBe(cspHeader());
+
+			const english = await request('/admin', sessionId, 'GET', { accept: 'text/html', cookie: 'PARAGLIDE_LOCALE=en' });
+			expect(await english.response?.text()).toContain('<html lang="en" dir="ltr">');
+		} finally {
+			logged.mockRestore();
+		}
 	});
 
 	it('leaves guest paths alone', async () => {

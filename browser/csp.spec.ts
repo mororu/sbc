@@ -1,5 +1,5 @@
-// Story 5.4 matrix, "Any page", "Error page", "Stored dark theme" and "Forms and dialogs": the app's
-// Content-Security-Policy on every page, and the pages working under it. test.ts fails every test of
+// Story 5.4 matrix, "Any page", "Error page" (also for an error in a hook), "Stored dark theme" and
+// "Forms and dialogs": the app's Content-Security-Policy on every page, and the pages working under it. test.ts fails every test of
 // the suite on a CSP violation; these tests go through the pages the story names.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -69,6 +69,18 @@ for (const locale of ['de', 'en'] as const) {
 		await check('/day/2027-01-13', 500);
 	});
 }
+
+test('an error in a hook (the session check cannot read its table) answers 500 with the CSP', async ({ app, page }) => {
+	await signIn(page, app, '/admin');
+	app.run('alter table admin_session rename to admin_session_away');
+	const response = (await page.goto('/admin/settings'))!;
+	expect(response.status()).toBe(500);
+	// Not rendered by SvelteKit, so without its nonce: there is no script on the page.
+	expect(await policyOf(response)).toEqual({ ...POLICY, 'script-src': ["'self'", THEME_HASH] });
+	await expect(page.getByRole('heading', { level: 1, name: 'Das hat nicht geklappt.' })).toBeVisible();
+	await expect(page).toHaveTitle('Fehler · Lueg i See Sauna');
+	expect(app.log()).toContain('no such table: admin_session');
+});
 
 const BACKGROUND = { light: 'rgb(255, 243, 235)', dark: 'rgb(15, 38, 34)' };
 
