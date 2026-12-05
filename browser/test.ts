@@ -50,6 +50,11 @@ export const test = base.extend<{ app: App }>({
 			void socket.close();
 		});
 		await use(context);
+		// A report still on its way from a page: a round trip to each open page after a short wait comes
+		// back only after it (the page's messages arrive in order).
+		for (const page of context.pages()) {
+			await page.evaluate(() => new Promise((done) => setTimeout(done, 100))).catch(() => {});
+		}
 		expect(foreign).toEqual([]);
 		expect(violations).toEqual([]);
 	},
