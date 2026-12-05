@@ -306,7 +306,7 @@ stateDiagram-v2
 | `@inlang/paraglide-js` | 2.29.3 |
 | `argon2` | 0.45.2 |
 | Caddy | 2.11.9 (`caddy:2.11.9-alpine`) |
-| Docker Compose | 5.7.0 |
+| Docker Compose | 2.40.3 (Ubuntu package, decided 2026-12-05) |
 | Infomaniak VPS Lite | 1 vCPU, 2 GB RAM, 20 GB disk |
 | Infomaniak Mail Service (SMTP 587) | n/a (service) |
 | Infomaniak Swiss Backup (S3) | n/a (service) |

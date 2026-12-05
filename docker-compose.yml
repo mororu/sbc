@@ -60,6 +60,18 @@ services:
       - caddy_data:/data
       - caddy_config:/config
 
+# IPv6 on the compose network, so Docker forwards IPv6 visitors with ip6tables and keeps their real
+# address (Docker 27 and later). Without it Docker's userland proxy would hand Caddy one and the same
+# address for every IPv6 visitor, and they would share one sign-in limit. The subnet is a private
+# (ULA) range only inside this network.
+networks:
+  default:
+    enable_ipv6: true
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+        - subnet: fd6c:7365:6e61::/64
+
 volumes:
   app_data:
   caddy_data:

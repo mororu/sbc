@@ -157,7 +157,7 @@ Write `inbox` or `spam` per email, and anything else seen. No addresses in this 
 
 ## DNS
 
-At Infomaniak, `A` records of `luegiseesauna.ch`, `www` and `buchen` on the VPS address. **No `AAAA` record** on any of the three. Let's Encrypt prefers IPv6, so a wrong or old `AAAA` makes the certificate fail. And without IPv6 on the compose network, Docker's proxy may hand Caddy one and the same address for all IPv6 visitors, who would then share one sign-in limit. Only add `AAAA` later, together with server check 10 over IPv6. The mail records (`MX`, SPF, DKIM, DMARC) are set under "Mail"; this block neither checks nor changes them.
+At Infomaniak, `A` records of `luegiseesauna.ch`, `www` and `buchen` on the VPS's IPv4 address and `AAAA` records on its IPv6 address (`ip -6 addr show scope global` on the VPS). An `AAAA` that points anywhere else makes the certificate fail, because Let's Encrypt prefers IPv6. The compose network has IPv6 (decided 2026-12-05), so Docker forwards IPv6 visitors with their own address and each has their own sign-in limit; server check 10 runs over IPv6 too. The mail records (`MX`, SPF, DKIM, DMARC) are set under "Mail"; this block neither checks nor changes them.
 
 ```bash
 for n in luegiseesauna.ch www.luegiseesauna.ch buchen.luegiseesauna.ch; do
@@ -167,11 +167,11 @@ for n in luegiseesauna.ch www.luegiseesauna.ch buchen.luegiseesauna.ch; do
 done
 ```
 
-Go on only when all six lines show the VPS address after `A:` and nothing after `AAAA:`. Caddy asks Let's Encrypt as soon as it starts, and failed tries are rate limited. (`dig` is in the package `dnsutils` or `bind9-dnsutils`.)
+Go on only when all six lines show the VPS's IPv4 address after `A:` and its IPv6 address (or nothing) after `AAAA:`. Caddy asks Let's Encrypt as soon as it starts, and failed tries are rate limited. (`dig` is in the package `dnsutils` or `bind9-dnsutils`.)
 
 ## Preparing the host (once)
 
-**Docker and Compose 5.7.0.** The commands assume Debian or Ubuntu with Docker's own apt repository (<https://docs.docker.com/engine/install/>). First see what is there:
+**Docker and Compose.** Docker must be 27 or later (IPv6 forwarding with ip6tables). The VPS runs Ubuntu's own packages, Docker 29.1 and Compose 2.40.3; that Compose version is accepted (decided 2026-12-05), because the compose file uses nothing newer and `docker compose config` must accept it (step 4 of "First deploy"). The commands below are only for a host with Docker's own apt repository (<https://docs.docker.com/engine/install/>). First see what is there:
 
 ```bash
 docker --version
@@ -179,7 +179,7 @@ docker compose version
 apt-cache madison docker-compose-plugin
 ```
 
-If `docker compose version` is not 5.7.0, copy the version text of the 5.7.0 line from the last command in place of `VERSION-TEXT`. If there is no such line, stop and ask: do not take another version silently.
+On Ubuntu's packages (the VPS) skip the next block. On Docker's repository, if `docker compose version` is older than 2.40, copy a newer version text from the last command in place of `VERSION-TEXT`; if there is none, stop and ask.
 
 ```bash
 sudo apt-get update
@@ -846,7 +846,7 @@ apt-config dump | grep -E '^(APT::Periodic::(Update-Package-Lists|Unattended-Upg
 sudo unattended-upgrade --dry-run && echo "dry run ok"
 ```
 
-Expected: both `APT::Periodic` values `"1"`, `Automatic-Reboot "true"`, `Automatic-Reboot-Time "04:30"`, origins that name the distribution's **security** archive, and `dry run ok`. Docker's own packages come from Docker's repository, which is not among those origins: Docker and Compose (5.7.0) change only by hand, with the base images below.
+Expected: both `APT::Periodic` values `"1"`, `Automatic-Reboot "true"`, `Automatic-Reboot-Time "04:30"`, origins that name the distribution's **security** archive, and `dry run ok`. On the VPS, Docker and Compose are Ubuntu's own packages (`docker.io`, `docker-compose-v2`), so their security updates install automatically too: the daemon restarts at night and both containers come back by their restart policy (a few seconds without the site), and a Docker update can need the same checks as after a reboot.
 
 **The base images** `node:26.13.0-alpine3.24` and `caddy:2.11.9-alpine` are pinned and change only by a commit. Bump them **before each season opens**, and at once when a **critical security advisory** concerns Node, Caddy or Alpine. Where to watch: the security releases on the Node.js blog (nodejs.org), the security advisories and releases of Caddy on GitHub (`caddyserver/caddy`), Alpine's security news (alpinelinux.org) and the tags on Docker Hub (`node`, `caddy`). On the dev machine:
 
@@ -932,7 +932,7 @@ Story 5.4 stays in review until every row has a date and a result.
 
 It runs `npm run mail:test` in the container against an SMTP host where nothing listens: it must load, report `transient` with exit 1, write no outbox row and print no secret.
 
-It cannot check: real DNS and certificates (and their renewal), the firewall, the build under 2 GB, a reboot, real client addresses (IPv6 included), real mail (SPF, DKIM, DMARC, delivery: "Mail", steps 3 to 5), the password prompt at a terminal, Compose 5.7.0, the website's real `Caddyfile` and its headers, Safari and Chrome on phones, cron and `unattended-upgrades`, and the `git`, `apt`, `swap` and `.env` commands of these notes.
+It cannot check: real DNS and certificates (and their renewal), the firewall, the build under 2 GB, a reboot, real client addresses (IPv6 included), real mail (SPF, DKIM, DMARC, delivery: "Mail", steps 3 to 5), the password prompt at a terminal, Compose 2.40.3 instead of a newer one, the website's real `Caddyfile` and its headers, Safari and Chrome on phones, cron and `unattended-upgrades`, and the `git`, `apt`, `swap` and `.env` commands of these notes.
 
 `npm run backup:check` (Docker running) runs the backup scripts unchanged in a throwaway Alpine container with rclone, age and sqlite, against the app image built from the working tree and an rclone `local` remote on a volume: no connection to Swiss Backup or any S3, keys and secrets made for the run, everything of its own removed afterwards. It covers a backup while the app writes and serves, a corrupt copy, a full disk in the container and on the host, a remote that is down, an upload that arrives with the wrong size, an upload cut off in the middle, a run killed during the copy, the next night, 40 days of copies and the retention guards (clock, a copy from the future, a much smaller copy, a failing delete), the secrets, the file modes, and the restore test's blocks of these notes (marked `backup-check: …`, steps 3 to 6) with the right and a wrong key. rclone and `date` are replaced by small shims in the cases that need a failure or another clock. It cannot check Swiss Backup itself, cron, the server's time zone, steps 1 and 2 and the build of step 4 of the restore test, and the real restore.
 
@@ -948,7 +948,7 @@ Fill in the date and what was seen. Story 5.1 stays in review until every row ha
 | --- | --- | --- | --- | --- |
 | 1 | DNS of the three names | the block under "DNS", before Caddy starts: `A` only | | |
 | 2 | Firewall | from another network: `nc -vz VPS-ADDRESS 3000` fails, 22, 80 and 443 answer | | |
-| 3 | Versions and ports | `docker compose version` is 5.7.0; `sudo docker ps`: only `caddy` publishes ports, 80 and 443; `sauna-website` is gone | | |
+| 3 | Versions and ports | `docker compose version` is 2.40.3 or later and `docker version` 27 or later; `sudo docker ps`: only `caddy` publishes ports, 80 and 443; `sauna-website` is gone | | |
 | 4 | Certificates | `https://` on all three names without a warning; `www` ends on the apex | | |
 | 5 | HTTP | `curl -sI http://buchen.luegiseesauna.ch/` is a 308 to `https://`; `/admin` only over HTTPS | | |
 | 6 | Forms | a booking and a sign-in work (not refused as cross-origin); then delete the test booking | | |

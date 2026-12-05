@@ -170,7 +170,11 @@ type Service = {
 	stop_grace_period?: string;
 	logging?: { driver?: string; options?: Record<string, string> };
 };
-type Config = { services: Record<string, Service>; volumes: Record<string, unknown> };
+type Config = {
+	services: Record<string, Service>;
+	volumes: Record<string, unknown>;
+	networks?: Record<string, { enable_ipv6?: boolean; ipam?: { config?: { subnet?: string }[] } }>;
+};
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -199,6 +203,8 @@ async function staticChecks(): Promise<Config> {
 	check(row, 'both restart', app.restart === 'unless-stopped' && caddy.restart === 'unless-stopped');
 	check(row, `app may use ${MEMORY_MIB} MiB`, Number(app.mem_limit) === MEMORY_MIB * 1024 * 1024, `${Number(app.mem_limit) / 1024 / 1024} MiB`);
 	check(row, 'app runs under a small init', app.init === true);
+	const net = parsed.networks?.default;
+	check(row, 'the network has IPv6, so IPv6 visitors keep their own address', net?.enable_ipv6 === true && (net.ipam?.config ?? []).some((c) => c.subnet?.includes(':')), JSON.stringify(net));
 	check(row, `app has ${GRACE_S} s to stop`, app.stop_grace_period === `${GRACE_S}s`, app.stop_grace_period);
 	check(row, 'app and caddy rotate their logs: json-file, 10 MB, 3 files', same(app.logging, LOGGING) && same(caddy.logging, LOGGING), JSON.stringify({ app: app.logging, caddy: caddy.logging }));
 
