@@ -96,13 +96,17 @@ test('an admin works the call list with "Angerufen"', async ({ app, page }) => {
 // Story 5.4 matrix, "Heartbeat": the drill of the deploy notes, on the app's own database.
 test('a stale heartbeat warns on admin home until the next tick', async ({ app, page }) => {
 	// The ticks come about once a minute; the clock stands at NOW (DEV_NOW).
-	test.setTimeout(150_000);
+	test.setTimeout(240_000);
 	const beat = () => app.query<{ beat_at: string }>('select beat_at from worker_heartbeat').map((row) => row.beat_at);
 	await expect.poll(beat, { timeout: 20_000 }).toEqual(['2027-01-12T09:00:00Z']);
 	await signIn(page, app, '/admin');
 	const warning = page.getByRole('main').getByText(/^Der Versand läuft/);
 	await expect(warning).toHaveCount(0);
 
+	// Start right after a tick, so the next one cannot come between the update and the reload: with the
+	// clock standing still, a tick shows as a marker (one minute old, still healthy) written over.
+	app.run("update worker_heartbeat set beat_at = '2027-01-12T08:59:00Z' where id = 1");
+	await expect.poll(beat, { timeout: 90_000, intervals: [200] }).toEqual(['2027-01-12T09:00:00Z']);
 	app.run("update worker_heartbeat set beat_at = '2027-01-12T08:50:00Z' where id = 1");
 	await page.reload();
 	await expect(warning).toHaveText('Der Versand läuft seit 09:50 nicht.');
