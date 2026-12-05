@@ -1,6 +1,6 @@
 // The only module that reads process.env (AD-1, conventions: Config).
 import { existsSync } from 'node:fs';
-import { parseEnv, type Env } from './env-parse.ts';
+import { envGaps, parseEnv, type Env } from './env-parse.ts';
 
 export type { Env, Smtp } from './env-parse.ts';
 
@@ -21,4 +21,13 @@ export function getEnv(): Env {
 	}
 	cached = parseEnv(process.env, nodeEnv);
 	return cached;
+}
+
+/**
+ * The launch readiness check's env items (Story 5.5): names of production values missing or left at
+ * the development value; none outside production. Reads the raw env and never throws, so the check
+ * can name what `getEnv` would refuse.
+ */
+export function readEnvGaps(): ReturnType<typeof envGaps> {
+	return envGaps(process.env, process.env.NODE_ENV);
 }

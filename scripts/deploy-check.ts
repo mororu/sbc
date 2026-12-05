@@ -486,6 +486,13 @@ async function checkCompose(config: Config, context: string): Promise<void> {
 		check('Logs', `${s}: Docker rotates its log at 10 MB, 3 files`, same({ driver: config.Type, options: config.Config }, LOGGING), JSON.stringify(config));
 	}
 
+	// Readiness (Story 5.5): the check loads in the image and reads the app's database; the fresh seed is
+	// not ready. It names what to fix, never a value.
+	const readiness = () => compose(['exec', '-T', 'app', 'npm', 'run', '-s', 'readiness'], { timeout: 90_000 });
+	const fresh = await readiness();
+	check('Readiness', 'fresh: exit 1, the seed items and no password, no env line', fresh.code === 1 && fresh.stdout.startsWith('Keybox code not set') && fresh.stdout.includes('No admin password set') && !/production env|development value/.test(fresh.stdout), `exit ${fresh.code}`);
+	check('Readiness', 'prints no secret', privateIn(fresh.out) === -1);
+
 	// Password
 	const passwords = [`first ${randomBytes(6).toString('hex')}`, `second ${randomBytes(6).toString('hex')}`];
 	private_.push(...passwords, 'wrong password');
@@ -500,6 +507,8 @@ async function checkCompose(config: Config, context: string): Promise<void> {
 	const session = await signs(b, passwords[1]);
 	check('Password', '--reset: replaced', reset.code === 0 && oldTry.status === 400 && session.status === 303, reset.out.trim().split('\n').at(-1));
 	check('Password', 'the password is not printed', ![first, again, reset].some((r) => passwords.some((p) => r.out.includes(p))));
+	const afterPassword = await readiness();
+	check('Readiness', 'with a password: no password line, still exit 1', afterPassword.code === 1 && !afterPassword.stdout.includes('No admin password set') && privateIn(afterPassword.out) === -1, `exit ${afterPassword.code}`);
 	const cookie = String(session.headers['set-cookie'] ?? '');
 	check('Password', 'the session cookie is Secure and HttpOnly', /Secure/i.test(cookie) && /HttpOnly/i.test(cookie));
 	private_.push(/admin_session=([^;,]+)/.exec(cookie)?.[1] ?? 'no session');

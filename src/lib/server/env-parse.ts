@@ -36,6 +36,9 @@ export type Env = {
 	devNow: string | null;
 };
 
+/** A port number between 1 and 65535, as digits. */
+const isPort = (raw: string) => /^\d+$/.test(raw) && Number(raw) >= 1 && Number(raw) <= 65535;
+
 /** Parses DEV_NOW into canonical instant text (seconds and `Z`), or throws. */
 function parseDevNow(raw: string): string {
 	try {
@@ -80,7 +83,7 @@ export function parseEnv(source: Record<string, string | undefined>, nodeEnv: st
 		}
 		const rawPort = value('SMTP_PORT')!;
 		const port = Number(rawPort);
-		if (!/^\d+$/.test(rawPort) || port < 1 || port > 65535) {
+		if (!isPort(rawPort)) {
 			throw new Error('SMTP_PORT must be a port number between 1 and 65535.');
 		}
 		smtp = {
@@ -100,4 +103,31 @@ export function parseEnv(source: Record<string, string | undefined>, nodeEnv: st
 		smtp,
 		devNow
 	};
+}
+
+/** The production values the launch readiness check (Story 5.5) looks at. */
+const READINESS_ENV = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'MAIL_FROM', 'GUEST_KEY_SECRET'] as const;
+
+export type EnvGap = { name: string; problem: 'missing' | 'dev_value' | 'invalid' | 'not_allowed' };
+
+/**
+ * The launch readiness check's env items (Story 5.5): in production, every value `parseEnv` would
+ * refuse among SMTP_*, MAIL_FROM, GUEST_KEY_SECRET and DEV_NOW: missing, the development secret, a
+ * secret shorter than 32 characters, an SMTP_PORT that is no port, or DEV_NOW set. Outside
+ * production, none. Never throws, unlike `parseEnv`, and returns names only, never a value.
+ */
+export function envGaps(source: Record<string, string | undefined>, nodeEnv: string | undefined): EnvGap[] {
+	if (nodeEnv !== 'production') return [];
+	const gaps = READINESS_ENV.flatMap((name): EnvGap[] => {
+		const value = source[name]?.trim();
+		if (!value) return [{ name, problem: 'missing' }];
+		if (name === 'GUEST_KEY_SECRET') {
+			if (value.startsWith(DEV_SECRET_PREFIX)) return [{ name, problem: 'dev_value' }];
+			if (value.length < MIN_PRODUCTION_SECRET_LENGTH) return [{ name, problem: 'invalid' }];
+		}
+		if (name === 'SMTP_PORT' && !isPort(value)) return [{ name, problem: 'invalid' }];
+		return [];
+	});
+	if (source.DEV_NOW?.trim()) gaps.push({ name: 'DEV_NOW', problem: 'not_allowed' });
+	return gaps;
 }

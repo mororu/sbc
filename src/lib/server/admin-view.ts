@@ -1,8 +1,9 @@
 // Admin view models: the nav badge counts and the admin home's worker warning (Story 3.1), the
-// home's next bookings and flags (Story 3.2), its reply reminders (Story 3.4) and its call list
-// (Story 3.6; the same derivation as the nav badge, so both agree). Text is rendered
+// home's next bookings and flags (Story 3.2), its reply reminders (Story 3.4), its call list
+// (Story 3.6; the same derivation as the nav badge, so both agree), and the launch readiness items
+// and failing-job warnings (Story 5.5). Text is rendered
 // here on the server (src/lib/time never reaches the client); the counts carry no guest data.
-import { deriveCallList, workerHealth, type Heartbeat } from '#lib/domain/index.ts';
+import { deriveCallList, jobHealth, workerHealth, type Heartbeat, type ReadinessItem } from '#lib/domain/index.ts';
 import type { ResolvedPathname } from '$app/types';
 import { adminBookingHref } from '#lib/admin-nav.ts';
 import { m } from '#lib/paraglide/messages.js';
@@ -28,9 +29,12 @@ import {
 	getCallFeed,
 	getFutureFlagCandidates,
 	getHeartbeat,
+	getJobHealth,
 	type AdminBooking,
-	type FlagCandidate
+	type FlagCandidate,
+	type Job
 } from './db/queries/index.ts';
+import { loadReadiness, settingsCardHref } from './readiness.ts';
 import { displayName } from './display-name.ts';
 
 /** The two nav badges (UX-DR53): never summed, 0 when empty. */
@@ -61,6 +65,70 @@ export function workerWarning(heartbeat: Heartbeat | null, now: Instant, locale:
 	return m.admin_worker_failing({ time: clockText(heartbeat.failingSince ?? heartbeat.beatAt, now, locale) }, { locale });
 }
 
+/** The launch readiness message (Story 5.5): the heading and one line per open item. */
+export type ReadinessView = { heading: string; items: { text: string; href: string | null }[] };
+
+/** One line for a readiness item: no value, only what to fix (UX copy list #37). */
+function readinessText(item: ReadinessItem, locale: Locale): string {
+	const o = { locale };
+	switch (item.code) {
+		case 'keybox_code_missing':
+			return m.admin_ready_keybox_code({}, o);
+		case 'instructions_missing':
+			return m.admin_ready_instructions_missing({ lang: item.locale.toUpperCase() }, o);
+		case 'instructions_placeholder':
+			return m.admin_ready_instructions_placeholder({ lang: item.locale.toUpperCase() }, o);
+		case 'contact_missing':
+			return m.admin_ready_contact_missing({}, o);
+		case 'contact_placeholder':
+			return m.admin_ready_contact_placeholder({}, o);
+		case 'texts_placeholder':
+			return m.admin_ready_texts({ slots: item.target.slots.join(', ') }, o);
+		case 'season_unconfirmed':
+			return m.admin_ready_season({}, o);
+		case 'hours_unconfirmed':
+			return m.admin_ready_hours({}, o);
+		case 'password_missing':
+			return m.admin_ready_password({}, o);
+		case 'env_missing':
+			return m.admin_ready_env_missing({ name: item.target.name }, o);
+		case 'env_dev_value':
+			return m.admin_ready_env_dev_value({ name: item.target.name }, o);
+		case 'env_invalid':
+			return m.admin_ready_env_invalid({ name: item.target.name }, o);
+		case 'env_not_allowed':
+			return m.admin_ready_env_not_allowed({ name: item.target.name }, o);
+	}
+}
+
+/**
+ * Pure: the admin home's readiness message, or null when the check is clean. A settings item links
+ * to its card; env, text and password items name what to change instead.
+ */
+export function readinessView(items: ReadinessItem[], locale: Locale): ReadinessView | null {
+	if (items.length === 0) return null;
+	return {
+		heading: m.admin_ready_heading({}, { locale }),
+		items: items.map((item) => ({
+			text: readinessText(item, locale),
+			href: item.target.kind === 'card' ? settingsCardHref(item.target.card) : null
+		}))
+	};
+}
+
+/**
+ * Pure: one warning per job that has failed for 15 minutes (`jobHealth`), snapshot first, with the
+ * time of its first failure and what that means. Never the error, never guest data.
+ */
+export function jobWarnings(health: Record<Job, Instant | null>, now: Instant, locale: Locale): string[] {
+	const text = { analytics: m.admin_job_analytics_failing, purge: m.admin_job_purge_failing };
+	return (['analytics', 'purge'] as const).flatMap((job) => {
+		const since = health[job];
+		if (since === null || jobHealth(since, now) === 'ok') return [];
+		return [text[job]({ time: clockText(since, now, locale) }, { locale })];
+	});
+}
+
 /** One day group of "Nächste Buchungen": "Heute · Di 12. Januar" (an `h3`), its rows or the empty line. */
 export type NextGroup = { label: string; rows: AdminRow[]; empty: string | null };
 
@@ -68,7 +136,11 @@ export type NextGroup = { label: string; rows: AdminRow[]; empty: string | null 
 export type HomeFlag = { kind: 'outside' | 'refused'; text: string; links: { href: ResolvedPathname; text: string }[] };
 
 export type AdminHomeView = {
+	/** The launch readiness items (Story 5.5), or null when the check is clean. */
+	readiness: ReadinessView | null;
 	warning: string | null;
+	/** One line per failing scheduled job (Story 5.5), shown beside the worker warning. */
+	jobs: string[];
 	/** Bookings today and tomorrow. */
 	next: { heading: string; groups: NextGroup[] };
 	/** Bookings outside the current times, then bookings with a refused non-urgent email; only those not started. */
@@ -123,6 +195,25 @@ export function buildHomeFlags(candidates: FlagCandidate[], context: AdminRowCon
 	return flags;
 }
 
+/** An error's code for the log, never its message. */
+function errorCode(error: unknown): string {
+	const code = (error as { code?: unknown } | null)?.code;
+	return typeof code === 'string' && /^[A-Z][A-Z0-9_]{0,40}$/.test(code) ? code : 'error';
+}
+
+/**
+ * The readiness message, or null when the check is clean. A failing lookup must not take down the
+ * admin home: it is logged with its code and the message is left out.
+ */
+function safeReadiness(now: Instant, locale: Locale, db?: Parameters<typeof getHeartbeat>[0]): ReadinessView | null {
+	try {
+		return readinessView(loadReadiness(now, { db }), locale);
+	} catch (error) {
+		console.error(`[admin] readiness check failed: ${errorCode(error)}`);
+		return null;
+	}
+}
+
 export function loadAdminHome(
 	locale: Locale,
 	now: Instant = clockNow(),
@@ -132,7 +223,9 @@ export function loadAdminHome(
 	const day = today(now);
 	const bookings = getAdminBookings(toInstant(day, 0), toInstant(addDays(day, 2), 0), db);
 	return {
+		readiness: safeReadiness(now, locale, db),
 		warning: workerWarning(getHeartbeat(db), now, locale),
+		jobs: jobWarnings(getJobHealth(db), now, locale),
 		next: buildNextBookings(bookings, context),
 		flags: buildHomeFlags(getFutureFlagCandidates(now, db), context),
 		calls: loadCalls(locale, now, db),

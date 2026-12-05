@@ -139,6 +139,55 @@ describe('tick', () => {
 		expect(lines.at(-1)).toBe('[worker] jobs failed: error');
 	});
 
+	describe('job health (Story 5.5)', () => {
+		const health = () => sqlite.prepare('select job, failing_since from job_health order by job').all();
+		const heartbeat = () => sqlite.prepare('select beat_at, failing_since from worker_heartbeat').get();
+		const at = (now: string) => ({ ...deps(), now: () => now });
+
+		it('Snapshot fails: stores the first failure for that job only, keeps it, and the next success clears it', async () => {
+			sqlite.exec('alter table analytics_day rename to analytics_day_gone');
+			await tick(at('2027-01-10T14:45:00Z'));
+			expect(health()).toEqual([
+				{ job: 'analytics', failing_since: '2027-01-10T14:45:00Z' },
+				{ job: 'purge', failing_since: null }
+			]);
+			expect(heartbeat()).toEqual({ beat_at: '2027-01-10T14:45:00Z', failing_since: null });
+			await tick(at('2027-01-10T15:00:00Z'));
+			expect(health()).toContainEqual({ job: 'analytics', failing_since: '2027-01-10T14:45:00Z' });
+			expect(heartbeat()).toEqual({ beat_at: '2027-01-10T15:00:00Z', failing_since: null });
+			sqlite.exec('alter table analytics_day_gone rename to analytics_day');
+			await tick(at('2027-01-10T15:01:00Z'));
+			expect(health()).toEqual([
+				{ job: 'analytics', failing_since: null },
+				{ job: 'purge', failing_since: null }
+			]);
+		});
+
+		it('a failing purge is stored apart from the snapshot', async () => {
+			book();
+			sqlite.exec("create trigger no_purge before update of email on booking begin select raise(abort, 'nope'); end");
+			await tick(at('2027-09-01T10:00:00Z'));
+			expect(health()).toEqual([
+				{ job: 'analytics', failing_since: null },
+				{ job: 'purge', failing_since: '2027-09-01T10:00:00Z' }
+			]);
+		});
+
+		it('job_health write fails: logged with its code, the tick goes on (purge and heartbeat)', async () => {
+			book();
+			sqlite.exec("create trigger no_health before insert on job_health begin select raise(abort, 'nope'); end");
+			await tick(at('2027-09-01T10:00:00Z'));
+			expect(jobLines).toEqual([
+				'[worker] analytics bookings=1 days=112',
+				'[worker] analytics health failed: SQLITE_CONSTRAINT_TRIGGER',
+				'[worker] purge bookings=1',
+				'[worker] purge health failed: SQLITE_CONSTRAINT_TRIGGER'
+			]);
+			expect(heartbeat()).toEqual({ beat_at: '2027-09-01T10:00:00Z', failing_since: null });
+			expect(health()).toEqual([]);
+		});
+	});
+
 	it('records the heartbeat when the snapshot fails (Story 4.1)', async () => {
 		sqlite.exec('drop table analytics_day');
 		await tick(deps());

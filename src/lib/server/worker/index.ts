@@ -9,7 +9,9 @@
 // - the analytics snapshot (Story 4.1);
 // - the contact purge (Story 4.2), after it, so a record caught up in the same tick still gets its
 //   guest key. It runs even when the snapshot failed: the retention promise comes first.
-// Both are idempotent and log counts only.
+// Both are idempotent and log counts only. After each, the worker records its outcome in
+// `job_health` in a transaction of its own (Story 5.5, retro D3): the first failure since the
+// job's last success, cleared by the next success. A failed write is logged and the tick goes on.
 // The heartbeat row says two things (`workerHealth`, Story 2.5):
 // - `beat_at` is the last tick whose drain did not throw, so an old one flags a worker that has
 //   stopped or cannot reach its database. It does not say that mail goes out: a transient SMTP
@@ -29,6 +31,7 @@ import {
 	claimDueRow,
 	purgeContacts,
 	recordHeartbeat,
+	recordJobOutcome,
 	recordSendOutcome,
 	releaseHeldKeybox,
 	releaseStaleClaims,
@@ -217,21 +220,37 @@ export async function sendClaimedRow(row: ClaimedRow, deps: WorkerDeps = {}): Pr
 	ctx.log(`${prefix} ${recorded.code} smtp=${result.smtpCode ?? '-'}${due}`);
 }
 
-/** The scheduled jobs, each with its own error handling. */
+/**
+ * Records a job's outcome in its own transaction (Story 5.5). A failed write is logged with its code
+ * and the tick goes on.
+ */
+function recordJob(ctx: Omit<Context, 'mailer'>, job: 'analytics' | 'purge', outcome: 'ok' | 'failed', at: Instant): void {
+	try {
+		recordJobOutcome(job, outcome, { now: at, db: ctx.db });
+	} catch (error) {
+		ctx.log(`[worker] ${job} health failed: ${errorCode(error)}`);
+	}
+}
+
+/** The scheduled jobs, each with its own error handling and its outcome recorded (Story 5.5). */
 function runJobs(ctx: Omit<Context, 'mailer'>, at: Instant): void {
 	try {
 		const written = snapshotAnalytics({ now: at, db: ctx.db, guestKeySecret: ctx.guestKeySecret });
 		if (written.bookings > 0 || written.days > 0) {
 			ctx.log(`[worker] analytics bookings=${written.bookings} days=${written.days}`);
 		}
+		recordJob(ctx, 'analytics', 'ok', at);
 	} catch (error) {
 		ctx.log(`[worker] analytics failed: ${errorCode(error)}`);
+		recordJob(ctx, 'analytics', 'failed', at);
 	}
 	try {
 		const { purged } = purgeContacts({ now: at, db: ctx.db });
 		if (purged > 0) ctx.log(`[worker] purge bookings=${purged}`);
+		recordJob(ctx, 'purge', 'ok', at);
 	} catch (error) {
 		ctx.log(`[worker] purge failed: ${errorCode(error)}`);
+		recordJob(ctx, 'purge', 'failed', at);
 	}
 }
 

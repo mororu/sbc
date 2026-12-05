@@ -15,6 +15,9 @@
 //   with `field: 'start'`; dates overlapping any other row (inclusive) are `conflict` (a command
 //   check, no db constraint).
 // - keybox (Story 3.8): writes the trimmed code; only later claims snapshot it, nothing is resent.
+// Confirmation stamps (Story 5.5): every successful hours save sets `hours_confirmed_at` to `now`,
+// unchanged hours included; every successful season save sets that row's `confirmed_at`, and a row
+// created with "Nächste Saison anlegen" is confirmed at creation. The launch readiness check reads them.
 // Neither season nor keybox touches a booking (`season_id` included) or writes an outbox row.
 // Never throws for an expected outcome.
 import { eq } from 'drizzle-orm';
@@ -110,7 +113,9 @@ export function changeSettings(input: ChangeSettingsInput, options: { now?: Inst
 			const impact = getPreheatImpact({ minMin: input.minMin, maxMin: input.maxMin }, now, db);
 			if (impact.token !== input.impactToken) return { ok: false, code: 'stale' };
 		}
-		const updated = db.update(setting).set(columns).where(eq(setting.id, 1)).run();
+		// Saving the hours, changed or not, confirms them (Story 5.5).
+		const stamped = input.card === 'hours' ? { ...columns, hoursConfirmedAt: now } : columns;
+		const updated = db.update(setting).set(stamped).where(eq(setting.id, 1)).run();
 		if (updated.changes !== 1) throw new Error('The setting row is missing');
 		// After the write, so the helper's notices see the new window.
 		if (input.card === 'preheat') {
@@ -145,7 +150,8 @@ function saveSeason(value: { id: number | null; startDate: LocalDate; endDate: L
 		(r) => r.id !== value.id && compareDates(r.startDate, value.endDate) <= 0 && compareDates(value.startDate, r.endDate) <= 0
 	);
 	if (overlaps) return { ok: false, code: 'conflict' };
-	const dates = { startDate: value.startDate, endDate: value.endDate };
+	// Saving a season, changed or not, or creating one confirms its dates (Story 5.5).
+	const dates = { startDate: value.startDate, endDate: value.endDate, confirmedAt: now };
 	if (value.id === null) {
 		db.insert(season).values(dates).run();
 	} else {

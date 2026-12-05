@@ -189,7 +189,7 @@ describe('plain cards', () => {
 });
 
 describe('season and keybox (Story 3.8)', () => {
-	const seasons = () => sqlite().prepare('select * from season order by id').all();
+	const seasons = () => sqlite().prepare('select id, start_date, end_date from season order by id').all();
 	const bookings = () => JSON.stringify(sqlite().prepare('select * from booking order by id').all());
 
 	it('Edit current: saves in place; no outbox row, bookings unchanged', async () => {

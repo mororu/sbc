@@ -327,6 +327,37 @@ From now on `sauna-website` stays stopped. After a change of the `Caddyfile`, va
 cd /opt/sauna-booking && sudo docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
 ```
 
+## Opening to guests
+
+Before the first opening (Story 5.5), and again before every later season opening, two checks run clean, in this order, and their dates go into the table below. Until both are clean the site is up but not announced.
+
+**1. Browser tests**, on the dev machine, for the commit the running app was built from. Take it from the image's label, not from the checkout (which can be ahead of or behind what runs):
+
+```bash
+sudo docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' sauna-booking-app-1
+```
+
+It must be 40 characters of hex; if not, stop: the image was built without its commit. Check out that commit on the dev machine and run `npm run test:browser` (README, "Browser tests"). All pass. Write the commit into the table.
+
+**2. The readiness check**, on the VPS:
+
+```bash
+cd /opt/sauna-booking && sudo docker compose exec app npm run readiness; echo "exit $?"
+```
+
+It prints one line per open point and `exit 1`, or `ready` and `exit 0`. It never prints a value of a setting or a secret. Fix each line and run it again:
+
+- a line with `/admin/settings#…`: on that card of the settings page (the admin home lists the same points with links). The season dates and the operating hours count once the card is saved, also unchanged;
+- `Page texts still hold a placeholder`: the named texts in `messages/de.json` and `messages/en.json` (README, "For the operators: filling a slot"), then an update;
+- `… missing from the production env` or `… is still the development value`: the value in `.env` (see "Secrets"), then `sudo docker compose up -d --no-build app`;
+- `No admin password set`: "First deploy", step 6.
+
+Open the site only after `ready` and `exit 0`.
+
+| Opening | Commit | `npm run test:browser` clean (date) | `npm run readiness` exit 0 on the VPS (date) |
+| --- | --- | --- | --- |
+| First opening, season 2027 | | | |
+
 ## Password
 
 - Change it on `/admin/settings`. Forgotten: the block below replaces it and signs out every admin. Without `--reset` the command refuses to replace one.
