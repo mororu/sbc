@@ -268,7 +268,7 @@ Expected: `root:root 600`, `compose can read it`, `empty values: 0`.
 cd /opt/sauna-booking && sudo docker compose build --build-arg COMMIT="$(sudo git rev-parse HEAD)" app
 ```
 
-**2. The Caddyfile.** The website's notes keep the `buchen` block commented out until this deploy, so check that it is active. Expected: one line each, and neither starts with `#`.
+**2. The Caddyfile.** The website's notes keep the `buchen` block commented out until this deploy, so check that it is active. Expected: one line each, and neither starts with `#`. The **active** `buchen` block of the interim notice page sets a CSP of its own (with `form-action 'none'`), which would block the app's scripts and forms: **replace that whole block** with the commented one (`reverse_proxy app:3000`, no CSP), never add `reverse_proxy` into it. The check under "Quiet months", "Headers" catches a CSP left in it.
 
 ```bash
 grep -n '^buchen\.luegiseesauna\.ch' /opt/sauna-luegisee/deploy/Caddyfile
@@ -741,13 +741,167 @@ The data comes from Swiss Backup and the code from `main`: there is no productio
 
 Bookings made after the last backup (at most a day) are lost: compare with the confirmations guests show.
 
+## Quiet months
+
+Between seasons nobody looks at the server for weeks (Story 5.4). It patches itself, reboots at night when a patch needs it, comes back on its own, rotates its logs and warns when the disk fills up. What stays with the operators: the base images before each season, a look after a reboot and at the certificate, and the server checks at the end of this section. Statements here about Debian, Ubuntu and `unattended-upgrades` are **targets**: check them against your distribution's own documentation.
+
+### Headers
+
+The app sends the **Content-Security-Policy** itself (SvelteKit, `vite.config.ts`): only its own origin, no inline script but the theme script (by its hash) and SvelteKit's own (by a nonce per response), no framing. **Caddy** sends `Strict-Transport-Security`, `X-Content-Type-Options` and `Referrer-Policy` (the website's `(sicherheit)` snippet) and **no** CSP for `buchen`: two CSP headers would both apply, and the stricter one of the interim notice page would block the app's scripts. One place each, never both. Check it after each change of the `Caddyfile` and after an update:
+
+```bash
+curl -s -o /dev/null -D - https://buchen.luegiseesauna.ch/ | grep -iE '^(content-security-policy|strict-transport-security|x-content-type-options|referrer-policy):'
+awk '/^buchen\.luegiseesauna\.ch/,/^}/' /opt/sauna-luegisee/deploy/Caddyfile | grep -c 'Content-Security-Policy'
+```
+
+Expected: exactly one `content-security-policy` line, with `frame-ancestors 'none'`, a `'sha256-…'` and a `'nonce-…'` and no other host; `strict-transport-security: max-age=31536000`; `x-content-type-options: nosniff`; `referrer-policy: strict-origin-when-cross-origin`; then `0`. A second CSP line, or not `0`, means the `buchen` block still sets one, most likely the interim block with `reverse_proxy` added into it: replace the whole block with the commented one in the website's own folder (as under "First deploy", step 2), not on the server.
+
+### Logs
+
+Docker keeps each service's output in files of at most 10 MB, three per service (`logging` in `docker-compose.yml`). A changed `logging` applies when compose recreates the container: the first `sudo docker compose up -d --no-build` after this change recreates **caddy** too, so the website is away for a few seconds; the certificates stay on their volume. Check:
+
+```bash
+sudo docker inspect -f '{{.Name}} {{.HostConfig.LogConfig.Type}} {{json .HostConfig.LogConfig.Config}}' sauna-booking-app-1 sauna-booking-caddy-1
+```
+
+Expected for both: `json-file {"max-file":"3","max-size":"10m"}`.
+
+### Disk
+
+`scripts/disk-check.sh` looks at the file system of Docker's data (`docker info`: images, volumes, logs) and prints **one line** with `WARNING` when it is more than **80 %** full or when its usage cannot be read; otherwise nothing. It always ends with exit 0. Cron runs it every night after the backup of Story 5.3, into the same log:
+
+```bash
+printf '%s\n' \
+  'SHELL=/bin/bash' \
+  'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin' \
+  '15 3 * * * root /opt/sauna-booking/scripts/disk-check.sh >> /var/log/sauna-backup.log 2>&1' |
+  sudo tee /etc/cron.d/sauna-booking-disk > /dev/null
+sudo chmod 644 /etc/cron.d/sauna-booking-disk && cat /etc/cron.d/sauna-booking-disk
+sudo /opt/sauna-booking/scripts/disk-check.sh; echo "exit $?"
+sudo df -h "$(sudo docker info -f '{{.DockerRootDir}}')"
+```
+
+Expected: the cron line, then only `exit 0` (a `WARNING` line now means the disk is full already), and the usage below 80 %. Read `/var/log/sauna-backup.log` with the backup lines. A rollback to a commit before Story 5.4 removes the script, and cron then fails on it every night: remove `/etc/cron.d/sauna-booking-disk` until the update is back.
+
+**When it warns**, see what takes the space, then free it in this order. Never the commands under "How to read the blocks".
+
+```bash
+sudo docker system df
+sudo docker image ls sauna-booking-app
+```
+
+1. Old images of the app: keep `latest` and the commit that ran before it (the rollback image, "Update", step 1); remove older commits one by one by their full name, and the images without a name, as in "Update", step 6.
+2. The build cache (`Build Cache` above): `sudo docker builder prune -f`. The next build then downloads and compiles everything again and takes longer.
+3. Copies left from an update (`before-update-*`, `replaced-*`): "Update", step 6, once the update stays.
+4. Still above 80 %: `sudo du -xh --max-depth=2 / 2> /dev/null | sort -h | tail -20` shows where; ask before deleting anything else.
+
+### Patches
+
+**The host** installs security updates by itself (`unattended-upgrades`) and reboots at night when one needs it. Once:
+
+```bash
+sudo apt-get update && sudo apt-get install -y unattended-upgrades
+sudo dpkg-reconfigure -plow unattended-upgrades
+```
+
+Answer **Yes** to automatic updates. Then the reboot at night, after the backup (02:45) and the disk check (03:15):
+
+```bash
+printf '%s\n' \
+  'Unattended-Upgrade::Automatic-Reboot "true";' \
+  'Unattended-Upgrade::Automatic-Reboot-Time "04:30";' |
+  sudo tee /etc/apt/apt.conf.d/52sauna-booking-reboot > /dev/null
+apt-config dump | grep -E '^(APT::Periodic::(Update-Package-Lists|Unattended-Upgrade)|Unattended-Upgrade::(Automatic-Reboot|Automatic-Reboot-Time|Allowed-Origins|Origins-Pattern))'
+sudo unattended-upgrade --dry-run && echo "dry run ok"
+```
+
+Expected: both `APT::Periodic` values `"1"`, `Automatic-Reboot "true"`, `Automatic-Reboot-Time "04:30"`, origins that name the distribution's **security** archive, and `dry run ok`. Docker's own packages come from Docker's repository, which is not among those origins: Docker and Compose (5.7.0) change only by hand, with the base images below.
+
+**The base images** `node:26.13.0-alpine3.24` and `caddy:2.11.9-alpine` are pinned and change only by a commit. Bump them **before each season opens**, and at once when a **critical security advisory** concerns Node, Caddy or Alpine. Where to watch: the security releases on the Node.js blog (nodejs.org), the security advisories and releases of Caddy on GitHub (`caddyserver/caddy`), Alpine's security news (alpinelinux.org) and the tags on Docker Hub (`node`, `caddy`). On the dev machine:
+
+1. Pick the newest tags of the same lines (Node 26 LTS on the newest Alpine, Caddy 2 on Alpine) and find every place of the old ones: `git grep -n -e 'node:26' -e '26\.13\.0' -e 'caddy:2'`. Node's version is also in `.nvmrc`, `package.json` (`engines`, strict) and the README, and the notes' blocks above use the Caddy image.
+2. Change them all in one commit, then `npm ci`, `npm test`, `npm run check`, `npm run lint`, `npm run test:browser` and `npm run deploy:check` (both platforms).
+3. Deploy it as under "Update". The new Caddy image is pulled by `up` and caddy is recreated: the website is away for a few seconds.
+
+**A fix under the same tag.** Alpine and Node fixes often come as a rebuild of the same tag on Docker Hub: then nothing changes in the repository, and Docker keeps using the copy it has. Fetch the new ones before the start, in place of step 3 of "Update" (steps 1, 2 and 5 as usual):
+
+```bash
+cd /opt/sauna-booking && sudo docker compose build --pull --build-arg COMMIT="$(sudo git rev-parse HEAD)" app && sudo docker compose pull caddy
+sudo docker compose up -d --no-build
+sudo docker image ls --format '{{.Repository}}:{{.Tag}} {{.CreatedSince}}' | grep -E '^(node|caddy|sauna-booking-app):'
+```
+
+Expected: the image of the app built just now, `caddy` with the date of the new upstream build; both containers recreated.
+
+Docker and Compose themselves: check Docker's release notes before the season and update by hand as under "Preparing the host", Compose staying at the version these notes name.
+
+### After a reboot
+
+The services start by themselves (`restart: unless-stopped`, Docker enabled at boot). After an unattended reboot, look the next morning; after one of your own, at once. Before your own reboot, note the certificate dates of "Certificates" below.
+
+```bash
+cd /opt/sauna-booking
+uptime -s
+sudo docker compose ps
+sudo docker inspect -f '{{.Name}} started {{.State.StartedAt}}, restarts {{.RestartCount}}' sauna-booking-app-1 sauna-booking-caddy-1
+sudo docker compose exec -T app node -e "const D = require('better-sqlite3'); const d = new D('/data/app.sqlite'); d.pragma('busy_timeout = 5000'); console.log('now', new Date().toISOString(), d.prepare('select beat_at, failing_since from worker_heartbeat').get())"
+sudo docker compose logs --since 12h app | grep -E 'Listening on|\[worker\] outbox' | tail -20
+sudo docker compose logs --since 12h caddy | grep -cE 'obtaining certificate|certificate obtained successfully'
+```
+
+Expected:
+
+- `app` and `caddy` up, started after the boot time, restarts `0`: one app container, so one worker.
+- `beat_at` at most a few minutes before `now`, `failing_since` `null`: the worker ticks. Admin home shows no warning.
+- One `Listening on` since the boot. `[worker] outbox` lines only when mail was due: keybox emails that came due while the server was down go out late, as long as the booking has not started; later ones expire, and an overdue keybox email puts the booking on the call list (as after any outage).
+- `0` lines about obtaining a certificate: Caddy reused the one on its volume. The dates below are the same as before the reboot.
+
+### Certificates
+
+Caddy renews the certificates by itself, well before they expire. Look once a month, and before and after your own reboot:
+
+```bash
+for n in buchen.luegiseesauna.ch luegiseesauna.ch www.luegiseesauna.ch; do
+  echo "$n: $(echo | openssl s_client -connect "$n:443" -servername "$n" 2> /dev/null | openssl x509 -noout -startdate -enddate | tr '\n' ' ')"
+done
+cd /opt/sauna-booking && sudo docker compose logs --since 720h caddy | grep -iE 'renew|obtained' | tail -5
+```
+
+Expected: for each name, at least a third of the certificate's lifetime (`notAfter` minus `notBefore`) still ahead. After a renewal `notBefore` is recent, `notAfter` later than before, and the log has a line about renewing the name. Less than a third ahead and no renewal in the log: read `sudo docker compose logs --tail 200 caddy` for the error (DNS, port 80 closed, rate limit) before anything else.
+
+### Heartbeat drill
+
+On the **restored copy** of the restore test (Story 5.3, on the laptop, never on the VPS), while its app runs: set the heartbeat ten minutes back, open admin home, then reload after a minute. Put its app container's name in place of `CONTAINER`:
+
+```bash
+docker exec -i CONTAINER node -e "const D = require('better-sqlite3'); const d = new D('/data/app.sqlite'); d.pragma('busy_timeout = 5000'); d.prepare(\"update worker_heartbeat set beat_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-10 minutes') where id = 1\").run(); console.log(d.prepare('select beat_at from worker_heartbeat').get())"
+```
+
+Expected: admin home shows "Der Versand läuft seit … nicht." with the time ten minutes back; after the worker's next tick (at most about a minute) a reload shows no warning. `npm run test:browser` runs the same drill on every run.
+
+### Server checks for the quiet months
+
+Story 5.4 stays in review until every row has a date and a result.
+
+| # | Check | How | Date | Result |
+| --- | --- | --- | --- | --- |
+| Q1 | Headers through Caddy | the block under "Headers" | | |
+| Q2 | iOS Safari (current) | on an iPhone, in light and dark (the theme switch, then reload: no flash of the other theme): day view, booking form, a booking and its confirmation, admin home, the impact dialog (delete the test booking with it), settings (save one card). Safari's Web Inspector on a Mac shows no message about the Content Security Policy | | |
+| Q3 | Android Chrome (current) | the same on an Android phone; the console through `chrome://inspect` on a desktop Chrome | | |
+| Q4 | Log rotation | the block under "Logs" | | |
+| Q5 | Disk check | the block under "Disk"; a night later `sudo journalctl -u cron --since yesterday \| grep disk-check` shows cron ran it at 03:15, and `/var/log/sauna-backup.log` holds no `WARNING` | | |
+| Q6 | Unattended upgrades | the blocks under "Patches" | | |
+| Q7 | Reboot | `sudo reboot`, then the block under "After a reboot" | | |
+| Q8 | Certificate renewal | the block under "Certificates", once after the first renewal (the dates have moved) | | |
+| Q9 | Heartbeat drill | the block under "Heartbeat drill", on the restored copy | | |
+
 ## Local check
 
-`npm run deploy:check` on the dev machine (Docker running) builds the image from the committed state for linux/arm64 and linux/amd64 and runs the compose file behind a test Caddy with its own certificate authority: no published port, no real certificate, secrets made for the run, everything of its own removed afterwards. It also runs the copy, restore and remove blocks of these notes on its own volume. `-- --static` needs no daemon, `-- --native` skips the other platform. `npm run test:browser` covers a stop while a mail hangs.
+`npm run deploy:check` on the dev machine (Docker running) builds the image from the committed state for linux/arm64 and linux/amd64 and runs the compose file behind a test Caddy with its own certificate authority: no published port, no real certificate, secrets made for the run, everything of its own removed afterwards. It also runs the copy, restore and remove blocks of these notes on its own volume, and checks that the app's CSP arrives through Caddy on a page and a 404, and comes with a 500 the check causes straight at the app (not through Caddy), without HSTS, nosniff or Referrer-Policy from the app, and the log rotation of both containers. `-- --static` needs no daemon, `-- --native` skips the other platform. `npm run test:browser` covers a stop while a mail hangs, CSP violations on the pages of "Quiet months", the theme before first paint and the heartbeat drill; `npm test` covers `scripts/disk-check.sh` with stand-ins for `df` and `docker`.
 
 It runs `npm run mail:test` in the container against an SMTP host where nothing listens: it must load, report `transient` with exit 1, write no outbox row and print no secret.
 
-It cannot check: real DNS and certificates, the firewall, the build under 2 GB, a reboot, real client addresses (IPv6 included), real mail (SPF, DKIM, DMARC, delivery: "Mail", steps 3 to 5), the password prompt at a terminal, Compose 5.7.0, and the `git`, `apt`, `swap` and `.env` commands of these notes.
+It cannot check: real DNS and certificates (and their renewal), the firewall, the build under 2 GB, a reboot, real client addresses (IPv6 included), real mail (SPF, DKIM, DMARC, delivery: "Mail", steps 3 to 5), the password prompt at a terminal, Compose 5.7.0, the website's real `Caddyfile` and its headers, Safari and Chrome on phones, cron and `unattended-upgrades`, and the `git`, `apt`, `swap` and `.env` commands of these notes.
 
 `npm run backup:check` (Docker running) runs the backup scripts unchanged in a throwaway Alpine container with rclone, age and sqlite, against the app image built from the working tree and an rclone `local` remote on a volume: no connection to Swiss Backup or any S3, keys and secrets made for the run, everything of its own removed afterwards. It covers a backup while the app writes and serves, a corrupt copy, a full disk in the container and on the host, a remote that is down, an upload that arrives with the wrong size, an upload cut off in the middle, a run killed during the copy, the next night, 40 days of copies and the retention guards (clock, a copy from the future, a much smaller copy, a failing delete), the secrets, the file modes, and the restore test's blocks of these notes (marked `backup-check: …`, steps 3 to 6) with the right and a wrong key. rclone and `date` are replaced by small shims in the cases that need a failure or another clock. It cannot check Swiss Backup itself, cron, the server's time zone, steps 1 and 2 and the build of step 4 of the restore test, and the real restore.
 

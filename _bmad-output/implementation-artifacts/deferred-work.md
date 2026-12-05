@@ -144,12 +144,4 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-2-mail-from-luegiseesauna.md`
   summary: The lint-boundary test `src/eslint-boundaries.test.ts > blocks domain → db by alias` failed once under full-suite load and passed on four reruns; likely the first ESLint load hitting the test timeout.
   evidence: Story 5.2 review (coordinator's run). A longer timeout for that file, or warming ESLint once in `beforeAll`, would settle it.
-- source_spec: `_bmad-output/implementation-artifacts/spec-5-3-nightly-backups.md`
-  summary: A failed backup night shows only as one line in `/var/log/sauna-backup.log` on the VPS; nothing alerts the operators. Consider a warning on the admin home or a mail when the newest remote copy is older than a day.
-  evidence: Story 5.3; the deploy notes ask for a weekly look at the log. Monitoring is deferred in the architecture (review M7).
-- source_spec: `_bmad-output/implementation-artifacts/spec-5-3-nightly-backups.md`
-  summary: Encrypted copies of `.env` on Swiss Backup are never deleted, so rotated SMTP passwords stay there (encrypted) for good; consider keeping only the newest few.
-  evidence: Story 5.3; the spec limits retention to the database copies, and a secrets copy may be the only one for months.
-- source_spec: `_bmad-output/implementation-artifacts/spec-5-3-nightly-backups.md`
-  summary: The privacy statement says purged data stays in backups "up to 30 days", but a copy goes at the first good night after it is 30 days old (up to a day later) and stays longer while nights fail.
-  evidence: Story 5.3, `scripts/backup.sh` retention; written in the deploy notes. The operators choose the wording when they remove the `[PLATZHALTER]` marker.
+  resolved: Story 5.4 review, 2026-12-04. The file loads ESLint once in `beforeAll` (120 s) and gives each row 30 s; it failed again under full-suite load with parallel Docker builds before the change.

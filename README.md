@@ -36,7 +36,7 @@ npm run dev
 
 ## Browser tests
 
-`npm run test:browser` tests the key flows in a real browser (Playwright, Chromium only, at 360 px and 1280 px): a guest books in German and in English, a stale offer, an admin deletes a booking through the impact dialog, an admin works the call list, the clean stop on SIGTERM (Story 5.1), and the brand (titles, logo, favicons, font from the own origin, the header at 320 px). It takes a little over a minute, because the confirmation mail goes out with the worker's next tick.
+`npm run test:browser` tests the key flows in a real browser (Playwright, Chromium only, at 360 px and 1280 px): a guest books in German and in English, a stale offer, an admin deletes a booking through the impact dialog, an admin works the call list, the clean stop on SIGTERM (Story 5.1), the brand (titles, logo, favicons, font from the own origin, the header at 320 px), and Story 5.4: the CSP header on guest, admin and error pages, the stored theme before first paint in light and dark through booking, the impact dialog and a settings save, and the heartbeat drill. **Every test fails on a CSP violation** (`browser/test.ts`: a `securitypolicyviolation` event or a console message about the policy). It takes about two minutes, because the confirmation mail and the heartbeat drill wait for the worker's next tick.
 
 - **Needs:** Google Chrome installed on the machine. The tests use it through Playwright's `channel: 'chrome'`; no browser is ever downloaded. Install the packages with `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci` to be sure.
 - **Build:** the script first removes `build-browser/`, so it can never test an old build, and then runs `vite build --mode browser`, which writes to `build-browser/` and leaves out `kit.paths.origin`, so form posts from localhost pass the CSRF check. Only this mode does that: every other build keeps `https://buchen.luegiseesauna.ch` (`scripts/vite-config.test.ts`). `build-browser/` is ignored by git and must never be deployed.
@@ -46,6 +46,14 @@ npm run dev
 ## Deployment
 
 `Dockerfile`, `docker-compose.yml` and `.env.production.example` run the app behind Caddy on the VPS; [`deploy/README.md`](deploy/README.md) has the steps, the secrets, the rollback, the backups and the checks on the server.
+
+### Security headers and quiet months (Story 5.4)
+
+- **CSP from SvelteKit** (`kit.csp` in `vite.config.ts`, every build and `vite dev`): `default-src 'self'`, `script-src 'self'` with the theme script's hash and SvelteKit's nonce per response (mode `auto`; nothing is prerendered), `style-src 'self' 'unsafe-inline'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`. No other origin, no `'unsafe-inline'` or `'unsafe-eval'` for scripts. Styles keep `'unsafe-inline'` for two style attributes, `<div style="display: contents">` in `app.html` and SvelteKit's route announcer, which Svelte creates from an HTML template; without it the browser tests see both blocked on every page. The directives live in `src/lib/server/csp.ts`; an error thrown in a hook, which SvelteKit would answer with its built-in error page without a CSP, is answered by `hooks.server.ts` with the same policy (no nonce, no script). `build.assetsInlineLimit: 0` keeps every asset a file of the own origin.
+- **HSTS, `X-Content-Type-Options` and `Referrer-Policy` come from Caddy only** (the website's `(sicherheit)` snippet), and Caddy sets no CSP for `buchen`: one place each. The app sets none of them; the browser tests and `deploy:check` assert the app's side, the deploy notes the server's.
+- **Logs:** `json-file`, 10 MB, three files per service (`docker-compose.yml`, checked by `deploy:check`).
+- **Disk:** `scripts/disk-check.sh` prints one `WARNING` line when the file system of Docker's data is more than 80 % full or unreadable, and always exits 0; root cron runs it after the nightly backup. `scripts/disk-check.test.ts` runs it against stand-ins for `df` and `docker`.
+- **Patches, reboots, certificates, the heartbeat drill** and the server checks: deploy notes, "Quiet months".
 
 ## Layers
 
@@ -76,7 +84,7 @@ Every string the dev agent drafted, with its key, DE and EN, is in one list: the
 ## Page shell
 
 - **Tokens:** every colour, type role, spacing value and border lives in `src/lib/styles/tokens.css`, taken from the DESIGN.md frontmatter. No hex colour may appear anywhere else in `src/` (checked by `src/lib/styles/tokens.test.ts`). Small text that carries meaning (`body-sm`, `segment`) uses weight 400 instead of 300, per the resolved ambiguity of 2026-11-08.
-- **Theme:** the first visit follows `prefers-color-scheme`. The theme switch stores `light` or `dark` in `localStorage.theme`, the only storage key. An inline script in `src/app.html` applies it before first paint, so there is no flash. Once a choice is stored it always wins. The production CSP must allow this script by hash (Epic 5). `src/app-html.test.ts` pins the current hash, so any edit to the script fails a test until the hash is updated in both places. Without JavaScript the switch stays hidden (it could not work), and the page follows the device setting.
+- **Theme:** the first visit follows `prefers-color-scheme`. The theme switch stores `light` or `dark` in `localStorage.theme`, the only storage key. An inline script in `src/app.html` applies it before first paint, so there is no flash. Once a choice is stored it always wins. The CSP allows this script by its hash, `THEME_SCRIPT_HASH` in `src/lib/server/csp.ts` (Story 5.4): `scripts/vite-config.test.ts` computes the hash of the script in `app.html` and fails until the constant is updated, so a changed script never ships blocked. Without JavaScript the switch stays hidden (it could not work), and the page follows the device setting.
 - **Language:** the "DE | EN" links go to `GET /lang/{de|en}?to=<current path and query>`. The route stores the Paraglide cookie (`PARAGLIDE_LOCALE`, the only guest cookie; not HttpOnly because Paraglide also reads it in the browser) and redirects back with 303. Only same-origin paths are accepted as `to`; anything else returns to `/`. This works without JavaScript. `<html lang>` is `de-CH` for German and `en` for English.
 
 ### Contrast

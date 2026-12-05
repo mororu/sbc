@@ -4,6 +4,9 @@ import { startApp, type App } from './app.ts';
 
 export { expect };
 
+/** The page function through which every page of a test reports a CSP violation. */
+const CSP_BINDING = '__reportCspViolation';
+
 export const test = base.extend<{ app: App }>({
 	// eslint-disable-next-line no-empty-pattern -- Playwright reads the fixture's dependencies from here
 	app: async ({}, use, testInfo) => {
@@ -16,8 +19,24 @@ export const test = base.extend<{ app: App }>({
 		}
 	},
 	// The pages must work with the app alone: a request to another host, from any page of the context,
-	// is blocked and fails the test.
+	// is blocked and fails the test. So does anything the Content-Security-Policy blocks (Story 5.4):
+	// each `securitypolicyviolation` event and each console message about the policy.
 	context: async ({ app, context }, use) => {
+		const violations: string[] = [];
+		await context.exposeBinding(CSP_BINDING, (_source, text: string) => void violations.push(text));
+		await context.addInitScript((binding) => {
+			document.addEventListener(
+				'securitypolicyviolation',
+				(event) => {
+					const report = (window as unknown as Record<string, (text: string) => Promise<void>>)[binding];
+					void report(`${event.effectiveDirective} blocked ${event.blockedURI || 'inline'} on ${location.pathname} (${event.sourceFile}:${event.lineNumber})`);
+				},
+				true
+			);
+		}, CSP_BINDING);
+		context.on('console', (message) => {
+			if (/Content.Security.Policy/i.test(message.text())) violations.push(`console ${message.type()}: ${message.text()}`);
+		});
 		const foreign: string[] = [];
 		await context.route(
 			(url) => url.origin !== app.url,
@@ -31,7 +50,13 @@ export const test = base.extend<{ app: App }>({
 			void socket.close();
 		});
 		await use(context);
+		// A report still on its way from a page: a round trip to each open page after a short wait comes
+		// back only after it (the page's messages arrive in order).
+		for (const page of context.pages()) {
+			await page.evaluate(() => new Promise((done) => setTimeout(done, 100))).catch(() => {});
+		}
 		expect(foreign).toEqual([]);
+		expect(violations).toEqual([]);
 	},
 	serviceWorkers: 'block',
 	baseURL: async ({ app }, use) => use(app.url),

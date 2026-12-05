@@ -2336,6 +2336,8 @@ So that the app can sit idle between seasons and still be safe and working when 
 
 **Covers:** NFR-7, NFR-8, NFR-9, FR-11, UX-DR10, UX-DR46, UX-DR76, AD-5, AD-11, AD-17, Additional Requirements (Before first public deploy: security headers/CSP, OS patching, Docker log rotation)
 
+**Settled in implementation (spec 5.4):** the CSP from `kit.csp` (mode `auto`: SvelteKit's nonce per response, the theme script by `THEME_SCRIPT_HASH`), `style-src 'self' 'unsafe-inline'` for the style attributes of `app.html` and SvelteKit's route announcer; HSTS, nosniff and Referrer-Policy from the website's Caddy `(sicherheit)` snippet only; logs `json-file` 10 MB × 3; `scripts/disk-check.sh` at 80 % from root cron after the backup; unattended security upgrades with a reboot at 04:30; base-image bumps, the checks after a reboot, the certificate check and the heartbeat drill in `deploy/README.md`, "Quiet months". An error thrown in a hook is answered by the hook with the same CSP (review); no asset is inlined as `data:`.
+
 ### Story 5.5: Launch readiness check
 
 As an operator,

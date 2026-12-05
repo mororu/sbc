@@ -35,6 +35,8 @@ export type App = {
 	/** Inserts an outbox row. */
 	addOutbox: (bookingId: number, kind: string, state: string, dueAt: string) => void;
 	query: <T>(sql: string, ...values: unknown[]) => T[];
+	/** Runs a statement that returns no rows. */
+	run: (sql: string, ...values: unknown[]) => void;
 	/** The emails in the sink, as they were written. */
 	mails: () => string[];
 	/** Sends SIGTERM, as `docker compose stop` does, and resolves with how the process ended. */
@@ -178,6 +180,7 @@ export async function startApp({ port = 0, prefix = 'sauna-browser-', env: extra
 			addOutbox: (bookingId, kind, state, dueAt) =>
 				sqlite.prepare('insert into outbox (booking_id, kind, state, due_at) values (?, ?, ?, ?)').run(bookingId, kind, state, dueAt),
 			query: <T>(sql: string, ...values: unknown[]) => sqlite.prepare(sql).all(...values) as T[],
+			run: (sql, ...values) => void sqlite.prepare(sql).run(...values),
 			mails: () => (existsSync(sink) ? readdirSync(sink).map((f) => readFileSync(join(sink, f), 'utf8')) : []),
 			terminate,
 			stop

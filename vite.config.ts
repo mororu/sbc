@@ -3,11 +3,17 @@ import { defineConfig } from 'vitest/config';
 import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { clientTimeGuard } from './scripts/client-time-guard.ts';
+import { CSP_DIRECTIVES } from './src/lib/server/csp.ts';
 
 /** `vite build --mode browser`: the build the browser tests run on localhost, never deployed (see README). */
 const BROWSER_TEST_MODE = 'browser';
 
 export default defineConfig(({ command, mode }) => ({
+	build: {
+		// Every asset as a file of the own origin, never a `data:` URL: the CSP allows images, fonts and
+		// styles from 'self' only (Story 5.4).
+		assetsInlineLimit: 0
+	},
 	plugins: [
 		sveltekit({
 			compilerOptions: {
@@ -23,7 +29,11 @@ export default defineConfig(({ command, mode }) => ({
 				// is localhost, and a fixed origin would make SvelteKit's CSRF check reject forms. The same
 				// holds for the browser-test build; every other build keeps the production origin.
 				origin: command === 'build' && mode !== BROWSER_TEST_MODE ? 'https://buchen.luegiseesauna.ch' : undefined
-			}
+			},
+			// The Content-Security-Policy of every page (Story 5.4), from src/lib/server/csp.ts. SvelteKit sends
+			// it as a header and adds the nonce of its own inline hydration script per response ('auto':
+			// nonces, as no page is prerendered).
+			csp: { mode: 'auto', directives: CSP_DIRECTIVES }
 		}),
 
 		paraglideVitePlugin({

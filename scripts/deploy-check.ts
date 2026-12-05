@@ -23,6 +23,8 @@ const NODE_IMAGE = 'node:26.13.0-alpine3.24';
 const GRACE_S = 30;
 /** Compose's `mem_limit` as measured (deploy/README.md). */
 const MEMORY_MIB = 512;
+/** Docker's log files per service (Story 5.4): rotated at 10 MB, three kept. */
+const LOGGING = { driver: 'json-file', options: { 'max-file': '3', 'max-size': '10m' } };
 const MIGRATIONS = 'src/lib/server/db/migrations';
 
 const args = process.argv.slice(2);
@@ -166,6 +168,7 @@ type Service = {
 	mem_limit?: string;
 	init?: boolean;
 	stop_grace_period?: string;
+	logging?: { driver?: string; options?: Record<string, string> };
 };
 type Config = { services: Record<string, Service>; volumes: Record<string, unknown> };
 
@@ -197,6 +200,7 @@ async function staticChecks(): Promise<Config> {
 	check(row, `app may use ${MEMORY_MIB} MiB`, Number(app.mem_limit) === MEMORY_MIB * 1024 * 1024, `${Number(app.mem_limit) / 1024 / 1024} MiB`);
 	check(row, 'app runs under a small init', app.init === true);
 	check(row, `app has ${GRACE_S} s to stop`, app.stop_grace_period === `${GRACE_S}s`, app.stop_grace_period);
+	check(row, 'app and caddy rotate their logs: json-file, 10 MB, 3 files', same(app.logging, LOGGING) && same(caddy.logging, LOGGING), JSON.stringify({ app: app.logging, caddy: caddy.logging }));
 
 	const names = readFileSync(join(ROOT, '.env.production.example'), 'utf8').split('\n').filter((l) => l !== '' && !l.startsWith('#'));
 	check(row, '.env.production.example lists the names, without values', same([...names].sort(), Object.keys(envValues).map((n) => `${n}=`).sort()), names.join(' '));
@@ -466,6 +470,22 @@ async function checkCompose(config: Config, context: string): Promise<void> {
 	for (const s of ['app', 'caddy']) published.push(...Object.values(await inspect<Record<string, unknown>>(await containerId(s), '{{json .NetworkSettings.Ports}}')).filter((p) => p !== null));
 	check('HTTP', 'no container of the check publishes a port', published.length === 0);
 
+	// Headers (Story 5.4): the CSP comes from the app, through Caddy. HSTS, nosniff and Referrer-Policy
+	// come from the website's Caddyfile only, which this check does not use: the app sends none of them.
+	const csp = (r: Response) => String(r.headers['content-security-policy'] ?? '');
+	const strict = (r: Response) =>
+		[`default-src 'self'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`].every((d) => csp(r).includes(d)) &&
+		/(^|; )script-src 'self' 'sha256-[A-Za-z0-9+/]+=*' 'nonce-[A-Za-z0-9+/]+=*'(;|$)/.test(csp(r)) &&
+		!/https?:|\*/.test(csp(r));
+	const caddyHeaders = (r: Response) => ['strict-transport-security', 'x-content-type-options', 'referrer-policy'].filter((h) => r.headers[h] !== undefined);
+	const [notFound] = await a([{ url: `${ORIGIN}/nothing-here` }]);
+	check('Headers', 'the app sends its CSP through Caddy, on a page and a 404', [home, notFound].every(strict) && notFound.status === 404, csp(home));
+	check('Headers', 'the app sends no HSTS, nosniff or Referrer-Policy (Caddy sets them)', [home, notFound, admin].every((r) => caddyHeaders(r).length === 0), [home, notFound, admin].flatMap(caddyHeaders).join(' '));
+	for (const s of ['app', 'caddy']) {
+		const config = await inspect<{ Type: string; Config: Record<string, string> }>(await containerId(s), '{{json .HostConfig.LogConfig}}');
+		check('Logs', `${s}: Docker rotates its log at 10 MB, 3 files`, same({ driver: config.Type, options: config.Config }, LOGGING), JSON.stringify(config));
+	}
+
 	// Password
 	const passwords = [`first ${randomBytes(6).toString('hex')}`, `second ${randomBytes(6).toString('hex')}`];
 	private_.push(...passwords, 'wrong password');
@@ -524,6 +544,7 @@ async function checkCompose(config: Config, context: string): Promise<void> {
 		{ url: `${ORIGIN}${/^[^?]*/.exec(booked)?.[0]}`, form: contact, headers: { origin: ORIGIN } }
 	]);
 	check('Logs', 'the errors happened (400, 404, 403, 500, 405)', same(status([malformed, missing, foreign, direct, cut]), [400, 404, 403, 500, 405]), status([malformed, missing, foreign, direct, cut]));
+	check('Headers', 'the error pages of the 404 and the 500 carry the CSP', strict(missing) && strict(direct), `${csp(missing)} | ${csp(direct)}`);
 	await until('a send attempt in the log', 100, async () => /\[worker\] outbox \d+ confirmation/.test(await logsOf('app')));
 	const logs = { app: await logsOf('app'), caddy: await logsOf('caddy') };
 	checkPrivate('app running', logs.app, '[worker] outbox');

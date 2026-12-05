@@ -1,6 +1,6 @@
 // The inline theme script in app.html (UX-DR10, UX-DR76): it runs before first paint, so it is
-// tested here by running its exact source against stand-in document and localStorage objects.
-import { createHash } from 'node:crypto';
+// tested here by running its exact source against stand-in document and localStorage objects. Its
+// CSP hash is checked in scripts/vite-config.test.ts.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -41,10 +41,5 @@ describe('inline theme script', () => {
 		const component = readFileSync('src/lib/components/ThemeSwitch.svelte', 'utf8');
 		expect(scripts[0]).toContain("localStorage.getItem('theme')");
 		expect(component).toContain("localStorage.setItem('theme', theme)");
-	});
-
-	it('keeps a known CSP hash (update the production CSP when this changes)', () => {
-		const hash = createHash('sha256').update(scripts[0]).digest('base64');
-		expect(`sha256-${hash}`).toMatchInlineSnapshot(`"sha256-T2Mcg8DZ+ZtlP8Be/TnKVZmPykig5ki7TKMTpCnEoHM="`);
 	});
 });
