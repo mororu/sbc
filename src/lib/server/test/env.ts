@@ -11,7 +11,7 @@ export const TEST_ENV: Env = {
 	devNow: null
 };
 
-/** `getEnv` over an in-memory database, with `now` read on every call. */
-export function mockEnv(now: () => string | null): { getEnv: () => Env } {
-	return { getEnv: () => ({ ...TEST_ENV, devNow: now() }) };
+/** `getEnv` over an in-memory database, with `now` read on every call; no production env gaps. */
+export function mockEnv(now: () => string | null): { getEnv: () => Env; readEnvGaps: () => [] } {
+	return { getEnv: () => ({ ...TEST_ENV, devNow: now() }), readEnvGaps: () => [] };
 }

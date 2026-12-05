@@ -2,20 +2,22 @@
 	Inline message (DESIGN.md inline-message): a bordered note with an icon, at the top of the content
 	it refers to. Errors use `role="alert"` and the error colour; info uses `role="status"` and text.
 	`id`: lets a field point at the message with aria-describedby.
+	`children`: more content under the text, such as a list (the admin home's readiness items).
 	`focus`: focusable (tabindex -1) and focused when it appears. `autofocus` does it on a plain page
 	load without JavaScript, and SvelteKit honours it after a client navigation; the mount effect
 	covers a message that appears without a navigation (an enhanced form's failure).
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import Icon from './Icon.svelte';
 
 	let {
 		text,
 		kind = 'error',
 		focus = false,
-		id
-	}: { text: string; kind?: 'error' | 'info'; focus?: boolean; id?: string } = $props();
+		id,
+		children
+	}: { text: string; kind?: 'error' | 'info'; focus?: boolean; id?: string; children?: Snippet } = $props();
 
 	let element: HTMLElement | undefined = $state();
 	onMount(() => {
@@ -33,7 +35,14 @@
 	bind:this={element}
 >
 	<Icon name={kind === 'error' ? 'error' : 'check'} />
-	<p>{text}</p>
+	{#if children}
+		<div class="body">
+			<p>{text}</p>
+			{@render children()}
+		</div>
+	{:else}
+		<p>{text}</p>
+	{/if}
 </div>
 
 <style>

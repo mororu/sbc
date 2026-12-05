@@ -31,7 +31,7 @@ import {
 	buildAdminDayView,
 	type AdminRowContext
 } from '#lib/server/admin-day-view.ts';
-import { buildHomeFlags, buildNextBookings } from '#lib/server/admin-view.ts';
+import { buildHomeFlags, buildNextBookings, jobWarnings, readinessView } from '#lib/server/admin-view.ts';
 import type { AdminBooking, DeletionImpact, ReplyReminderRow } from '#lib/server/db/queries/index.ts';
 import { buildReplies } from '#lib/server/reply-view.ts';
 import { buildCallItem, buildCalls, type CallItemInput } from '#lib/server/call-view.ts';
@@ -197,7 +197,9 @@ const booking = (over: Partial<AdminBooking> = {}): AdminBooking => ({
 	...over
 });
 const emptyHome = {
+	readiness: null,
 	warning: null,
+	jobs: [] as string[],
 	next: buildNextBookings([], context),
 	flags: [],
 	calls: buildCalls([], 'de'),
@@ -244,6 +246,53 @@ describe('admin home', () => {
 		expect(body.slice(body.indexOf('Morgen · '))).toContain('Keine Buchungen an diesem Tag.');
 		expect(body).toContain('1 Buchung liegt ausserhalb der neuen Zeiten. Sie bleibt gültig.');
 		expect(body).toMatch(/<a href="\/admin\/booking\/9"[^>]*>Di 12. Januar, 21:30 · Mia Keller<\/a>/);
+	});
+});
+
+describe('admin home: readiness and job warnings (Story 5.5)', () => {
+	const items = readinessView(
+		[
+			{ code: 'keybox_code_missing', target: { kind: 'card', card: 'keybox' } },
+			{ code: 'instructions_placeholder', locale: 'en', target: { kind: 'card', card: 'instructions' } },
+			{ code: 'texts_placeholder', target: { kind: 'texts', slots: ['info_location'] } },
+			{ code: 'env_missing', target: { kind: 'env', name: 'SMTP_PASS' } }
+		],
+		'de'
+	);
+
+	it('lists the open items in an error inline message at the top, linking to the settings cards', () => {
+		const { body } = render(HomePage, { props: { data: { home: { ...emptyHome, readiness: items, warning: 'Der Versand läuft nicht.' } } } as never });
+		const top = body.slice(body.indexOf('</h1>'), body.indexOf('Der Versand läuft nicht.'));
+		expect(top).toContain('role="alert"');
+		expect(top).toContain('Vor dem Start noch offen:');
+		expect(top).toMatch(/<a href="\/admin\/settings#settings-keybox-title"[^>]*>Schlüsselbox-Code fehlt<\/a>/);
+		expect(top).toMatch(/<a href="\/admin\/settings#settings-instructions-title"[^>]*>In der Anleitung EN steht noch ein Platzhalter<\/a>/);
+		expect(textOf(top)).toContain('Texte mit Platzhalter (in messages/de.json und en.json): info_location');
+		expect(textOf(top)).toContain('SMTP_PASS fehlt in der Server-Umgebung');
+		expect(top.match(/<a /g)).toHaveLength(2);
+		expect(body.indexOf('Vor dem Start noch offen:')).toBeLessThan(body.indexOf('Der Versand läuft nicht.'));
+	});
+
+	it('shows the readiness message and the job warnings while the worker is healthy', () => {
+		const jobs = ['Seit 14:45 klappt die Auswertung nicht: Die Zahlen der Saison haben Lücken.'];
+		const { body } = render(HomePage, { props: { data: { home: { ...emptyHome, readiness: items, jobs } } } as never });
+		expect(body.match(/role="alert"/g)).toHaveLength(2);
+		expect(body).toContain('Vor dem Start noch offen:');
+		expect(body).toContain(jobs[0]);
+	});
+
+	it('All set: no readiness message', () => {
+		expect(readinessView([], 'de')).toBeNull();
+		const { body } = render(HomePage, { props: { data: { home: emptyHome } } as never });
+		expect(body).not.toContain('Vor dem Start');
+	});
+
+	it('Snapshot fails 15 min: one warning per failing job beside the worker warning, never instead of it', () => {
+		const jobs = jobWarnings({ analytics: '2027-01-12T13:45:00Z', purge: '2027-01-12T13:50:00Z' }, '2027-01-12T14:00:00Z', 'de');
+		expect(jobs).toEqual(['Seit 14:45 klappt die Auswertung nicht: Die Zahlen der Saison haben Lücken.']);
+		const { body } = render(HomePage, { props: { data: { home: { ...emptyHome, warning: 'Der Versand läuft nicht.', jobs } } } as never });
+		expect(body.match(/role="alert"/g)).toHaveLength(2);
+		expect(body.indexOf('Der Versand läuft nicht.')).toBeLessThan(body.indexOf('Seit 14:45 klappt die Auswertung nicht'));
 	});
 });
 
