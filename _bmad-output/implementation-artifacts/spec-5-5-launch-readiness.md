@@ -72,6 +72,8 @@ context:
 
 ## Spec Change Log
 
+- **2026-12-05, review 1** (no leak, no false "ready"): an ended seeded season is no item (it can no longer be saved); `envGaps` also names what `parseEnv` refuses in production (secret under 32 characters, invalid `SMTP_PORT`, `DEV_NOW` set); the CLI reports a `DATABASE_PATH` with no database without creating one, and a read failure as a fixed line with the error code; the admin home shows production env gaps and survives a failing readiness lookup (logged, message left out); any square bracket in the instructions is a placeholder; the opening step takes the commit from the running image's label; the readiness list is named by the message's first line and has no live role. `deploy:check` runs `npm run readiness` in the image (after the merge of 5.3 and 5.4). New copy: `admin_ready_env_invalid`, `admin_ready_env_not_allowed` (within list #37).
+
 ## Design Notes
 
 **Why a `job_health` table:** the heartbeat row is about mail and the worker; a separate row per job keeps "neither touches the heartbeat or the other job" true by construction.
