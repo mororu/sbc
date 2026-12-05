@@ -268,7 +268,7 @@ Expected: `root:root 600`, `compose can read it`, `empty values: 0`.
 cd /opt/sauna-booking && sudo docker compose build --build-arg COMMIT="$(sudo git rev-parse HEAD)" app
 ```
 
-**2. The Caddyfile.** The website's notes keep the `buchen` block commented out until this deploy, so check that it is active. Expected: one line each, and neither starts with `#`.
+**2. The Caddyfile.** The website's notes keep the `buchen` block commented out until this deploy, so check that it is active. Expected: one line each, and neither starts with `#`. The **active** `buchen` block of the interim notice page sets a CSP of its own (with `form-action 'none'`), which would block the app's scripts and forms: **replace that whole block** with the commented one (`reverse_proxy app:3000`, no CSP), never add `reverse_proxy` into it. The check under "Quiet months", "Headers" catches a CSP left in it.
 
 ```bash
 grep -n '^buchen\.luegiseesauna\.ch' /opt/sauna-luegisee/deploy/Caddyfile
@@ -502,7 +502,7 @@ curl -s -o /dev/null -D - https://buchen.luegiseesauna.ch/ | grep -iE '^(content
 awk '/^buchen\.luegiseesauna\.ch/,/^}/' /opt/sauna-luegisee/deploy/Caddyfile | grep -c 'Content-Security-Policy'
 ```
 
-Expected: exactly one `content-security-policy` line, with `frame-ancestors 'none'`, a `'sha256-…'` and a `'nonce-…'` and no other host; `strict-transport-security: max-age=31536000`; `x-content-type-options: nosniff`; `referrer-policy: strict-origin-when-cross-origin`; then `0`. A second CSP line, or not `0`, means the `buchen` block still sets one: change it in the website's own folder (as under "First deploy", step 2), not on the server.
+Expected: exactly one `content-security-policy` line, with `frame-ancestors 'none'`, a `'sha256-…'` and a `'nonce-…'` and no other host; `strict-transport-security: max-age=31536000`; `x-content-type-options: nosniff`; `referrer-policy: strict-origin-when-cross-origin`; then `0`. A second CSP line, or not `0`, means the `buchen` block still sets one, most likely the interim block with `reverse_proxy` added into it: replace the whole block with the commented one in the website's own folder (as under "First deploy", step 2), not on the server.
 
 ### Logs
 
@@ -529,7 +529,7 @@ sudo /opt/sauna-booking/scripts/disk-check.sh; echo "exit $?"
 sudo df -h "$(sudo docker info -f '{{.DockerRootDir}}')"
 ```
 
-Expected: the cron line, then only `exit 0` (a `WARNING` line now means the disk is full already), and the usage below 80 %. Read `/var/log/sauna-backup.log` with the backup lines.
+Expected: the cron line, then only `exit 0` (a `WARNING` line now means the disk is full already), and the usage below 80 %. Read `/var/log/sauna-backup.log` with the backup lines. A rollback to a commit before Story 5.4 removes the script, and cron then fails on it every night: remove `/etc/cron.d/sauna-booking-disk` until the update is back.
 
 **When it warns**, see what takes the space, then free it in this order. Never the commands under "How to read the blocks".
 
@@ -570,6 +570,16 @@ Expected: both `APT::Periodic` values `"1"`, `Automatic-Reboot "true"`, `Automat
 1. Pick the newest tags of the same lines (Node 26 LTS on the newest Alpine, Caddy 2 on Alpine) and find every place of the old ones: `git grep -n -e 'node:26' -e '26\.13\.0' -e 'caddy:2'`. Node's version is also in `.nvmrc`, `package.json` (`engines`, strict) and the README, and the notes' blocks above use the Caddy image.
 2. Change them all in one commit, then `npm ci`, `npm test`, `npm run check`, `npm run lint`, `npm run test:browser` and `npm run deploy:check` (both platforms).
 3. Deploy it as under "Update". The new Caddy image is pulled by `up` and caddy is recreated: the website is away for a few seconds.
+
+**A fix under the same tag.** Alpine and Node fixes often come as a rebuild of the same tag on Docker Hub: then nothing changes in the repository, and Docker keeps using the copy it has. Fetch the new ones before the start, in place of step 3 of "Update" (steps 1, 2 and 5 as usual):
+
+```bash
+cd /opt/sauna-booking && sudo docker compose build --pull --build-arg COMMIT="$(sudo git rev-parse HEAD)" app && sudo docker compose pull caddy
+sudo docker compose up -d --no-build
+sudo docker image ls --format '{{.Repository}}:{{.Tag}} {{.CreatedSince}}' | grep -E '^(node|caddy|sauna-booking-app):'
+```
+
+Expected: the image of the app built just now, `caddy` with the date of the new upstream build; both containers recreated.
 
 Docker and Compose themselves: check Docker's release notes before the season and update by hand as under "Preparing the host", Compose staying at the version these notes name.
 
@@ -627,7 +637,7 @@ Story 5.4 stays in review until every row has a date and a result.
 | Q2 | iOS Safari (current) | on an iPhone, in light and dark (the theme switch, then reload: no flash of the other theme): day view, booking form, a booking and its confirmation, admin home, the impact dialog (delete the test booking with it), settings (save one card). Safari's Web Inspector on a Mac shows no message about the Content Security Policy | | |
 | Q3 | Android Chrome (current) | the same on an Android phone; the console through `chrome://inspect` on a desktop Chrome | | |
 | Q4 | Log rotation | the block under "Logs" | | |
-| Q5 | Disk check | the block under "Disk"; a night later, `/var/log/sauna-backup.log` holds no `WARNING` | | |
+| Q5 | Disk check | the block under "Disk"; a night later `sudo journalctl -u cron --since yesterday \| grep disk-check` shows cron ran it at 03:15, and `/var/log/sauna-backup.log` holds no `WARNING` | | |
 | Q6 | Unattended upgrades | the blocks under "Patches" | | |
 | Q7 | Reboot | `sudo reboot`, then the block under "After a reboot" | | |
 | Q8 | Certificate renewal | the block under "Certificates", once after the first renewal (the dates have moved) | | |
@@ -635,7 +645,7 @@ Story 5.4 stays in review until every row has a date and a result.
 
 ## Local check
 
-`npm run deploy:check` on the dev machine (Docker running) builds the image from the committed state for linux/arm64 and linux/amd64 and runs the compose file behind a test Caddy with its own certificate authority: no published port, no real certificate, secrets made for the run, everything of its own removed afterwards. It also runs the copy, restore and remove blocks of these notes on its own volume, and checks that the app's CSP arrives through Caddy (a page, a 404, a 500) without HSTS, nosniff or Referrer-Policy from the app, and the log rotation of both containers. `-- --static` needs no daemon, `-- --native` skips the other platform. `npm run test:browser` covers a stop while a mail hangs, CSP violations on the pages of "Quiet months", the theme before first paint and the heartbeat drill; `npm test` covers `scripts/disk-check.sh` with stand-ins for `df` and `docker`.
+`npm run deploy:check` on the dev machine (Docker running) builds the image from the committed state for linux/arm64 and linux/amd64 and runs the compose file behind a test Caddy with its own certificate authority: no published port, no real certificate, secrets made for the run, everything of its own removed afterwards. It also runs the copy, restore and remove blocks of these notes on its own volume, and checks that the app's CSP arrives through Caddy on a page and a 404, and comes with a 500 the check causes straight at the app (not through Caddy), without HSTS, nosniff or Referrer-Policy from the app, and the log rotation of both containers. `-- --static` needs no daemon, `-- --native` skips the other platform. `npm run test:browser` covers a stop while a mail hangs, CSP violations on the pages of "Quiet months", the theme before first paint and the heartbeat drill; `npm test` covers `scripts/disk-check.sh` with stand-ins for `df` and `docker`.
 
 It runs `npm run mail:test` in the container against an SMTP host where nothing listens: it must load, report `transient` with exit 1, write no outbox row and print no secret.
 
@@ -680,4 +690,3 @@ done
 
 - **Open decision:** while the app cannot be reached (an update, a crash), Caddy writes an **error** log line per request with the client address and the URL (seen in the local check). It is not an access log, and no URL of the app holds contact data, but a confirmation URL holds the booking's public id. Turning it off would be a change of the website's `Caddyfile` (`log default { exclude http.log.error }` in the global options).
 - A mail cut off by a stop may go out twice (AD-23).
-- **No CSP on SvelteKit's last-resort error page.** When an error happens before a page can render (in `hooks.server.ts`, e.g. the database cannot be read while an admin session is checked, or in the root layout), SvelteKit answers with its built-in error page, which carries no CSP header. It has no script and shows only the escaped error text; HSTS, nosniff and Referrer-Policy still come from Caddy. The app's own 404 and 500 pages carry the CSP (Story 5.4).
