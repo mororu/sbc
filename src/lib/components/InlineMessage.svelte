@@ -3,6 +3,9 @@
 	it refers to. Errors use `role="alert"` and the error colour; info uses `role="status"` and text.
 	`id`: lets a field point at the message with aria-describedby.
 	`children`: more content under the text, such as a list (the admin home's readiness items).
+	`live`: false drops the live role (`alert` / `status`) for a standing message that is not news,
+	such as the readiness list; it keeps the look. `textId`: an id on the text, so a list under it can
+	take the text as its name (`aria-labelledby`).
 	`focus`: focusable (tabindex -1) and focused when it appears. `autofocus` does it on a plain page
 	load without JavaScript, and SvelteKit honours it after a client navigation; the mount effect
 	covers a message that appears without a navigation (an enhanced form's failure).
@@ -16,8 +19,18 @@
 		kind = 'error',
 		focus = false,
 		id,
+		live = true,
+		textId,
 		children
-	}: { text: string; kind?: 'error' | 'info'; focus?: boolean; id?: string; children?: Snippet } = $props();
+	}: {
+		text: string;
+		kind?: 'error' | 'info';
+		focus?: boolean;
+		id?: string;
+		live?: boolean;
+		textId?: string;
+		children?: Snippet;
+	} = $props();
 
 	let element: HTMLElement | undefined = $state();
 	onMount(() => {
@@ -29,7 +42,7 @@
 <div
 	{id}
 	class="inline-message {kind}"
-	role={kind === 'error' ? 'alert' : 'status'}
+	role={live ? (kind === 'error' ? 'alert' : 'status') : undefined}
 	tabindex={focus ? -1 : undefined}
 	autofocus={focus}
 	bind:this={element}
@@ -37,7 +50,7 @@
 	<Icon name={kind === 'error' ? 'error' : 'check'} />
 	{#if children}
 		<div class="body">
-			<p>{text}</p>
+			<p id={textId}>{text}</p>
 			{@render children()}
 		</div>
 	{:else}

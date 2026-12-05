@@ -2,7 +2,7 @@
 	Admin home (UX-DR46; Stories 3.1, 3.2): the h1 "Übersicht" (visually hidden, as in the
 	key-admin-home mockup: the active tab already says it), the launch readiness message at the top
 	(Story 5.5: the open items, each linking to its settings card or naming what to change; gone when
-	clean), the worker warning and beside it one warning per failing scheduled job (Story 5.5), the flags
+	clean; the error look without a live role, its list named by the first line), the worker warning and beside it one warning per failing scheduled job (Story 5.5), the flags
 	(bookings outside the current times, refused emails; each with links to the bookings), and the
 	grid: one column on phones, two equal columns from 1024 px (left: "Anrufliste", the call list with
 	its count badge, always shown, Story 3.6, above "Antworten", the reply reminders with their count
@@ -34,8 +34,9 @@
 {#if home.readiness || home.warning || home.jobs.length > 0}
 	<div class="warnings">
 		{#if home.readiness}
-			<InlineMessage text={home.readiness.heading}>
-				<ul class="readiness">
+			<!-- Not an alert: a standing list of open points, named by its first line (Story 5.5 review). -->
+			<InlineMessage text={home.readiness.heading} live={false} textId="readiness-heading">
+				<ul class="readiness" aria-labelledby="readiness-heading">
 					{#each home.readiness.items as item (item.text)}
 						<li>
 							{#if item.href}

@@ -263,7 +263,11 @@ describe('admin home: readiness and job warnings (Story 5.5)', () => {
 	it('lists the open items in an error inline message at the top, linking to the settings cards', () => {
 		const { body } = render(HomePage, { props: { data: { home: { ...emptyHome, readiness: items, warning: 'Der Versand läuft nicht.' } } } as never });
 		const top = body.slice(body.indexOf('</h1>'), body.indexOf('Der Versand läuft nicht.'));
-		expect(top).toContain('role="alert"');
+		// A standing list, not an alert: the error look, no live role, the list named by the first line.
+		expect(top.slice(0, top.indexOf('</ul>'))).not.toContain('role=');
+		expect(top).toMatch(/class="inline-message error[^"]*"/);
+		expect(top).toMatch(/<p id="readiness-heading"[^>]*>Vor dem Start noch offen:<\/p>/);
+		expect(top).toMatch(/<ul class="readiness[^"]*" aria-labelledby="readiness-heading"/);
 		expect(top).toContain('Vor dem Start noch offen:');
 		expect(top).toMatch(/<a href="\/admin\/settings#settings-keybox-title"[^>]*>Schlüsselbox-Code fehlt<\/a>/);
 		expect(top).toMatch(/<a href="\/admin\/settings#settings-instructions-title"[^>]*>In der Anleitung EN steht noch ein Platzhalter<\/a>/);
@@ -276,7 +280,7 @@ describe('admin home: readiness and job warnings (Story 5.5)', () => {
 	it('shows the readiness message and the job warnings while the worker is healthy', () => {
 		const jobs = ['Seit 14:45 klappt die Auswertung nicht: Die Zahlen der Saison haben Lücken.'];
 		const { body } = render(HomePage, { props: { data: { home: { ...emptyHome, readiness: items, jobs } } } as never });
-		expect(body.match(/role="alert"/g)).toHaveLength(2);
+		expect(body.match(/role="alert"/g)).toHaveLength(1);
 		expect(body).toContain('Vor dem Start noch offen:');
 		expect(body).toContain(jobs[0]);
 	});

@@ -5,8 +5,10 @@ import { expect, expectNoSidewaysScroll, signIn, test } from './test.ts';
 test('the admin home lists the open launch items; saving the hours unchanged confirms them', async ({ app, page }) => {
 	await signIn(page, app, '/admin');
 	await expectNoSidewaysScroll(page);
-	const message = page.getByRole('alert').filter({ hasText: 'Vor dem Start noch offen:' });
+	// The list takes the message's first line as its name; the message is no live alert.
+	const message = page.getByRole('list', { name: 'Vor dem Start noch offen:' });
 	await expect(message).toBeVisible();
+	await expect(page.getByRole('alert').filter({ hasText: 'Vor dem Start' })).toHaveCount(0);
 	await expect(message.getByRole('listitem')).toHaveText([
 		'Schlüsselbox-Code fehlt',
 		'Anleitung DE fehlt',
@@ -46,6 +48,6 @@ test('a contact purge failing for 15 minutes shows its own warning until the nex
 
 	setPurge(null);
 	await page.reload();
-	await expect(page.getByRole('alert').filter({ hasText: 'Vor dem Start noch offen:' })).toBeVisible();
+	await expect(page.getByRole('list', { name: 'Vor dem Start noch offen:' })).toBeVisible();
 	await expect(warning).toHaveCount(0);
 });
