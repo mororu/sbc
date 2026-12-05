@@ -60,12 +60,12 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Migration `0011` (+ db test), schema.
-- [ ] Domain rules (+ tests), `readiness.ts`, CLI, `package.json`.
-- [ ] Settings commands stamp confirmations (+ tests).
-- [ ] Worker job health, `jobHealth` (+ tests).
-- [ ] Admin home messages (+ render and browser tests), copy.
-- [ ] Deploy notes, README, epics.
+- [x] Migration `0011` (+ db test), schema.
+- [x] Domain rules (+ tests), `readiness.ts`, CLI, `package.json`.
+- [x] Settings commands stamp confirmations (+ tests).
+- [x] Worker job health, `jobHealth` (+ tests).
+- [x] Admin home messages (+ render and browser tests), copy.
+- [x] Deploy notes, README, epics.
 
 **Acceptance Criteria:**
 - Given `npm test`, `check`, `lint`, `build`, `test:browser` and `deploy:check`, when they run, then all are clean and every matrix row has a test.

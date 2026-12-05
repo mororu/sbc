@@ -487,7 +487,7 @@ Rules: each string must exist in `messages/` in DE and EN and follow the voice r
 
 For the operators, not a message: the draft of the keybox instructions (README, "Keybox instructions: draft for the settings") says "Schlüsselkasten", the app says "Schlüsselbox" (`info_keybox_heading`, `info_keybox_body`, `admin_settings_keybox`). One word should be used in both.
 
-**Admin pages** (115 keys)
+**Admin pages** (129 keys)
 
 | Story | Key | DE | EN | Drafted | Note |
 | --- | --- | --- | --- | --- | --- |
@@ -605,6 +605,20 @@ For the operators, not a message: the draft of the keybox instructions (README, 
 | 3.8 | `admin_settings_keybox_note` | Gilt für jede Schlüsselmail ab jetzt; verschickte Mails bleiben. | Applies to every keybox email from now on; emails already sent stay as they are. | EN | |
 | 3.9 | `settings_season_start_past` | Der Beginn darf nicht in der Vergangenheit liegen. | The start can't be in the past. | DE, EN | a new or upcoming season starting before today, on Beginn |
 | 4.2 | `admin_contact_erased` | gelöscht | deleted | DE, EN | a purged name, email or mobile |
+| 5.5 | `admin_ready_heading` | Vor dem Start noch offen: | Still open before launch: | DE, EN | **draft**; admin home, top: the readiness message's first line; the items follow as a list |
+| 5.5 | `admin_ready_keybox_code` | Schlüsselbox-Code fehlt | Keybox code missing | DE, EN | **draft**; links to the Schlüsselbox-Code card |
+| 5.5 | `admin_ready_instructions_missing` | Anleitung {lang} fehlt | {lang} instructions missing | DE, EN | **draft**; `{lang}` is DE or EN; links to the instructions card |
+| 5.5 | `admin_ready_instructions_placeholder` | In der Anleitung {lang} steht noch ein Platzhalter | The {lang} instructions still have a placeholder | DE, EN | **draft**; any `[…]` left; the text itself is never shown |
+| 5.5 | `admin_ready_contact_missing` | Kontaktadresse fehlt | Contact address missing | DE, EN | **draft**; links to the contact card |
+| 5.5 | `admin_ready_contact_placeholder` | Kontaktadresse ist noch der Platzhalter | Contact address is still the placeholder | DE, EN | **draft**; still `platzhalter@sauna-luegisee.ch` |
+| 5.5 | `admin_ready_texts` | Texte mit Platzhalter (in messages/de.json und en.json): {slots} | Texts with a placeholder (in messages/de.json and en.json): {slots} | DE, EN | **draft**; `{slots}` lists the slot keys of /info, /privacy, /imprint; no link |
+| 5.5 | `admin_ready_season` | Saisondaten noch nicht bestätigt: einmal speichern | Season dates not confirmed yet: save them once | DE, EN | **draft**; the seeded 9 Jan – 30 Apr 2027, never saved; links to the season card |
+| 5.5 | `admin_ready_hours` | Betriebszeiten noch nicht bestätigt: einmal speichern | Operating hours not confirmed yet: save them once | DE, EN | **draft**; the seeded 10:00–22:00, never saved; links to the hours card |
+| 5.5 | `admin_ready_password` | Kein Admin-Passwort gesetzt: npm run set-admin-password | No admin password set: npm run set-admin-password | DE, EN | **draft**; no link (nobody can sign in to see it; for completeness) |
+| 5.5 | `admin_ready_env_missing` | {name} fehlt in der Server-Umgebung | {name} is missing from the server env | DE, EN | **draft**; production only; `{name}` is the variable, never its value |
+| 5.5 | `admin_ready_env_dev_value` | {name} hat noch den Entwicklungswert | {name} still has the development value | DE, EN | **draft**; production only, `GUEST_KEY_SECRET` |
+| 5.5 | `admin_job_analytics_failing` | Seit {time} klappt die Auswertung nicht: Die Zahlen der Saison haben Lücken. | The analytics snapshot has failed since {time}: the season's figures have gaps. | DE, EN | **draft**; the snapshot has failed for 15 minutes; beside the worker warning |
+| 5.5 | `admin_job_purge_failing` | Seit {time} klappt das Löschen der Gästedaten nicht: Sie bleiben länger gespeichert als versprochen. | Deleting guest data has failed since {time}: it's kept longer than we promised. | DE, EN | **draft**; the purge has failed for 15 minutes; beside the worker warning |
 
 Notes on these strings:
 
@@ -667,12 +681,12 @@ The numbers are the ones the stories cite.
 | 34 | 3.6 | Call-list reasons and the code line | `admin_call_reason_keybox_expired`, `admin_call_reason_keybox_overdue`, `admin_call_reason_warning_expired`, `admin_call_reason_warning_overdue`, `admin_call_code` |
 | 35 | 3.8 | Next season, overlap error, ended season, old-code heading | `admin_settings_season_create`, `settings_season_overlap`, `admin_settings_season_last`, `admin_settings_old_code_heading` |
 | 36 | 4.2 | Placeholder for purged contact fields | `admin_contact_erased` |
+| 37 | 5.5 | Readiness warning on admin home: heading and one line per item; a warning per failing job with its "since" time (drafted in Story 5.5, see "Drafted copy for operator review") | `admin_ready_heading`, `admin_ready_keybox_code`, `admin_ready_instructions_missing`, `admin_ready_instructions_placeholder`, `admin_ready_contact_missing`, `admin_ready_contact_placeholder`, `admin_ready_texts`, `admin_ready_season`, `admin_ready_hours`, `admin_ready_password`, `admin_ready_env_missing`, `admin_ready_env_dev_value`, `admin_job_analytics_failing`, `admin_job_purge_failing` |
 
 **Not built yet**
 
 | # | Needed by | Strings (DE and EN unless noted) |
 | --- | --- | --- |
-| 37 | 5.5 | Readiness warning on admin home: heading and one line per item (keybox code missing, instructions DE/EN missing or with a placeholder left, contact address missing or placeholder, operator texts still placeholders, season dates or operating hours not confirmed, admin password not set, production env value missing); warning on admin home for a failing analytics snapshot and for a failing contact purge, each with "since" time |
 | 38 | 6.1, 6.2 | Readings ("Am meisten los: Samstag ab 17 Uhr.", the FR-24 reading); week label "ab Mo 4. Januar"; "not enough data for a comparison" line; season selector label; figure and table headers (bookings, booked hours, unique guests, repeat share, empty share, hot / cold start unbooked / booked) |
 
 ## Epic List

@@ -29,11 +29,12 @@ npm run dev
 | `npm run db:generate` | Generates a SQL migration from `src/lib/server/db/schema.ts` |
 | `npm run deploy:check` | Builds the production image and runs the compose file behind a test Caddy (needs Docker; see [`deploy/README.md`](deploy/README.md)); not part of `npm test` |
 | `npm run set-admin-password` | Sets the shared admin password from stdin (`-- --reset` replaces it and signs out every admin) |
+| `npm run readiness` | Launch readiness check: one line per setting or text still missing or at its placeholder and exit 1, or `ready` and exit 0; see "Launch readiness check" |
 | `npm run mail:test -- <address>` | Sends one test email in German and English through the app's transport (the local sink outside production) and prints the outcome; see "Mail from luegiseesauna.ch" |
 
 ## Browser tests
 
-`npm run test:browser` tests the key flows in a real browser (Playwright, Chromium only, at 360 px and 1280 px): a guest books in German and in English, a stale offer, an admin deletes a booking through the impact dialog, an admin works the call list, the clean stop on SIGTERM (Story 5.1), and the brand (titles, logo, favicons, font from the own origin, the header at 320 px). It takes a little over a minute, because the confirmation mail goes out with the worker's next tick.
+`npm run test:browser` tests the key flows in a real browser (Playwright, Chromium only, at 360 px and 1280 px): a guest books in German and in English, a stale offer, an admin deletes a booking through the impact dialog, an admin works the call list, the launch readiness message and a failing job's warning on the admin home (Story 5.5), the clean stop on SIGTERM (Story 5.1), and the brand (titles, logo, favicons, font from the own origin, the header at 320 px). It takes a little over a minute, because the confirmation mail goes out with the worker's next tick.
 
 - **Needs:** Google Chrome installed on the machine. The tests use it through Playwright's `channel: 'chrome'`; no browser is ever downloaded. Install the packages with `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci` to be sure.
 - **Build:** the script first removes `build-browser/`, so it can never test an old build, and then runs `vite build --mode browser`, which writes to `build-browser/` and leaves out `kit.paths.origin`, so form posts from localhost pass the CSRF check. Only this mode does that: every other build keeps `https://buchen.luegiseesauna.ch` (`scripts/vite-config.test.ts`). `build-browser/` is ignored by git and must never be deployed.
@@ -534,6 +535,16 @@ On every tick, after the analytics snapshot, the worker runs `purgeContacts` (`s
 - **Admin views**: an erased (NULL) name, email or mobile shows `admin_contact_erased` in the day rows, the table and the detail, without a link. A blank value keeps "(ohne Name)" or "–".
 - **Really gone**: the connection sets `secure_delete`, and a purge that changed rows truncates the WAL, so the erased values leave the database files too. Older backups still hold them until they expire (Story 5.3).
 - **`DEV_NOW`** drives the jobs as well: a date past the purge erases the contact data in your dev database for good.
+
+## Launch readiness check (Story 5.5)
+
+Before the site opens to guests (and before every later season opening), nothing may be left at a seed or placeholder. `readinessItems` (`src/lib/domain/readiness.ts`, pure) lists one item per open point; `src/lib/server/readiness.ts` feeds it the settings and seasons (`getReadinessData`), `placeholderSlots()` of the content pages and, in production, the env gaps (`envGaps`, `src/lib/server/env-parse.ts`).
+
+- **Items:** keybox code empty; instructions DE or EN empty, or with any `[…]` left (reported as a placeholder, never the text); contact address empty or `platzhalter@sauna-luegisee.ch`; a slot of `/info`, `/privacy` or `/imprint` still a placeholder (the slot keys are named); the seeded season (9 Jan – 30 Apr 2027) not confirmed; the seeded hours 10:00–22:00 not confirmed; no admin password; in production, any `SMTP_*` or `MAIL_FROM` missing, or `GUEST_KEY_SECRET` missing or still `dev-only-…`. An item carries a code and a target (settings card, env variable, slot keys or command), never a value.
+- **Confirmed:** migration `0011` adds `setting.hours_confirmed_at` and `season.confirmed_at`, NULL for the seed. Every save of the Betriebszeiten or the Saison card sets the stamp, also when nothing changed, and "Nächste Saison anlegen" confirms the new season. So the seeded values, when they are right, are confirmed by saving them once.
+- **`npm run readiness`** (`scripts/readiness.ts`, the work in `scripts/readiness-run.ts`) prints one line per item and exits 1, or `ready` and exits 0. It reads the env raw, so a missing production value is named rather than a crash, and the settings at `DATABASE_PATH` (migrated first, like `set-admin-password`). In production: `docker compose exec app npm run readiness`. The check never stops the app from starting.
+- **Admin home:** an error inline message at the top, "Vor dem Start noch offen:", lists the items; a settings item links to its card (`/admin/settings#settings-{card}-title`), the others name what to change. It disappears once the check is clean. The password item cannot show there (nobody can sign in without one), and in production a missing env value stops the app, so the CLI is where those show.
+- **Failing jobs (retro D3):** after the analytics snapshot and the contact purge, the worker records each job's outcome in `job_health` in a transaction of its own: the first failure since the last success, cleared by the next success; the heartbeat and the other job are untouched, and a failed write is logged (`[worker] purge health failed: <code>`) while the tick goes on. Once a job has failed for 15 minutes (`jobHealth`, `src/lib/domain/job-health.ts`) the admin home shows a warning for it beside the worker warning, with the time of the first failure and what it means. No error text, no guest data.
 
 ## Scaffold decisions
 
