@@ -27,6 +27,7 @@
 		"db:fixtures": "node scripts/dev-fixtures.ts",
 		"deploy:check": "node scripts/deploy-check.ts",
 		"set-admin-password": "node scripts/set-admin-password.ts",
+		"readiness": "node scripts/readiness.ts",
 		"mail:test": "node scripts/mail-test.ts"
 	},
 	"dependencies": {

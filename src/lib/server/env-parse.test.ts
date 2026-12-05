@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseEnv } from './env-parse.ts';
+import { envGaps, parseEnv } from './env-parse.ts';
 
 const devMinimal = {
 	DATABASE_PATH: './data/test.sqlite',
@@ -116,5 +116,29 @@ describe('parseEnv', () => {
 
 	it('ignores a blank DEV_NOW', () => {
 		expect(parseEnv({ ...devMinimal, DEV_NOW: ' ' }, 'development').devNow).toBeNull();
+	});
+});
+
+describe('envGaps (Story 5.5)', () => {
+	const prod = { DATABASE_PATH: '/data/app.sqlite', ...prodSecret, ...smtp };
+
+	it('is empty for a complete production env and outside production', () => {
+		expect(envGaps(prod, 'production')).toEqual([]);
+		expect(envGaps({ GUEST_KEY_SECRET: 'dev-only-x' }, 'development')).toEqual([]);
+		expect(envGaps({}, undefined)).toEqual([]);
+	});
+
+	it('Production env: the dev secret and each missing SMTP value are named, never their values', () => {
+		const gaps = envGaps({ ...prod, GUEST_KEY_SECRET: 'dev-only-change-me-please-0123456789', SMTP_PASS: ' ', MAIL_FROM: undefined }, 'production');
+		expect(gaps).toEqual([
+			{ name: 'SMTP_PASS', problem: 'missing' },
+			{ name: 'MAIL_FROM', problem: 'missing' },
+			{ name: 'GUEST_KEY_SECRET', problem: 'dev_value' }
+		]);
+		expect(JSON.stringify(gaps)).not.toContain('dev-only-');
+	});
+
+	it('names every value when the production env is empty', () => {
+		expect(envGaps({}, 'production').map((g) => g.name)).toEqual(['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'MAIL_FROM', 'GUEST_KEY_SECRET']);
 	});
 });

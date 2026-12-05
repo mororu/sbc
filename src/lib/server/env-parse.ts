@@ -101,3 +101,23 @@ export function parseEnv(source: Record<string, string | undefined>, nodeEnv: st
 		devNow
 	};
 }
+
+/** The production values the launch readiness check (Story 5.5) looks at. */
+const READINESS_ENV = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'MAIL_FROM', 'GUEST_KEY_SECRET'] as const;
+
+/**
+ * The launch readiness check's env items (Story 5.5): in production, each SMTP_* and MAIL_FROM value
+ * that is missing, and GUEST_KEY_SECRET when missing or still the development value. Outside
+ * production, none. Never throws, unlike `parseEnv`, and returns names only, never a value.
+ */
+export type EnvGap = { name: string; problem: 'missing' | 'dev_value' };
+
+export function envGaps(source: Record<string, string | undefined>, nodeEnv: string | undefined): EnvGap[] {
+	if (nodeEnv !== 'production') return [];
+	return READINESS_ENV.flatMap((name): EnvGap[] => {
+		const value = source[name]?.trim();
+		if (!value) return [{ name, problem: 'missing' }];
+		if (name === 'GUEST_KEY_SECRET' && value.startsWith(DEV_SECRET_PREFIX)) return [{ name, problem: 'dev_value' }];
+		return [];
+	});
+}
