@@ -54,7 +54,7 @@ const bookings = () => JSON.stringify(sqlite.prepare('select * from booking orde
 const outbox = () => sqlite.prepare('select * from outbox order by id').all() as Record<string, unknown>[];
 const heatRows = () => outbox().filter((r) => r.kind === 'heat_change');
 const settingRow = () => sqlite.prepare('select * from setting').get() as Record<string, unknown>;
-const seasonRows = () => sqlite.prepare('select * from season order by id').all() as Record<string, unknown>[];
+const seasonRows = () => sqlite.prepare('select id, start_date, end_date from season order by id').all() as Record<string, unknown>[];
 const change = (input: ChangeSettingsInput, now = NOW) => changeSettings(input, { now, db });
 const preheatToken = (minMin: number, maxMin: number) => getPreheatImpact({ minMin, maxMin }, NOW, db).token;
 const savePreheat = (minMin: number, maxMin: number, token = preheatToken(minMin, maxMin)) =>

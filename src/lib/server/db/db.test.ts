@@ -67,11 +67,12 @@ describe('applyMigrations', () => {
 				keybox_code: null,
 				keybox_instructions_de: null,
 				keybox_instructions_en: null,
-				admin_password_hash: null
+				admin_password_hash: null,
+				hours_confirmed_at: null
 			}
 		]);
 		expect(sqlite.prepare('select * from season').all()).toEqual([
-			{ id: 1, start_date: '2027-01-09', end_date: '2027-04-30' }
+			{ id: 1, start_date: '2027-01-09', end_date: '2027-04-30', confirmed_at: null }
 		]);
 		sqlite.close();
 	});
@@ -282,6 +283,36 @@ describe('applyMigrations', () => {
 		expect(insertSession('2027-01-12 09:00', '2027-02-11T09:00:00Z')).toThrow(/CHECK constraint failed: admin_session_instants/);
 		expect(insertSession('2027-01-12T09:00:00Z', '2027-02-11')).toThrow(/CHECK constraint failed: admin_session_instants/);
 		expect(() => sqlite.prepare("insert into admin_session (id, created_at, expires_at) values ('x', '2027-01-12T09:00:00Z', null)").run()).toThrow(/NOT NULL/);
+		sqlite.close();
+	});
+
+	it('keeps the seed unconfirmed through migration 0011 and checks job_health (Story 5.5)', () => {
+		const folder = join(dir, 'migrations');
+		cpSync(MIGRATIONS_FOLDER, folder, { recursive: true });
+		const journalPath = join(folder, 'meta', '_journal.json');
+		const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as { entries: { tag: string }[] };
+		const full = JSON.stringify(journal);
+		writeFileSync(journalPath, JSON.stringify({ ...journal, entries: journal.entries.filter((e) => e.tag < '0011') }));
+		const sqlite = openDatabase(join(dir, 'ready.sqlite'));
+		const db = createDb(sqlite);
+		applyMigrations(db, folder);
+		sqlite.prepare("update setting set admin_contact = 'team@example.ch' where id = 1").run();
+		writeFileSync(journalPath, full);
+		applyMigrations(db, folder);
+		expect(sqlite.prepare('select admin_contact, open_minute, close_minute, hours_confirmed_at from setting').all()).toEqual([
+			{ admin_contact: 'team@example.ch', open_minute: 600, close_minute: 1320, hours_confirmed_at: null }
+		]);
+		expect(sqlite.prepare('select id, start_date, end_date, confirmed_at from season').all()).toEqual([
+			{ id: 1, start_date: '2027-01-09', end_date: '2027-04-30', confirmed_at: null }
+		]);
+		expect(sqlite.prepare('select * from job_health').all()).toEqual([]);
+		const insert = (job: string, failingSince: string | null) => () =>
+			sqlite.prepare('insert or replace into job_health (job, failing_since) values (?, ?)').run(job, failingSince);
+		expect(insert('analytics', '2027-01-10T09:05:00Z')().changes).toBe(1);
+		expect(insert('purge', null)().changes).toBe(1);
+		expect(insert('mail', null)).toThrow(/CHECK constraint failed: job_health_job/);
+		expect(insert('purge', '2027-01-10 09:05')).toThrow(/CHECK constraint failed: job_health_failing_since/);
+		expect(() => sqlite.prepare("insert into job_health (job) values ('analytics')").run()).toThrow(/UNIQUE|PRIMARY KEY/);
 		sqlite.close();
 	});
 

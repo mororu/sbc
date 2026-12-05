@@ -15,7 +15,12 @@ export const season = sqliteTable(
 	{
 		id: integer().primaryKey(),
 		startDate: text().notNull(),
-		endDate: text().notNull()
+		endDate: text().notNull(),
+		/**
+		 * When an admin last saved this season, or created it with "Nächste Saison anlegen" (Story 5.5):
+		 * its dates are confirmed. The seed leaves it NULL. Added without a CHECK: one would rebuild the table.
+		 */
+		confirmedAt: text()
 	},
 	(t) => [
 		check('season_date_format', sql`${isDate(t.startDate)} AND ${isDate(t.endDate)}`),
@@ -43,7 +48,12 @@ export const setting = sqliteTable(
 		keyboxInstructionsDe: text(),
 		keyboxInstructionsEn: text(),
 		/** The shared admin password as an argon2id hash (Story 3.1), set by `npm run set-admin-password`. NULL: not set yet, nobody can sign in. */
-		adminPasswordHash: text()
+		adminPasswordHash: text(),
+		/**
+		 * When an admin last saved the Betriebszeiten card, changed or not (Story 5.5): the hours are
+		 * confirmed. The seed leaves it NULL. Added without a CHECK: one would rebuild the table.
+		 */
+		hoursConfirmedAt: text()
 	},
 	(t) => [
 		check('setting_single_row', sql`${t.id} = 1`),
@@ -234,6 +244,26 @@ export const adminSession = sqliteTable(
 		expiresAt: text().notNull()
 	},
 	(t) => [check('admin_session_instants', sql`${isInstant(t.createdAt)} AND ${isInstant(t.expiresAt)}`)]
+);
+
+/** The scheduled jobs whose failures the admin home shows (Story 5.5, retro D3). */
+export const JOBS = ['analytics', 'purge'] as const;
+
+/**
+ * Per-job health (Story 5.5, retro D3): `failingSince` is the first failure since the job's last
+ * success, null while it succeeds. Written by the worker after each run of the job, in a transaction
+ * of its own; apart from the heartbeat, so neither job touches it or the other job's row.
+ */
+export const jobHealth = sqliteTable(
+	'job_health',
+	{
+		job: text({ enum: JOBS }).primaryKey(),
+		failingSince: text()
+	},
+	(t) => [
+		check('job_health_job', sql`${t.job} IN (${sqlList(JOBS)})`),
+		check('job_health_failing_since', sql`${t.failingSince} IS NULL OR ${isInstant(t.failingSince)}`)
+	]
 );
 
 const HEAT_STATES = ['hot', 'cold'] as const;
