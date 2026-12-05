@@ -1,0 +1,7 @@
+# Only for `npm run backup:check`: laid over docker-compose.yml (and deploy/restore.compose.yml for the
+# restored app). Only `app` is started, with the image of the run, and nothing is published here.
+services:
+  app:
+    image: ${BACKUP_CHECK_IMAGE:?}
+    build: !reset null
+    ports: !reset []

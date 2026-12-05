@@ -90,7 +90,7 @@
 	"privacy_retention_heading": "How long we keep them",
 	"privacy_retention_body": "[PLATZHALTER] We delete your details 30 days after the season ends.",
 	"privacy_backups_heading": "Backups",
-	"privacy_backups_body": "[PLATZHALTER] We back up the data every night in Switzerland. Deleted details can stay in these backups for up to [period], then they are gone there too.",
+	"privacy_backups_body": "[PLATZHALTER] We back up the data every night in Switzerland. Deleted details can stay in these backups for up to 30 days, then they are gone there too.",
 	"privacy_tracking_heading": "No tracking",
 	"privacy_tracking_body": "[PLATZHALTER] There is no tracking and no third-party analytics. The site sets only one cookie, for your language. Whether you chose the light or dark design stays in your browser. The booking form keeps your name, email and mobile in your browser's session storage until the booking has gone through or you close the tab.",
 	"imprint_operator_heading": "Operator",

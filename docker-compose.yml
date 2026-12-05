@@ -4,6 +4,14 @@
 # .env.production.example). Each service gets the variables named here and nothing else of that file.
 name: sauna-booking
 
+# Docker's log files of each service: rotated at 10 MB, three files kept, so at most 30 MB per service
+# on the 20 GB disk over the quiet months (Story 5.4; `npm run deploy:check` checks it).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
 services:
   app:
     build: .
@@ -29,6 +37,7 @@ services:
       # (src/hooks.server.ts; a test checks the sum).
       SHUTDOWN_TIMEOUT: "10"
     stop_grace_period: 30s
+    logging: *logging
     volumes:
       - app_data:/data
 
@@ -36,6 +45,7 @@ services:
   caddy:
     image: caddy:2.11.9-alpine
     restart: unless-stopped
+    logging: *logging
     ports:
       - "80:80"
       - "443:443"

@@ -1,4 +1,4 @@
-import { redirect } from '@sveltejs/kit';
+import { isHttpError, isRedirect, redirect } from '@sveltejs/kit';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { sequence } from '@sveltejs/kit/hooks';
 import { building } from '$app/env';
@@ -8,6 +8,7 @@ import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { closeDb } from '#lib/server/db/index.ts';
 import { applyMigrations } from '#lib/server/db/migrate.ts';
 import { htmlLang } from '#lib/i18n/locale-switch.ts';
+import { cspHeader } from '#lib/server/csp.ts';
 import {
 	ADMIN_COOKIE_OPTIONS,
 	ADMIN_LOGIN_PATH,
@@ -142,4 +143,46 @@ const handleParaglide: Handle = ({ event, resolve }) =>
 		);
 	});
 
-export const handle: Handle = sequence(handleAdminGuard, handleParaglide);
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/**
+ * An error thrown in a hook itself (e.g. the session check cannot read the database) never reaches
+ * SvelteKit's renderer: SvelteKit would answer with its built-in error page, which carries no CSP. This
+ * answers it instead, as SvelteKit would (JSON for data requests, else a page with the error page's
+ * texts), with the app's CSP (Story 5.4). It is logged as SvelteKit logs it. Redirects pass on.
+ */
+const handleHookErrors: Handle = async ({ event, resolve }) => {
+	try {
+		return await resolve(event);
+	} catch (error) {
+		if (isRedirect(error)) throw error;
+		const status = isHttpError(error) ? error.status : 500;
+		if (!isHttpError(error)) console.error(error);
+		const headers = { 'cache-control': NO_STORE, 'content-security-policy': cspHeader() };
+		const accept = event.request.headers.get('accept') ?? '';
+		if (event.isDataRequest || (accept.includes('application/json') && !accept.includes('text/html'))) {
+			return Response.json({ message: isHttpError(error) ? error.body.message : 'Internal Error' }, { status, headers });
+		}
+		const locale = extractLocaleFromRequest(event.request);
+		const [title, heading, home] = [m.error_page_title({}, { locale }), m.error_page_heading({}, { locale }), m.error_page_home({}, { locale })].map(escapeHtml);
+		const html = `<!doctype html>
+<html lang="${htmlLang(locale)}" dir="${getTextDirection(locale)}">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="robots" content="noindex" />
+		<title>${title} · ${escapeHtml(m.brand({}, { locale }))}</title>
+	</head>
+	<body>
+		<main>
+			<h1>${heading}</h1>
+			<a href="/">${home}</a>
+		</main>
+	</body>
+</html>
+`;
+		return new Response(html, { status, headers: { ...headers, 'content-type': 'text/html; charset=utf-8' } });
+	}
+};
+
+export const handle: Handle = sequence(handleHookErrors, handleAdminGuard, handleParaglide);

@@ -90,7 +90,7 @@
 	"privacy_retention_heading": "Wie lange wir sie behalten",
 	"privacy_retention_body": "[PLATZHALTER] Wir löschen deine Angaben 30 Tage nach dem Ende der Saison.",
 	"privacy_backups_heading": "Sicherungen",
-	"privacy_backups_body": "[PLATZHALTER] Wir sichern die Daten jede Nacht in der Schweiz. Gelöschte Angaben können in diesen Sicherungen noch bis zu [Frist] bleiben, dann sind sie auch dort weg.",
+	"privacy_backups_body": "[PLATZHALTER] Wir sichern die Daten jede Nacht in der Schweiz. Gelöschte Angaben können in diesen Sicherungen noch bis zu 30 Tage bleiben, dann sind sie auch dort weg.",
 	"privacy_tracking_heading": "Kein Tracking",
 	"privacy_tracking_body": "[PLATZHALTER] Es gibt kein Tracking und keine Analyse-Dienste von Dritten. Die Seite setzt nur ein Cookie, für deine Sprache. Ob du das helle oder dunkle Design gewählt hast, bleibt in deinem Browser. Das Buchungsformular behält Name, E-Mail und Handynummer im Sitzungsspeicher deines Browsers, bis die Buchung geklappt hat oder du den Tab schliesst.",
 	"imprint_operator_heading": "Betreiber",

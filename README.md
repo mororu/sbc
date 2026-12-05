@@ -31,10 +31,13 @@ npm run dev
 | `npm run set-admin-password` | Sets the shared admin password from stdin (`-- --reset` replaces it and signs out every admin) |
 | `npm run readiness` | Launch readiness check: one line per setting or text still missing or at its placeholder and exit 1, or `ready` and exit 0; see "Launch readiness check" |
 | `npm run mail:test -- <address>` | Sends one test email in German and English through the app's transport (the local sink outside production) and prints the outcome; see "Mail from luegiseesauna.ch" |
+| `npm run backup:db` | An online copy of `DATABASE_PATH` into `backups/` next to it, checked with `PRAGMA integrity_check`; prints its path and sha256, and removes the copies of earlier runs. Run by `scripts/backup.sh` in the container as `node scripts/backup-db.ts` (Story 5.3) |
+| `npm run backup:summary` | Rows and digests of the tables a restore must bring back; with `-- --guest-key`, also the guest key of the one email on stdin; for the restore test |
+| `npm run backup:check` | Runs the nightly backup, its failures and the restore in Docker against an rclone `local` remote (needs Docker; see [`deploy/README.md`](deploy/README.md), "Backup and restore"); not part of `npm test` |
 
 ## Browser tests
 
-`npm run test:browser` tests the key flows in a real browser (Playwright, Chromium only, at 360 px and 1280 px): a guest books in German and in English, a stale offer, an admin deletes a booking through the impact dialog, an admin works the call list, the launch readiness message and a failing job's warning on the admin home (Story 5.5), the clean stop on SIGTERM (Story 5.1), and the brand (titles, logo, favicons, font from the own origin, the header at 320 px). It takes a little over a minute, because the confirmation mail goes out with the worker's next tick.
+`npm run test:browser` tests the key flows in a real browser (Playwright, Chromium only, at 360 px and 1280 px): a guest books in German and in English, a stale offer, an admin deletes a booking through the impact dialog, an admin works the call list, the launch readiness message and a failing job's warning on the admin home (Story 5.5), the clean stop on SIGTERM (Story 5.1), the brand (titles, logo, favicons, font from the own origin, the header at 320 px), and Story 5.4: the CSP header on guest, admin and error pages, the stored theme before first paint in light and dark through booking, the impact dialog and a settings save, and the heartbeat drill. **Every test fails on a CSP violation** (`browser/test.ts`: a `securitypolicyviolation` event or a console message about the policy). It takes about two minutes, because the confirmation mail and the heartbeat drill wait for the worker's next tick.
 
 - **Needs:** Google Chrome installed on the machine. The tests use it through Playwright's `channel: 'chrome'`; no browser is ever downloaded. Install the packages with `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci` to be sure.
 - **Build:** the script first removes `build-browser/`, so it can never test an old build, and then runs `vite build --mode browser`, which writes to `build-browser/` and leaves out `kit.paths.origin`, so form posts from localhost pass the CSRF check. Only this mode does that: every other build keeps `https://buchen.luegiseesauna.ch` (`scripts/vite-config.test.ts`). `build-browser/` is ignored by git and must never be deployed.
@@ -43,7 +46,15 @@ npm run dev
 
 ## Deployment
 
-`Dockerfile`, `docker-compose.yml` and `.env.production.example` run the app behind Caddy on the VPS; [`deploy/README.md`](deploy/README.md) has the steps, the secrets, the rollback and the checks on the server.
+`Dockerfile`, `docker-compose.yml` and `.env.production.example` run the app behind Caddy on the VPS; [`deploy/README.md`](deploy/README.md) has the steps, the secrets, the rollback, the backups and the checks on the server.
+
+### Security headers and quiet months (Story 5.4)
+
+- **CSP from SvelteKit** (`kit.csp` in `vite.config.ts`, every build and `vite dev`): `default-src 'self'`, `script-src 'self'` with the theme script's hash and SvelteKit's nonce per response (mode `auto`; nothing is prerendered), `style-src 'self' 'unsafe-inline'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`. No other origin, no `'unsafe-inline'` or `'unsafe-eval'` for scripts. Styles keep `'unsafe-inline'` for two style attributes, `<div style="display: contents">` in `app.html` and SvelteKit's route announcer, which Svelte creates from an HTML template; without it the browser tests see both blocked on every page. The directives live in `src/lib/server/csp.ts`; an error thrown in a hook, which SvelteKit would answer with its built-in error page without a CSP, is answered by `hooks.server.ts` with the same policy (no nonce, no script). `build.assetsInlineLimit: 0` keeps every asset a file of the own origin.
+- **HSTS, `X-Content-Type-Options` and `Referrer-Policy` come from Caddy only** (the website's `(sicherheit)` snippet), and Caddy sets no CSP for `buchen`: one place each. The app sets none of them; the browser tests and `deploy:check` assert the app's side, the deploy notes the server's.
+- **Logs:** `json-file`, 10 MB, three files per service (`docker-compose.yml`, checked by `deploy:check`).
+- **Disk:** `scripts/disk-check.sh` prints one `WARNING` line when the file system of Docker's data is more than 80 % full or unreadable, and always exits 0; root cron runs it after the nightly backup. `scripts/disk-check.test.ts` runs it against stand-ins for `df` and `docker`.
+- **Patches, reboots, certificates, the heartbeat drill** and the server checks: deploy notes, "Quiet months".
 
 ## Layers
 
@@ -74,7 +85,7 @@ Every string the dev agent drafted, with its key, DE and EN, is in one list: the
 ## Page shell
 
 - **Tokens:** every colour, type role, spacing value and border lives in `src/lib/styles/tokens.css`, taken from the DESIGN.md frontmatter. No hex colour may appear anywhere else in `src/` (checked by `src/lib/styles/tokens.test.ts`). Small text that carries meaning (`body-sm`, `segment`) uses weight 400 instead of 300, per the resolved ambiguity of 2026-11-08.
-- **Theme:** the first visit follows `prefers-color-scheme`. The theme switch stores `light` or `dark` in `localStorage.theme`, the only storage key. An inline script in `src/app.html` applies it before first paint, so there is no flash. Once a choice is stored it always wins. The production CSP must allow this script by hash (Epic 5). `src/app-html.test.ts` pins the current hash, so any edit to the script fails a test until the hash is updated in both places. Without JavaScript the switch stays hidden (it could not work), and the page follows the device setting.
+- **Theme:** the first visit follows `prefers-color-scheme`. The theme switch stores `light` or `dark` in `localStorage.theme`, the only storage key. An inline script in `src/app.html` applies it before first paint, so there is no flash. Once a choice is stored it always wins. The CSP allows this script by its hash, `THEME_SCRIPT_HASH` in `src/lib/server/csp.ts` (Story 5.4): `scripts/vite-config.test.ts` computes the hash of the script in `app.html` and fails until the constant is updated, so a changed script never ships blocked. Without JavaScript the switch stays hidden (it could not work), and the page follows the device setting.
 - **Language:** the "DE | EN" links go to `GET /lang/{de|en}?to=<current path and query>`. The route stores the Paraglide cookie (`PARAGLIDE_LOCALE`, the only guest cookie; not HttpOnly because Paraglide also reads it in the browser) and redirects back with 303. Only same-origin paths are accepted as `to`; anything else returns to `/`. This works without JavaScript. `<html lang>` is `de-CH` for German and `en` for English.
 
 ### Contrast
@@ -266,13 +277,13 @@ Each slot has two messages in `messages/de.json` and `messages/en.json`: `{slot}
 | Page | Slots, in order |
 | --- | --- |
 | `/info` | `info_location`, `info_heating` (hot vs cold start, lighting the fire), `info_keybox`, `info_cancelling` (by email to the admins), `info_contact` |
-| `/privacy` | `privacy_operator`, `privacy_contact`, `privacy_purposes` (name, email, mobile), `privacy_retention`, `privacy_backups` (period from Story 5.3), `privacy_tracking` |
+| `/privacy` | `privacy_operator`, `privacy_contact`, `privacy_purposes` (name, email, mobile), `privacy_retention`, `privacy_backups` (30 days, Story 5.3), `privacy_tracking` |
 | `/imprint` | `imprint_operator`, `imprint_address`, `imprint_contact`, `imprint_responsible` |
 
 ### For the operators: filling a slot
 
 - **Every text that starts with `[PLATZHALTER]` is a placeholder** and must be replaced before launch. Any other bracketed gap (`[Frist]`, `[period]`) is also still open.
-- **The drafted facts after the marker must be checked before you remove it:** the cookies (only the language cookie for guests; the theme stays in the browser; the booking form's contact details stay in session storage until the booking succeeds), the retention (deletion 30 days after the season ends), the keybox timing (code by email 24 hours before the start), the backups (nightly, in Switzerland; the period comes from Story 5.3) and the field purposes. Keep only what is true.
+- **The drafted facts after the marker must be checked before you remove it:** the cookies (only the language cookie for guests; the theme stays in the browser; the booking form's contact details stay in session storage until the booking succeeds), the retention (deletion 30 days after the season ends), the keybox timing (code by email 24 hours before the start), the backups (nightly, in Switzerland; deleted after 30 days, Story 5.3) and the field purposes. Keep only what is true.
 - To fill a slot, edit its `_body` value (and, if needed, its `_heading`) in `messages/de.json` and `messages/en.json` and delete the marker. Nothing else changes: no code, no test. There is no CMS and no admin editing for these texts.
 - **No English yet?** Set the English `_body` to `""`. English mode then shows the German text, marked `lang="de"` so screen readers pronounce it as German. German is never empty, and headings are never empty in either language.
 - `npm test` fails if a slot lacks a DE or EN entry, if a German entry or an English heading is empty, if `PLATZHALTER` appears anywhere but as the exact `[PLATZHALTER] ` prefix, or if a heading or text is a placeholder in one language but not in the other. So remove the marker in both languages at once (or set the English body to `""`).
@@ -533,7 +544,7 @@ On every tick, after the analytics snapshot, the worker runs `purgeContacts` (`s
 - **Catch-up**: overdue bookings are purged on the first tick after downtime; purged ones are skipped. The purge runs even when the snapshot failed. The log holds the count only (`[worker] purge bookings=3`), an error its code.
 - **Reply reminders** of purged deleted bookings disappear, because they need an email.
 - **Admin views**: an erased (NULL) name, email or mobile shows `admin_contact_erased` in the day rows, the table and the detail, without a link. A blank value keeps "(ohne Name)" or "–".
-- **Really gone**: the connection sets `secure_delete`, and a purge that changed rows truncates the WAL, so the erased values leave the database files too. Older backups still hold them until they expire (Story 5.3).
+- **Really gone**: the connection sets `secure_delete`, and a purge that changed rows truncates the WAL, so the erased values leave the database files too. Older backups still hold them until they expire: remote copies are deleted 30 days after they were made (Story 5.3, deploy notes "Backup and restore").
 - **`DEV_NOW`** drives the jobs as well: a date past the purge erases the contact data in your dev database for good.
 
 ## Launch readiness check (Story 5.5)
