@@ -2,7 +2,7 @@
 title: 'Story 5.4: The server is ready for quiet months'
 type: 'feature'
 created: '2026-12-04'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: 'a5d7f58f74f2dad8f92c4a7a73bf03871561e5dc'
 review_loop_iteration: 0
 context:
@@ -81,3 +81,32 @@ context:
 ## Verification
 
 - `npm test`, `npm run check`, `npm run lint`, `npm run build`, `npm run test:browser`, `npm run deploy:check`.
+
+## Suggested Review Order
+
+**Content-Security-Policy**
+
+- Entry point: the one policy, used by SvelteKit and by the hook fallback.
+  [`csp.ts:1`](../../src/lib/server/csp.ts#L1)
+
+- kit.csp with the theme script hash; no data: assets.
+  [`vite.config.ts:6`](../../vite.config.ts#L6)
+
+- Errors thrown in a hook still get the CSP.
+  [`hooks.server.ts:154`](../../src/hooks.server.ts#L154)
+
+**Operations**
+
+- Log rotation for both services.
+  [`docker-compose.yml:9`](../../docker-compose.yml#L9)
+
+- Disk warning, bounded and quiet.
+  [`disk-check.sh:1`](../../scripts/disk-check.sh#L1)
+
+- Patching, reboot, certificate and the Q1–Q9 checks.
+  [`README.md:492`](../../deploy/README.md#L492)
+
+**Tests**
+
+- Every page and error page, violations fail the run.
+  [`csp.spec.ts:1`](../../browser/csp.spec.ts#L1)
