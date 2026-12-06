@@ -1,6 +1,5 @@
-// Server render of the guest shell, the three content pages and the error pages: the layout puts the
-// admin contact in the footer and labels the skip link by its target, each content page has its own
-// <title>, and an unknown path renders the 404 in the guest shell.
+// Server render of the guest shell and the error pages: the layout puts the admin contact in the
+// footer and labels the skip link by its target, and an unknown path renders the 404 in the guest shell.
 import { createRawSnippet } from 'svelte';
 import { render } from 'svelte/server';
 import { isHttpError } from '@sveltejs/kit';
@@ -9,13 +8,10 @@ import RootError from '../+error.svelte';
 import { load as loadUnknown } from './[...path]/+page.server.ts';
 import GuestError from './+error.svelte';
 import Layout from './+layout.svelte';
-import ImprintPage from './imprint/+page.svelte';
-import InfoPage from './info/+page.svelte';
-import PrivacyPage from './privacy/+page.svelte';
 
 const state = vi.hoisted(() => ({
 	locale: 'de' as 'de' | 'en',
-	page: { data: {} as unknown, status: 200, url: new URL('http://localhost/info') }
+	page: { data: {} as unknown, status: 200, url: new URL('http://localhost/') }
 }));
 
 vi.mock('$app/state', () => ({ page: state.page }));
@@ -41,16 +37,6 @@ describe('guest layout (server render)', () => {
 	it('renders without a contact link when none is set', () => {
 		const { body } = render(Layout, { props: { data: { adminContact: null }, children } as never });
 		expect(body).not.toContain('mailto:');
-	});
-});
-
-describe('content pages (server render)', () => {
-	it.each([
-		['info', InfoPage, "So funktioniert's · Lueg i See Sauna"],
-		['privacy', PrivacyPage, 'Datenschutz · Lueg i See Sauna'],
-		['imprint', ImprintPage, 'Impressum · Lueg i See Sauna']
-	] as const)('/%s has its own title', (_, Page, title) => {
-		expect(render(Page).head).toContain(`<title>${title}</title>`);
 	});
 });
 

@@ -62,13 +62,12 @@ describe('npm run readiness', { timeout: 20_000 }, () => {
 			'Instructions',
 			'Instructions',
 			'Contact address is still the placeholder',
-			'Page texts still hold a placeholder',
 			'Season dates are the seeded ones and not confirmed',
 			'Operating hours are the seeded 10',
 			'No admin password set'
 		]);
 		expect(lines[0]).toBe('Keybox code not set: /admin/settings#settings-keybox-title');
-		expect(lines[7]).toBe('No admin password set: npm run set-admin-password');
+		expect(lines[6]).toBe('No admin password set: npm run set-admin-password');
 	});
 
 	it('Instructions with `[Code]`: one EN placeholder line, without the text', () => {
@@ -123,15 +122,14 @@ describe('npm run readiness', { timeout: 20_000 }, () => {
 		for (const value of ['short-real-secret', '99999', '2027-01-12T09']) expect(result.out).not.toContain(value);
 	});
 
-	it('All set: "ready", status 0 (the page texts filled)', () => {
+	it('All set: "ready", status 0', () => {
 		fillSettings();
-		expect(readinessRun({ ...DEV, DATABASE_PATH: path }, { slots: [] })).toEqual({ status: 0, stdout: 'ready\n' });
-		expect(readinessRun({ ...DEV, DATABASE_PATH: path })).toMatchObject({ status: 1, stdout: expect.stringMatching(/^Page texts still hold a placeholder/) });
+		expect(readinessRun({ ...DEV, DATABASE_PATH: path })).toEqual({ status: 0, stdout: 'ready\n' });
 	});
 
 	it('All set in production too: no env line with a complete env', () => {
 		fillSettings();
 		const env = { NODE_ENV: 'production', DATABASE_PATH: path, GUEST_KEY_SECRET: 'x'.repeat(40), SMTP_HOST: 'h', SMTP_PORT: '587', SMTP_USER: 'u', SMTP_PASS: 'p', MAIL_FROM: 'f' };
-		expect(readinessRun(env, { slots: [] })).toEqual({ status: 0, stdout: 'ready\n' });
+		expect(readinessRun(env)).toEqual({ status: 0, stdout: 'ready\n' });
 	});
 });

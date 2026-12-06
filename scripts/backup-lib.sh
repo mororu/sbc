@@ -14,7 +14,7 @@ export RCLONE_CONFIG=${RCLONE_CONFIG:-/root/.config/rclone/rclone.conf}
 APP_CONTAINER=${APP_CONTAINER:-sauna-booking-app-1}
 ENV_FILE=${ENV_FILE:-/opt/sauna-booking/.env}
 
-# Remote database copies older than this are deleted (privacy statement, `privacy_backups_body`).
+# Remote database copies older than this are deleted (the website's privacy statement says so).
 readonly RETENTION_DAYS=30
 readonly LOCAL_KEEP=2
 # How far the time in tonight's copy name may be from the host's clock, in seconds.

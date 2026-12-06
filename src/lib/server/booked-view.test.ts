@@ -107,7 +107,7 @@ describe('buildBookedView', () => {
 				}
 			},
 			another: { href: '/day/2027-01-12', text: 'Weitere Zeit buchen' },
-			info: { href: '/info', text: "So funktioniert's" }
+			info: { href: 'https://luegiseesauna.ch/#ablauf', text: "So funktioniert's" }
 		});
 	});
 

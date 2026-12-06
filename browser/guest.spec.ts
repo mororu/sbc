@@ -124,7 +124,7 @@ for (const locale of ['de', 'en'] as const) {
 		await page.getByRole('link', { name: locale === 'en' ? 'English' : 'Deutsch', exact: true }).click();
 		await expect(page.locator('html')).toHaveAttribute('lang', TEXTS[locale].lang);
 
-		const guest = ['/', '/day/2027-01-13', '/book/2027-01-13/1800', `/booked/${public_id}`, '/info', '/privacy', '/imprint', '/nothing-here'];
+		const guest = ['/', '/day/2027-01-13', '/book/2027-01-13/1800', `/booked/${public_id}`, '/nothing-here'];
 		const admin = ['/admin', '/admin/day/2027-01-13', `/admin/booking/${id}`, '/admin/blocks', '/admin/blocks/new', '/admin/settings'];
 		const titles: string[] = [];
 		const collect = async (path: string) => {

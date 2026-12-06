@@ -82,8 +82,6 @@ function readinessText(item: ReadinessItem, locale: Locale): string {
 			return m.admin_ready_contact_missing({}, o);
 		case 'contact_placeholder':
 			return m.admin_ready_contact_placeholder({}, o);
-		case 'texts_placeholder':
-			return m.admin_ready_texts({ slots: item.target.slots.join(', ') }, o);
 		case 'season_unconfirmed':
 			return m.admin_ready_season({}, o);
 		case 'hours_unconfirmed':

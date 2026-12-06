@@ -29,7 +29,7 @@ npm run dev
 | `npm run db:generate` | Generates a SQL migration from `src/lib/server/db/schema.ts` |
 | `npm run deploy:check` | Builds the production image and runs the compose file behind a test Caddy (needs Docker; see [`deploy/README.md`](deploy/README.md)); not part of `npm test` |
 | `npm run set-admin-password` | Sets the shared admin password from stdin (`-- --reset` replaces it and signs out every admin) |
-| `npm run readiness` | Launch readiness check: one line per setting or text still missing or at its placeholder and exit 1, or `ready` and exit 0; see "Launch readiness check" |
+| `npm run readiness` | Launch readiness check: one line per setting still missing or at its placeholder and exit 1, or `ready` and exit 0; see "Launch readiness check" |
 | `npm run mail:test -- <address>` | Sends one test email in German and English through the app's transport (the local sink outside production) and prints the outcome; see "Mail from luegiseesauna.ch" |
 | `npm run backup:db` | An online copy of `DATABASE_PATH` into `backups/` next to it, checked with `PRAGMA integrity_check`; prints its path and sha256, and removes the copies of earlier runs. Run by `scripts/backup.sh` in the container as `node scripts/backup-db.ts` (Story 5.3) |
 | `npm run backup:summary` | Rows and digests of the tables a restore must bring back; with `-- --guest-key`, also the guest key of the one email on stdin; for the restore test |
@@ -262,31 +262,19 @@ Migration `0002_booking_contact.sql` adds `party_size` (1–6), `locale` (`de`/`
 
 Migration `0003_booking_notice.sql` adds `setting.admin_contact` and seeds it with **`platzhalter@sauna-luegisee.ch`, a placeholder that must be replaced by the admins' real address before launch (Story 5.5)**. Admins will edit it in Epic 3. The seed `UPDATE` (only when the value is NULL or blank, so it is idempotent) and the immutability trigger are written by hand below the generated DDL; keep both if the migration is ever regenerated. The `mailto:` link encodes the address (keeping the `@`). `npm run db:fixtures` stores each fixture's notice as it stood when it was made (only the bookings before it count).
 
-## Content pages: So funktioniert's, Datenschutz, Impressum (Story 1.9)
+## Content pages: So funktioniert's, Datenschutz, Impressum
 
-### The pages
+Since 2026-12-06 the app has no content pages of its own: "So funktioniert's", the privacy statement and the imprint are the website's (decided by the operators; Story 1.9's pages and their `[PLATZHALTER]` slots are gone). `src/lib/content/website.ts` holds the three addresses:
 
-- `/info`, `/privacy` and `/imprint` render `ContentPage.svelte`: the unique `<title>` ("So funktioniert's · Lueg i See Sauna", "Datenschutz · Lueg i See Sauna", "Impressum · Lueg i See Sauna"; EN "How it works", "Privacy", "Imprint"), one `h1` and per slot an `h2` with its text. No guest data and no third-party embeds.
-- Text layout: the text is trimmed; a blank line starts a new paragraph (runs of blank lines count once); a single newline is a line break, so a postal address keeps its lines.
-- `src/lib/content/pages.ts` is the one source of the page structure: `PAGES` lists each page's slots in order, `contentPage(id, locale)` builds them, and `placeholderSlots()` lists every slot key whose DE or EN heading or text still starts with `[PLATZHALTER]` or contains any bracketed gap such as `[Frist]` / `[period]` (for the launch readiness check, Story 5.5).
-
-### Slots
-
-Each slot has two messages in `messages/de.json` and `messages/en.json`: `{slot}_heading` and `{slot}_body`.
-
-| Page | Slots, in order |
+| Link | Goes to |
 | --- | --- |
-| `/info` | `info_location`, `info_heating` (hot vs cold start, lighting the fire), `info_keybox`, `info_cancelling` (by email to the admins), `info_contact` |
-| `/privacy` | `privacy_operator`, `privacy_contact`, `privacy_purposes` (name, email, mobile), `privacy_retention`, `privacy_backups` (30 days, Story 5.3), `privacy_tracking` |
-| `/imprint` | `imprint_operator`, `imprint_address`, `imprint_contact`, `imprint_responsible` |
+| So funktioniert's (footer, confirmation page) | `https://luegiseesauna.ch/#ablauf` |
+| Datenschutz (footer; booking form "Mehr dazu im Datenschutz", in a new tab so the form keeps its input) | `https://luegiseesauna.ch/datenschutz.html` |
+| Impressum (footer) | `https://luegiseesauna.ch/impressum.html` |
 
-### For the operators: filling a slot
-
-- **Every text that starts with `[PLATZHALTER]` is a placeholder** and must be replaced before launch. Any other bracketed gap (`[Frist]`, `[period]`) is also still open.
-- **The drafted facts after the marker must be checked before you remove it:** the cookies (only the language cookie for guests; the theme stays in the browser; the booking form's contact details stay in session storage until the booking succeeds), the retention (deletion 30 days after the season ends), the keybox timing (code by email 24 hours before the start), the backups (nightly, in Switzerland; deleted after 30 days, Story 5.3) and the field purposes. Keep only what is true.
-- To fill a slot, edit its `_body` value (and, if needed, its `_heading`) in `messages/de.json` and `messages/en.json` and delete the marker. Nothing else changes: no code, no test. There is no CMS and no admin editing for these texts.
-- **No English yet?** Set the English `_body` to `""`. English mode then shows the German text, marked `lang="de"` so screen readers pronounce it as German. German is never empty, and headings are never empty in either language.
-- `npm test` fails if a slot lacks a DE or EN entry, if a German entry or an English heading is empty, if `PLATZHALTER` appears anywhere but as the exact `[PLATZHALTER] ` prefix, or if a heading or text is a placeholder in one language but not in the other. So remove the marker in both languages at once (or set the English body to `""`).
+- The old paths `/info`, `/privacy` and `/imprint` redirect there permanently (308), for older links and bookmarks.
+- The website is German only, so English guests read these pages in German.
+- The website's privacy statement must cover the booking app (name, email, mobile, the 30-day deletion after the season, the nightly backups, the language cookie). That is the operators' text on the website, not in this repository.
 
 ### Footer contact
 
@@ -549,9 +537,9 @@ On every tick, after the analytics snapshot, the worker runs `purgeContacts` (`s
 
 ## Launch readiness check (Story 5.5)
 
-Before the site opens to guests (and before every later season opening), nothing may be left at a seed or placeholder. `readinessItems` (`src/lib/domain/readiness.ts`, pure) lists one item per open point; `src/lib/server/readiness.ts` feeds it the settings and seasons (`getReadinessData`), `placeholderSlots()` of the content pages and, in production, the env gaps (`envGaps`, `src/lib/server/env-parse.ts`).
+Before the site opens to guests (and before every later season opening), nothing may be left at a seed or placeholder. `readinessItems` (`src/lib/domain/readiness.ts`, pure) lists one item per open point; `src/lib/server/readiness.ts` feeds it the settings and seasons (`getReadinessData`) and, in production, the env gaps (`envGaps`, `src/lib/server/env-parse.ts`).
 
-- **Items:** keybox code empty; instructions DE or EN empty, or with any square bracket left (`[Code]`, `[]`, an unclosed `[`; reported as a placeholder, never the text); contact address empty or `platzhalter@sauna-luegisee.ch`; a slot of `/info`, `/privacy` or `/imprint` still a placeholder (the slot keys are named); the seeded season (9 Jan – 30 Apr 2027) not confirmed and not ended (an ended season can no longer be saved); the seeded hours 10:00–22:00 not confirmed; no admin password; in production, whatever `parseEnv` would refuse: any `SMTP_*` or `MAIL_FROM` missing, an `SMTP_PORT` that is no port, `GUEST_KEY_SECRET` missing, still `dev-only-…` or under 32 characters, or `DEV_NOW` set. An item carries a code and a target (settings card, env variable, slot keys or command), never a value.
+- **Items:** keybox code empty; instructions DE or EN empty, or with any square bracket left (`[Code]`, `[]`, an unclosed `[`; reported as a placeholder, never the text); contact address empty or `platzhalter@sauna-luegisee.ch`; the seeded season (9 Jan – 30 Apr 2027) not confirmed and not ended (an ended season can no longer be saved); the seeded hours 10:00–22:00 not confirmed; no admin password; in production, whatever `parseEnv` would refuse: any `SMTP_*` or `MAIL_FROM` missing, an `SMTP_PORT` that is no port, `GUEST_KEY_SECRET` missing, still `dev-only-…` or under 32 characters, or `DEV_NOW` set. An item carries a code and a target (settings card, env variable or command), never a value.
 - **Confirmed:** migration `0011` adds `setting.hours_confirmed_at` and `season.confirmed_at`, NULL for the seed. Every save of the Betriebszeiten or the Saison card sets the stamp, also when nothing changed, and "Nächste Saison anlegen" confirms the new season. So the seeded values, when they are right, are confirmed by saving them once.
 - **`npm run readiness`** (`scripts/readiness.ts`, the work in `scripts/readiness-run.ts`) prints one line per item and exits 1, or `ready` and exits 0. It reads the env raw, so a missing production value is named rather than a crash, and the settings at `DATABASE_PATH` (migrated first, like `set-admin-password`). A path with no database behind it is reported and nothing is created there; a database that cannot be read gives a fixed line with the error code, never the path or a stack. In production: `docker compose exec app npm run readiness`. The check never stops the app from starting.
 - **Admin home:** an error inline message at the top, "Vor dem Start noch offen:", lists the items. It has the error look but no live role (a standing to-do list, not news, unlike the worker warning's `role="alert"`), and the list takes that first line as its accessible name; a settings item links to its card (`/admin/settings#settings-{card}-title`), the others name what to change. It disappears once the check is clean. If the lookup itself fails, the home leaves the message out and logs `[admin] readiness check failed: <code>`. The password item cannot show there (nobody can sign in without one), and in production a missing env value stops the app, so the CLI is where those show.

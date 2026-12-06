@@ -254,7 +254,6 @@ describe('admin home: readiness and job warnings (Story 5.5)', () => {
 		[
 			{ code: 'keybox_code_missing', target: { kind: 'card', card: 'keybox' } },
 			{ code: 'instructions_placeholder', locale: 'en', target: { kind: 'card', card: 'instructions' } },
-			{ code: 'texts_placeholder', target: { kind: 'texts', slots: ['info_location'] } },
 			{ code: 'env_missing', target: { kind: 'env', name: 'SMTP_PASS' } }
 		],
 		'de'
@@ -271,7 +270,6 @@ describe('admin home: readiness and job warnings (Story 5.5)', () => {
 		expect(top).toContain('Vor dem Start noch offen:');
 		expect(top).toMatch(/<a href="\/admin\/settings#settings-keybox-title"[^>]*>Schlüsselbox-Code fehlt<\/a>/);
 		expect(top).toMatch(/<a href="\/admin\/settings#settings-instructions-title"[^>]*>In der Anleitung EN steht noch ein Platzhalter<\/a>/);
-		expect(textOf(top)).toContain('Texte mit Platzhalter (in messages/de.json und en.json): info_location');
 		expect(textOf(top)).toContain('SMTP_PASS fehlt in der Server-Umgebung');
 		expect(top.match(/<a /g)).toHaveLength(2);
 		expect(body.indexOf('Vor dem Start noch offen:')).toBeLessThan(body.indexOf('Der Versand läuft nicht.'));

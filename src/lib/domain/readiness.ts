@@ -1,8 +1,9 @@
-// Launch readiness (Story 5.5): every setting and text still missing or left at its seed or
-// placeholder, before the site opens to guests. Pure: the caller reads the settings, the seasons,
-// the placeholder slots and the env gaps and passes them in.
-// An item carries a code and a target (the settings card that fixes it, the env variable, the slot
-// keys or the command), never a value: no keybox code, instruction text, address, secret or hash.
+// Launch readiness (Story 5.5): every setting still missing or left at its seed or placeholder,
+// before the site opens to guests. Pure: the caller reads the settings, the seasons and the env gaps
+// and passes them in. (The content pages moved to the website on 2026-12-06, so there are no page
+// texts to check here any more.)
+// An item carries a code and a target (the settings card that fixes it, the env variable or the
+// command), never a value: no keybox code, instruction text, address, secret or hash.
 import { compareDates, type LocalDate } from '#lib/time/index.ts';
 
 /** The seeded placeholder season (migration 0001). */
@@ -34,14 +35,12 @@ export type EnvGap = { name: string; problem: 'missing' | 'dev_value' | 'invalid
 export type ReadinessTarget =
 	| { kind: 'card'; card: ReadinessCard }
 	| { kind: 'env'; name: string }
-	| { kind: 'texts'; slots: string[] }
 	| { kind: 'command'; command: 'set-admin-password' };
 
 export type ReadinessItem =
 	| { code: 'keybox_code_missing'; target: { kind: 'card'; card: 'keybox' } }
 	| { code: 'instructions_missing' | 'instructions_placeholder'; locale: ReadinessLocale; target: { kind: 'card'; card: 'instructions' } }
 	| { code: 'contact_missing' | 'contact_placeholder'; target: { kind: 'card'; card: 'contact' } }
-	| { code: 'texts_placeholder'; target: { kind: 'texts'; slots: string[] } }
 	| { code: 'season_unconfirmed'; target: { kind: 'card'; card: 'season' } }
 	| { code: 'hours_unconfirmed'; target: { kind: 'card'; card: 'hours' } }
 	| { code: 'password_missing'; target: { kind: 'command'; command: 'set-admin-password' } }
@@ -51,8 +50,6 @@ export type ReadinessInput = {
 	keyboxCode: string | null;
 	instructions: Record<ReadinessLocale, string | null>;
 	adminContact: string | null;
-	/** `placeholderSlots()` of `/info`, `/privacy` and `/imprint`. */
-	placeholderSlots: string[];
 	seasons: { startDate: string; endDate: string; confirmedAt: string | null }[];
 	hours: { openMinute: number; closeMinute: number; confirmedAt: string | null };
 	passwordSet: boolean;
@@ -76,9 +73,6 @@ export function readinessItems(input: ReadinessInput): ReadinessItem[] {
 	const contact = input.adminContact?.trim().toLowerCase() ?? '';
 	if (contact === '') items.push({ code: 'contact_missing', target: { kind: 'card', card: 'contact' } });
 	else if (contact === PLACEHOLDER_CONTACT) items.push({ code: 'contact_placeholder', target: { kind: 'card', card: 'contact' } });
-	if (input.placeholderSlots.length > 0) {
-		items.push({ code: 'texts_placeholder', target: { kind: 'texts', slots: [...input.placeholderSlots] } });
-	}
 	const seedSeason = input.seasons.some(
 		(s) =>
 			s.confirmedAt === null &&

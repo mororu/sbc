@@ -19,8 +19,8 @@
 	import { onDestroy, onMount, tick } from 'svelte';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { WEBSITE } from '#lib/content/website.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import {
 		afterFormRedirect,
@@ -326,7 +326,9 @@
 			onblur={() => onblur('mobile')}
 			oninput={() => oninput('mobile')}
 		/>
-		<p class="privacy"><a href={resolve('/(guest)/privacy')}>{m.privacy_more()}</a></p>
+		<!-- A new tab, so the form keeps what the guest typed. -->
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the website's page, not one of the app -->
+		<p class="privacy"><a href={WEBSITE.privacy} target="_blank" rel="noopener">{m.privacy_more()}</a></p>
 	</fieldset>
 
 	<p class="status" role="status" aria-live="polite">{status}</p>
