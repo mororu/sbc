@@ -8,7 +8,6 @@ const FRESH: ReadinessInput = {
 	keyboxCode: null,
 	instructions: { de: null, en: null },
 	adminContact: 'platzhalter@sauna-luegisee.ch',
-	placeholderSlots: ['info_location', 'privacy_operator'],
 	seasons: [{ startDate: '2027-01-09', endDate: '2027-04-30', confirmedAt: null }],
 	hours: { openMinute: 600, closeMinute: 1320, confirmedAt: null },
 	passwordSet: false,
@@ -21,7 +20,6 @@ const READY: ReadinessInput = {
 	keyboxCode: '4711',
 	instructions: { de: 'Der Schlüssel liegt in der Box beim Wagen.', en: 'The key is in the box by the wagon.' },
 	adminContact: 'team@luegiseesauna.ch',
-	placeholderSlots: [],
 	seasons: [{ startDate: '2027-01-09', endDate: '2027-04-30', confirmedAt: '2026-12-20T10:00:00Z' }],
 	hours: { openMinute: 600, closeMinute: 1320, confirmedAt: '2026-12-20T10:00:00Z' },
 	passwordSet: true,
@@ -32,13 +30,12 @@ const READY: ReadinessInput = {
 const codes = (input: ReadinessInput) => readinessItems(input).map((i) => ('locale' in i ? `${i.code}:${i.locale}` : i.code));
 
 describe('readinessItems', () => {
-	it('Fresh install: code, instructions DE and EN, contact, texts, season, hours, password', () => {
+	it('Fresh install: code, instructions DE and EN, contact, season, hours, password', () => {
 		expect(codes(FRESH)).toEqual([
 			'keybox_code_missing',
 			'instructions_missing:de',
 			'instructions_missing:en',
 			'contact_placeholder',
-			'texts_placeholder',
 			'season_unconfirmed',
 			'hours_unconfirmed',
 			'password_missing'
@@ -49,13 +46,12 @@ describe('readinessItems', () => {
 		expect(readinessItems(READY)).toEqual([]);
 	});
 
-	it('each item targets its settings card, the slot keys or the command', () => {
+	it('each item targets its settings card or the command', () => {
 		expect(readinessItems(FRESH).map((i) => i.target)).toEqual([
 			{ kind: 'card', card: 'keybox' },
 			{ kind: 'card', card: 'instructions' },
 			{ kind: 'card', card: 'instructions' },
 			{ kind: 'card', card: 'contact' },
-			{ kind: 'texts', slots: ['info_location', 'privacy_operator'] },
 			{ kind: 'card', card: 'season' },
 			{ kind: 'card', card: 'hours' },
 			{ kind: 'command', command: 'set-admin-password' }

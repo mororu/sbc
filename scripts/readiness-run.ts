@@ -20,12 +20,12 @@ function errorCode(error: unknown): string {
 
 /**
  * One line per open item and status 1, or "ready" and status 0. A production env value that
- * `getEnv` would refuse is named, not a crash. `slots` replaces the content pages' placeholder
- * slots and `now` the clock (tests).
+ * `getEnv` would refuse is named, not a crash.
+ * `now` replaces the clock (tests).
  */
 export function readinessRun(
 	source: Record<string, string | undefined>,
-	options: { slots?: string[]; now?: Instant } = {}
+	options: { now?: Instant } = {}
 ): ReadinessRunResult {
 	const env = envGaps(source, source.NODE_ENV);
 	const envOnly = (reason: string) => [...env.map((gap) => readinessLine(envItem(gap))), reason];
@@ -42,7 +42,7 @@ export function readinessRun(
 			try {
 				const db = createDb(sqlite);
 				applyMigrations(db);
-				lines = loadReadiness(now, { db, env, slots: options.slots }).map(readinessLine);
+				lines = loadReadiness(now, { db, env }).map(readinessLine);
 			} finally {
 				sqlite.close();
 			}

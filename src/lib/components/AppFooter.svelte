@@ -1,10 +1,11 @@
 <!--
-	Footer (UX-DR43): muted links, stacked on phones, each 44 px high. The admin contact comes last, as
+	Footer (UX-DR43): muted links, stacked on phones, each 44 px high. "So funktioniert's", privacy and
+	imprint are the website's pages (src/lib/content/website.ts). The admin contact comes last, as
 	a mailto: link with the address as its text (screen readers hear "Kontakt: " first); with no
 	address set there is no contact link.
 -->
 <script lang="ts">
-	import { resolve } from '$app/paths';
+	import { WEBSITE } from '#lib/content/website.ts';
 	import { m } from '#lib/paraglide/messages.js';
 
 	let { contact = null }: { contact?: { address: string; href: string } | null } = $props();
@@ -12,18 +13,18 @@
 
 <footer class="app-footer">
 	<ul>
-		<li><a href={resolve('/(guest)/info')}>{m.footer_info()}</a></li>
-		<li><a href={resolve('/(guest)/privacy')}>{m.footer_privacy()}</a></li>
-		<li><a href={resolve('/(guest)/imprint')}>{m.footer_imprint()}</a></li>
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- the website's pages and a mailto: link, not pages of the app -->
+		<li><a href={WEBSITE.info}>{m.footer_info()}</a></li>
+		<li><a href={WEBSITE.privacy}>{m.footer_privacy()}</a></li>
+		<li><a href={WEBSITE.imprint}>{m.footer_imprint()}</a></li>
 		{#if contact}
-			<!-- eslint-disable svelte/no-navigation-without-resolve -- a mailto: link, not a page of the app -->
 			<li>
 				<a class="contact" href={contact.href}
 					><span class="visually-hidden">{`${m.footer_contact_label()} `}</span>{contact.address}</a
 				>
 			</li>
-			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		{/if}
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	</ul>
 </footer>
 

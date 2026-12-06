@@ -531,7 +531,7 @@ Every night the host's cron runs two scripts from this checkout as root (Story 5
 
 Both encrypt to an **age public key**. Its private key exists only in the operators' password manager, so the server cannot read its own backups, and a thief of the VPS gets none. Nothing personal or secret leaves the VPS unencrypted.
 
-**The retention period, 30 days**, is what the privacy statement says (`privacy_backups_body`, still marked `[PLATZHALTER]` for the operators' wording): personal data purged on the server (30 days after the season, FR-28) is gone from Swiss Backup about 30 days later. Another period is the operators' decision and changes `RETENTION_DAYS` in `scripts/backup-lib.sh` and the privacy statement together.
+**The retention period, 30 days**, is what the privacy statement must say (on the website since 2026-12-06: `https://luegiseesauna.ch/datenschutz.html`): personal data purged on the server (30 days after the season, FR-28) is gone from Swiss Backup about 30 days later. Another period is the operators' decision and changes `RETENTION_DAYS` in `scripts/backup-lib.sh` and the privacy statement together.
 
 **When a copy stays longer than 30 days.** Weigh these when the operators word the privacy statement:
 

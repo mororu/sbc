@@ -25,6 +25,7 @@ import {
 import { now as clockNow } from './clock.ts';
 import { isRandomId } from './ids.ts';
 import { badgeText } from './notice-text.ts';
+import { WEBSITE } from '#lib/content/website.ts';
 
 // The badge text moved to notice-text.ts (shared with the mail and the admin pages); re-exported so
 // callers keep working.
@@ -63,8 +64,8 @@ export type BookedView = {
 	};
 	/** "Weitere Zeit buchen" → the booked day. */
 	another: { href: ResolvedPathname; text: string };
-	/** "So funktioniert's" → the info page. */
-	info: { href: ResolvedPathname; text: string };
+	/** "So funktioniert's" → the website's section (src/lib/content/website.ts). */
+	info: { href: string; text: string };
 };
 
 /**
@@ -151,7 +152,7 @@ export function buildBookedView(
 			cancel: confirmation.adminContact ? cancelLine(confirmation.adminContact, locale) : null
 		},
 		another: { href: `/day/${date}` as ResolvedPathname, text: m.book_another({}, { locale }) },
-		info: { href: '/info' as ResolvedPathname, text: m.footer_info({}, { locale }) }
+		info: { href: WEBSITE.info, text: m.footer_info({}, { locale }) }
 	};
 }
 

@@ -40,7 +40,7 @@ export function getKeyboxSettings(db: Db = getDb()): KeyboxSettings {
  * What the launch readiness check (Story 5.5) reads from the database: the settings it judges and
  * every season with its confirmation. The password hash is reduced to whether one is set, here.
  */
-export function getReadinessData(db: Db = getDb()): Omit<ReadinessInput, 'placeholderSlots' | 'env' | 'today'> {
+export function getReadinessData(db: Db = getDb()): Omit<ReadinessInput, 'env' | 'today'> {
 	const row = db
 		.select({
 			keyboxCode: setting.keyboxCode,

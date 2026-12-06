@@ -80,6 +80,7 @@
 
 	<ul class="links">
 		<li><a href={view.another.href}>{view.another.text}</a></li>
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the website's page, not one of the app -->
 		<li><a href={view.info.href}>{view.info.text}</a></li>
 	</ul>
 </section>

@@ -667,9 +667,6 @@ async function staticChecks(): Promise<void> {
 	for (const script of ['backup.sh', 'backup-secrets.sh']) {
 		check(row, `${script} sets -euo pipefail`, readFileSync(join(ROOT, 'scripts', script), 'utf8').includes('\nset -euo pipefail\n'));
 	}
-	const de = (JSON.parse(readFileSync(join(ROOT, 'messages/de.json'), 'utf8')) as Record<string, string>).privacy_backups_body;
-	const en = (JSON.parse(readFileSync(join(ROOT, 'messages/en.json'), 'utf8')) as Record<string, string>).privacy_backups_body;
-	check(row, `the privacy statement names ${RETENTION_DAYS} days`, de.includes(`${RETENTION_DAYS} Tage`) && en.includes(`${RETENTION_DAYS} days`) && !de.includes('[Frist]') && !en.includes('[period]'));
 	check(row, `backup.sh deletes after ${RETENTION_DAYS} days`, readFileSync(join(ROOT, 'scripts/backup-lib.sh'), 'utf8').includes(`readonly RETENTION_DAYS=${RETENTION_DAYS}\n`));
 }
 

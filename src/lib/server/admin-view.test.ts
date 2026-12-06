@@ -244,7 +244,6 @@ describe('loadAdminHome: readiness and jobs (Story 5.5)', () => {
 			'/admin/settings#settings-instructions-title',
 			'/admin/settings#settings-instructions-title',
 			'/admin/settings#settings-contact-title',
-			null,
 			'/admin/settings#settings-season-title',
 			'/admin/settings#settings-hours-title',
 			null

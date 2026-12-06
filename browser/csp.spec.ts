@@ -57,7 +57,7 @@ for (const locale of ['de', 'en'] as const) {
 			await hydrated(page);
 		};
 
-		for (const path of ['/', '/day/2027-01-13', '/book/2027-01-13/1800', `/booked/${public_id}`, '/info', '/privacy', '/imprint']) await check(path);
+		for (const path of ['/', '/day/2027-01-13', '/book/2027-01-13/1800', `/booked/${public_id}`]) await check(path);
 		await check('/nothing-here', 404);
 		for (const path of ['/admin', '/admin/day/2027-01-13', `/admin/booking/${id}`, '/admin/blocks', '/admin/blocks/new', '/admin/settings']) await check(path);
 		await check('/admin/nothing-here', 404);

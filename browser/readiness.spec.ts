@@ -14,11 +14,10 @@ test('the admin home lists the open launch items; saving the hours unchanged con
 		'Anleitung DE fehlt',
 		'Anleitung EN fehlt',
 		'Kontaktadresse ist noch der Platzhalter',
-		/^Texte mit Platzhalter \(in messages\/de\.json und en\.json\): info_location, /,
 		'Saisondaten noch nicht bestätigt: einmal speichern',
 		'Betriebszeiten noch nicht bestätigt: einmal speichern'
 	]);
-	// The texts item names what to change; every other item links to its settings card.
+	// Every item links to its settings card.
 	await expect(message.getByRole('link')).toHaveCount(6);
 
 	await message.getByRole('link', { name: 'Betriebszeiten noch nicht bestätigt: einmal speichern' }).click();
@@ -30,7 +29,7 @@ test('the admin home lists the open launch items; saving the hours unchanged con
 	expect(app.query<{ open_minute: number; close_minute: number }>('select open_minute, close_minute from setting')).toEqual([{ open_minute: 600, close_minute: 1320 }]);
 
 	await page.goto('/admin');
-	await expect(message.getByRole('listitem')).toHaveCount(6);
+	await expect(message.getByRole('listitem')).toHaveCount(5);
 	await expect(message).not.toContainText('Betriebszeiten');
 	await expect(message).toContainText('Saisondaten noch nicht bestätigt');
 });
