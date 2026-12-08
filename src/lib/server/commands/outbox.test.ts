@@ -21,6 +21,7 @@ import {
 import { enqueueHeatChanges } from './heat-change.ts';
 import { fileDb, removeFileDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
 import { insertBlockRow } from '#lib/server/test/rows.ts';
+import { useScenarioSettings } from '#lib/server/test/settings.ts';
 
 const DAY = '2027-01-12';
 /** 09:00 in Zurich. */
@@ -36,6 +37,7 @@ let db: Db;
 
 beforeEach(() => {
 	({ dir, sqlite, db } = fileDb('sauna-outbox-'));
+	useScenarioSettings(sqlite, { slotIntervalMin: 15 });
 });
 
 afterEach(() => {
@@ -50,7 +52,6 @@ const book = (over: Partial<CreateBookingInput> = {}, now = NOW) => {
 		{
 			start: at('18:00'),
 			durationMin: 90,
-			partySize: 3,
 			name: 'Lena',
 			email: 'lena@example.ch',
 			mobile: '+41791234567',
@@ -75,10 +76,15 @@ const keyboxOf = (confirmationId: number) =>
 			.get(confirmationId) as { id: number }
 	).id;
 
-const setKeybox = (code: string | null, de: string | null = 'Box links.', en: string | null = 'Box on the left.') =>
+const setKeybox = (
+	code: string | null,
+	de: string | null = 'Box links.',
+	en: string | null = 'Box on the left.',
+	lock: string | null = '2580'
+) =>
 	sqlite
-		.prepare('update setting set keybox_code = ?, keybox_instructions_de = ?, keybox_instructions_en = ? where id = 1')
-		.run(code, de, en);
+		.prepare('update setting set keybox_code = ?, keybox_instructions_de = ?, keybox_instructions_en = ?, lock_code = ? where id = 1')
+		.run(code, de, en, lock);
 
 const row = (id: number) => sqlite.prepare('select * from outbox where id = ?').get(id) as Record<string, unknown>;
 const setRow = (id: number, values: Record<string, unknown>) => {
@@ -115,6 +121,7 @@ describe('claimDueRow', () => {
 				attempts: 1,
 				snapshotNotice: COLD_1800_JSON,
 				snapshotKeyboxCode: null,
+				snapshotLockCode: null,
 				snapshotLocale: 'en',
 				snapshotLastTold: null,
 				snapshotUrgent: null
@@ -456,12 +463,15 @@ describe('getSendData', () => {
 			email: 'lena@example.ch',
 			start: at('18:00'),
 			durationMin: 90,
-			partySize: 3,
 			createdAt: NOW,
 			deletedAt: null,
 			adminContact: 'platzhalter@sauna-luegisee.ch',
-			keyboxInstructions: null
+			keyboxInstructions: null,
+			info: expect.stringMatching(/^# Location and getting there\n/)
 		});
+		// Only a confirmation row reads the confirmation info, in the booking's language.
+		sqlite.prepare("update setting set confirmation_info_en = '  ' where id = 1").run();
+		expect(getSendData(id, db)?.info).toBeNull();
 		setKeybox('4711', '  Box links.  ', 'Box on the left.');
 		// Only a keybox row reads the keybox settings.
 		expect(getSendData(id, db)?.keyboxInstructions).toBeNull();
@@ -527,6 +537,7 @@ describe('the keybox row (Story 2.2)', () => {
 			attempts: 1,
 			snapshotNotice: current,
 			snapshotKeyboxCode: '4711',
+			snapshotLockCode: '2580',
 			snapshotLocale: 'de',
 			snapshotLastTold: null,
 			snapshotUrgent: null
@@ -808,6 +819,7 @@ describe('the heat-change row (Story 2.3)', () => {
 				attempts: 1,
 				snapshotNotice: collapsed1800,
 				snapshotKeyboxCode: null,
+				snapshotLockCode: null,
 				snapshotLocale: 'de',
 				snapshotLastTold: told1800,
 				snapshotUrgent: true

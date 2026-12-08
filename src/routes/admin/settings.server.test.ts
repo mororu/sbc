@@ -112,11 +112,15 @@ describe('load', () => {
 		expect(outcome.data.view.cards.map((c) => c.card)).toEqual([
 			'season',
 			'hours',
+			'durations',
+			'interval',
 			'changeover',
 			'horizon',
 			'preheat',
 			'keybox',
+			'lock',
 			'instructions',
+			'confirmation',
 			'contact',
 			'password'
 		]);
@@ -133,6 +137,42 @@ describe('plain cards', () => {
 		expect(await post('contact', { email: 'sauna@example.ch' })).toEqual({ data: { card: 'contact', saved: true } });
 		expect(getSettings()).toMatchObject({ openMinute: 720, closeMinute: 1260, changeoverMin: 30, horizonDays: 21 });
 		expect(outboxCount()).toBe(0);
+	});
+
+	it('save the durations, the start interval, the lock code and the confirmation text; no outbox row', async () => {
+		expect(await post('durations', { d30: 'on', d90: 'on', d240: 'on' })).toEqual({ data: { card: 'durations', saved: true } });
+		expect(await post('interval', { minutes: '45' })).toEqual({ data: { card: 'interval', saved: true } });
+		expect(await post('lock', { code: ' 2580 ' })).toEqual({ data: { card: 'lock', saved: true } });
+		expect(await post('confirmation', { de: '# Anreise\nBus 61', en: '# Getting there\nBus 61' })).toEqual({
+			data: { card: 'confirmation', saved: true }
+		});
+		expect(getSettings()).toMatchObject({ durations: [30, 90, 240], slotIntervalMin: 45 });
+		expect(sqlite().prepare('select lock_code, confirmation_info_de, confirmation_info_en from setting').get()).toEqual({
+			lock_code: '2580',
+			confirmation_info_de: '# Anreise\nBus 61',
+			confirmation_info_en: '# Getting there\nBus 61'
+		});
+		expect(outboxCount()).toBe(0);
+	});
+
+	it('refuses no duration, an interval off the 15-minute steps, an empty lock code and an empty text with 400; nothing saved', async () => {
+		const before = JSON.stringify(sqlite().prepare('select * from setting').get());
+		expect(await post('durations', {})).toMatchObject({
+			failure: { status: 400, data: { card: 'durations', errors: { d30: 'settings_durations_none' } } }
+		});
+		expect(await post('interval', { minutes: '20' })).toEqual({
+			failure: { status: 400, data: { card: 'interval', errors: { minutes: 'settings_interval_range' }, values: { minutes: '20' } } }
+		});
+		expect(await post('lock', { code: ' ' })).toEqual({
+			failure: { status: 400, data: { card: 'lock', errors: { code: 'field_required' }, values: { code: ' ' } } }
+		});
+		expect(await post('confirmation', { de: 'Text', en: '' })).toEqual({
+			failure: { status: 400, data: { card: 'confirmation', errors: { en: 'field_required' }, values: { de: 'Text', en: '' } } }
+		});
+		expect(await post('horizon', { days: '181' })).toEqual({
+			failure: { status: 400, data: { card: 'horizon', errors: { days: 'settings_horizon_range' }, values: { days: '181' } } }
+		});
+		expect(JSON.stringify(sqlite().prepare('select * from setting').get())).toBe(before);
 	});
 
 	it('answers 400 with per-field keys and the values kept; nothing saved', async () => {

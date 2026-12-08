@@ -5,9 +5,10 @@ import { toInstant } from '#lib/time/index.ts';
 import { buildDayView, buildSeasonView, loadDayView, type DayView, type FreeRow } from './day-view.ts';
 import { memoryDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
 import { insertBlockRow, insertBookingRow } from '#lib/server/test/rows.ts';
-import { SEED_SEASONS, SEED_SETTINGS } from '#lib/server/test/settings.ts';
+import { SEED_SEASONS, SCENARIO_SETTINGS, useScenarioSettings } from '#lib/server/test/settings.ts';
 
-const settings: Settings = SEED_SETTINGS;
+// A start every 15 minutes, so the start one changeover after a booking ends (hot) is offered.
+const settings: Settings = { ...SCENARIO_SETTINGS, slotIntervalMin: 15 };
 const seasons = SEED_SEASONS;
 const DAY = '2027-01-12';
 /** 10:00 in Zurich on 12 January. */
@@ -342,7 +343,7 @@ describe('buildDayView', () => {
 
 	it('does not offer past start times today', () => {
 		const v = view({ now: '2027-01-12T15:10:00Z' }); // 16:10 in Zurich
-		expect(v.rows[0]).toMatchObject({ kind: 'free', time: '16:30' });
+		expect(v.rows[0]).toMatchObject({ kind: 'free', time: '16:15' });
 	});
 
 	it('adds the season note when today is in no season', () => {
@@ -484,7 +485,7 @@ describe('buildDayView: browsing days', () => {
 	});
 
 	it.each([
-		['19:30', 4, 'Mittwoch, 13. Januar: 4 freie Zeiten', 'Wednesday, 13 January: 4 free times'],
+		['19:30', 7, 'Mittwoch, 13. Januar: 7 freie Zeiten', 'Wednesday, 13 January: 7 free times'],
 		['21:00', 1, 'Mittwoch, 13. Januar: 1 freie Zeit', 'Wednesday, 13 January: 1 free time']
 	])('builds the status line when a block ends at %s', (until, count, de, en) => {
 		const date = '2027-01-13';
@@ -528,6 +529,7 @@ describe('loadDayView', () => {
 
 	beforeEach(() => {
 		({ sqlite, db } = memoryDb());
+		useScenarioSettings(sqlite, { slotIntervalMin: 15 });
 		insertBookingRow(sqlite, { start: at('17:00'), createdAt: '2027-01-05T08:00:00Z' });
 		insertBookingRow(sqlite, { start: at('21:30', '2027-01-11'), createdAt: '2027-01-05T08:00:00Z' }); // the day before: needs no row today
 		insertBlockRow(sqlite, at('12:00'), at('13:00'), 'private_use');

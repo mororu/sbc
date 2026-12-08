@@ -12,10 +12,16 @@ const short: Notice = { heat: 'cold', earliest: '2027-01-12T16:45:00Z', latest: 
 
 describe('durationLimit', () => {
 	it('names one duration, a shorter prefix, or nothing for all of them', () => {
-		expect(durationLimit([60], 'de')).toBe('Nur 60 Min.');
-		expect(durationLimit([60, 90], 'de')).toBe('Bis 90 Min.');
-		expect(durationLimit([60, 90], 'en')).toBe('Up to 90 min');
-		expect(durationLimit([60, 90, 120, 150, 180], 'de')).toBeNull();
+		const all = [60, 90, 120, 150, 180];
+		expect(durationLimit([60], all, 'de')).toBe('Nur 60 Min.');
+		expect(durationLimit([60, 90], all, 'de')).toBe('Bis 90 Min.');
+		expect(durationLimit([60, 90], all, 'en')).toBe('Up to 90 min');
+		expect(durationLimit(all, all, 'de')).toBeNull();
+	});
+
+	it('measures against the configured durations: one configured duration is no limit', () => {
+		expect(durationLimit([60], [60], 'de')).toBeNull();
+		expect(durationLimit([60, 120], [60, 120, 180], 'de')).toBe('Bis 120 Min.');
 	});
 });
 

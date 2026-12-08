@@ -9,6 +9,7 @@ import { randomId } from '../ids.ts';
 import { createBooking, type CreateBookingInput } from './create-booking.ts';
 import { enqueueHeatChanges } from './heat-change.ts';
 import { fileDb, removeFileDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { useScenarioSettings } from '#lib/server/test/settings.ts';
 import { insertBlockRow } from '#lib/server/test/rows.ts';
 
 const DAY = '2027-01-12';
@@ -27,6 +28,7 @@ let db: Db;
 
 beforeEach(() => {
 	({ dir, sqlite, db } = fileDb('sauna-heat-'));
+	useScenarioSettings(sqlite, { slotIntervalMin: 15 });
 });
 
 afterEach(() => {
@@ -39,7 +41,6 @@ const book = (over: Partial<CreateBookingInput> = {}, now = NOW): number => {
 		{
 			start: at('18:00'),
 			durationMin: 90,
-			partySize: 2,
 			name: 'Lena',
 			email: 'lena@example.ch',
 			mobile: '+41791234567',

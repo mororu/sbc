@@ -6,6 +6,7 @@ import { readinessItems, type ReadinessInput } from './readiness.ts';
 /** The seed only: nothing set, every placeholder in place. */
 const FRESH: ReadinessInput = {
 	keyboxCode: null,
+	lockCode: null,
 	instructions: { de: null, en: null },
 	adminContact: 'platzhalter@sauna-luegisee.ch',
 	seasons: [{ startDate: '2027-01-09', endDate: '2027-04-30', confirmedAt: null }],
@@ -18,6 +19,7 @@ const FRESH: ReadinessInput = {
 /** Everything filled and confirmed. */
 const READY: ReadinessInput = {
 	keyboxCode: '4711',
+	lockCode: '2580',
 	instructions: { de: 'Der Schlüssel liegt in der Box beim Wagen.', en: 'The key is in the box by the wagon.' },
 	adminContact: 'team@luegiseesauna.ch',
 	seasons: [{ startDate: '2027-01-09', endDate: '2027-04-30', confirmedAt: '2026-12-20T10:00:00Z' }],
@@ -30,9 +32,10 @@ const READY: ReadinessInput = {
 const codes = (input: ReadinessInput) => readinessItems(input).map((i) => ('locale' in i ? `${i.code}:${i.locale}` : i.code));
 
 describe('readinessItems', () => {
-	it('Fresh install: code, instructions DE and EN, contact, season, hours, password', () => {
+	it('Fresh install: codes, instructions DE and EN, contact, season, hours, password', () => {
 		expect(codes(FRESH)).toEqual([
 			'keybox_code_missing',
+			'lock_code_missing',
 			'instructions_missing:de',
 			'instructions_missing:en',
 			'contact_placeholder',
@@ -49,6 +52,7 @@ describe('readinessItems', () => {
 	it('each item targets its settings card or the command', () => {
 		expect(readinessItems(FRESH).map((i) => i.target)).toEqual([
 			{ kind: 'card', card: 'keybox' },
+			{ kind: 'card', card: 'lock' },
 			{ kind: 'card', card: 'instructions' },
 			{ kind: 'card', card: 'instructions' },
 			{ kind: 'card', card: 'contact' },
@@ -60,6 +64,11 @@ describe('readinessItems', () => {
 
 	it('a blank keybox code counts as missing', () => {
 		expect(codes({ ...READY, keyboxCode: '   ' })).toEqual(['keybox_code_missing']);
+	});
+
+	it('a missing or blank lock code is its own item', () => {
+		expect(codes({ ...READY, lockCode: null })).toEqual(['lock_code_missing']);
+		expect(codes({ ...READY, lockCode: ' ' })).toEqual(['lock_code_missing']);
 	});
 
 	it('Instructions with `[Code]`: DE filled, EN with a gap is one EN placeholder item, without the text', () => {

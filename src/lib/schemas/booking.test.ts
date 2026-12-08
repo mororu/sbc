@@ -44,7 +44,6 @@ const valid = {
 	email: 'lena@example.ch ',
 	mobile: '079 123 45 67',
 	duration: '90',
-	partySize: '3',
 	submitToken: 'AAAAAAAAAAAAAAAAAAAAAA',
 	notice: NOTICE
 };
@@ -58,7 +57,6 @@ describe('parseBooking', () => {
 				email: 'lena@example.ch',
 				mobile: '+41791234567',
 				duration: 90,
-				partySize: 3,
 				submitToken: 'AAAAAAAAAAAAAAAAAAAAAA',
 				notice: NOTICE
 			}
@@ -107,12 +105,10 @@ describe('parseBooking', () => {
 
 	it.each([
 		['duration', '75'],
-		['duration', '210'],
+		['duration', '270'],
+		['duration', '0'],
 		['duration', '60.0'],
 		['duration', ''],
-		['partySize', '0'],
-		['partySize', '7'],
-		['partySize', '-1'],
 		['submitToken', 'short'],
 		['submitToken', 'AAAAAAAAAAAAAAAAAAAA/A=='],
 		['submitToken', 'A'.repeat(23)],
@@ -121,6 +117,17 @@ describe('parseBooking', () => {
 		['notice', 'x'.repeat(201)]
 	])('refuses a crafted %s of %j as form_invalid', (field, value) => {
 		expect(parseBooking({ ...valid, [field]: value })).toEqual({ ok: false, errors: { [field]: 'form_invalid' } });
+	});
+});
+
+describe('the duration field', () => {
+	it.each(['30', '210', '240'])('accepts any half hour from 30 to 240, such as %s (which are offered is the command\'s check)', (duration) => {
+		expect(parseBooking({ ...valid, duration }).ok).toBe(true);
+	});
+
+	it('ignores a posted party size: the form no longer asks for one', () => {
+		const result = parseBooking({ ...valid, partySize: '3' });
+		expect(result.ok && 'partySize' in result.value).toBe(false);
 	});
 });
 

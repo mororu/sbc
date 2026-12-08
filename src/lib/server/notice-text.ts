@@ -3,17 +3,18 @@
 // badge text of a stored notice (`badgeText`: the confirmation, the mail and the admin pages), plus
 // `durationLimit` and `sentence`, which the day rows use for their duration limit and screen-reader
 // text. Formatted on the server, so client code never needs src/lib/time.
-import { DURATIONS, type Duration, type HeatState, type Notice } from '#lib/domain/index.ts';
+import type { Duration, HeatState, Notice } from '#lib/domain/index.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { compareInstants, formatTime, minutesBetween, type Instant, type Locale } from '#lib/time/index.ts';
 
-/** "Nur 60 Min." for one duration, "Bis 90 Min." for a shorter prefix, null for all of them. */
-export function durationLimit(durations: Duration[], locale: Locale): string | null {
+/**
+ * Null when every configured duration (`all`) fits, else "Nur 60 Min." for one duration and "Bis 90
+ * Min." for a longer prefix.
+ */
+export function durationLimit(durations: Duration[], all: readonly Duration[], locale: Locale): string | null {
+	if (durations.length >= all.length) return null;
 	if (durations.length === 1) return m.duration_only({ minutes: durations[0] }, { locale });
-	if (durations.length < DURATIONS.length) {
-		return m.duration_up_to({ minutes: Math.max(...durations) }, { locale });
-	}
-	return null;
+	return m.duration_up_to({ minutes: Math.max(...durations) }, { locale });
 }
 
 /** Screen-reader text reads the parts as sentences: "Up to 90 min" becomes "Up to 90 min." */

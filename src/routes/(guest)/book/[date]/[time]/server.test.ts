@@ -8,6 +8,7 @@ import { applyMigrations } from '#lib/server/db/migrate.ts';
 // The test reads and edits its own database to check what the action stored.
 // eslint-disable-next-line no-restricted-imports
 import { getDb } from '#lib/server/db/index.ts';
+import { useScenarioSettings } from '#lib/server/test/settings.ts';
 import { load as loadBooked } from '../../../booked/[publicId]/+page.server.ts';
 import { load as loadDay } from '../../../day/[date]/+page.server.ts';
 import { actions, load as loadBook } from './+page.server.ts';
@@ -23,6 +24,8 @@ vi.mock('#lib/server/env.ts', async () => (await import('#lib/server/test/env.ts
 
 beforeAll(() => {
 	applyMigrations();
+	// A start every 15 minutes, so the start one changeover after a booking ends (hot) is offered.
+	useScenarioSettings(getDb().$client, { slotIntervalMin: 15 });
 });
 
 beforeEach(() => {
@@ -71,7 +74,6 @@ const lena = (over: Record<string, string> = {}) => ({
 	email: 'lena@example.ch ',
 	mobile: '079 123 45 67',
 	duration: '90',
-	partySize: '3',
 	submitToken: token(),
 	notice: HOT_JSON,
 	...over
@@ -105,7 +107,6 @@ describe('book flow', () => {
 					kind: 'form',
 					title: '18:00 buchen',
 					duration: 90,
-					partySize: 3,
 					noticeToken: '{"heat":"cold","earliest":"2027-01-12T16:20:00Z","latest":"2027-01-12T16:30:00Z"}'
 				}
 			}
@@ -138,10 +139,9 @@ describe('book flow', () => {
 					badge: { heat: 'cold', text: 'Kaltstart: komm zwischen 17:20 und 17:30 und heiz ein.' },
 					changed: null,
 					revisit: null,
-					keybox: 'Den Schlüsselcode bekommst du am Mo 11. Januar um 18:00.',
+					keybox: 'Die Zugangscodes (Schlüsselbox und Zahlenschloss) bekommst du am Mo 11. Januar um 18:00.',
 					details: {
 						when: { term: 'Wann', before: 'Di 12. Januar, ', start: '18:00', datetime: '2027-01-12T17:00:00Z', after: '–19:30' },
-						people: { term: 'Personen', value: '3 Personen' },
 						cancel: {
 							term: 'Absagen',
 							before: 'Schreib an ',
@@ -191,10 +191,9 @@ describe('book flow', () => {
 					badge: { heat: 'hot', text: 'Already hot at 18:15.' },
 					changed: null,
 					revisit: null,
-					keybox: "You'll get the keybox code on Fri 15 January at 18:15.",
+					keybox: "You'll get the access codes (keybox and combination lock) on Fri 15 January at 18:15.",
 					details: {
 						when: { term: 'When', before: 'Sat 16 January, ', start: '18:15', datetime: '2027-01-16T17:15:00Z', after: '–19:45' },
-						people: { term: 'People', value: '3 people' },
 						cancel: { term: 'To cancel', before: 'Email ', after: '.' }
 					}
 				}
@@ -239,7 +238,7 @@ describe('book flow', () => {
 		const booked = await submit('2027-01-12', '2100', lena({ duration: '60', notice: await formNotice('2027-01-12', '2100') }));
 		if (!('redirect' in booked)) throw new Error('not booked');
 		expect(await openBooked(booked.redirect.location)).toMatchObject({
-			data: { view: { keybox: 'Der Schlüsselcode ist schon unterwegs in dein Postfach.' } }
+			data: { view: { keybox: 'Die Zugangscodes sind schon unterwegs in dein Postfach.' } }
 		});
 	});
 
@@ -255,7 +254,7 @@ describe('book flow', () => {
 				status: 400,
 				data: {
 					errors: { notice: 'form_invalid' },
-					values: { name: 'Lena', email: 'lena@example.ch ', mobile: '079 123 45 67', duration: '90', partySize: '3' }
+					values: { name: 'Lena', email: 'lena@example.ch ', mobile: '079 123 45 67', duration: '90' }
 				}
 			}
 		});
@@ -318,15 +317,15 @@ describe('book flow', () => {
 				status: 400,
 				data: {
 					errors: { email: 'email_invalid', mobile: 'mobile_invalid' },
-					values: { name: 'Lena', email: 'lena@', mobile: '12', duration: '90', partySize: '3' }
+					values: { name: 'Lena', email: 'lena@', mobile: '12', duration: '90' }
 				}
 			}
 		});
 	});
 
 	it('refuses crafted input without booking', async () => {
-		expect(await submit('2027-01-14', '1800', lena({ partySize: '7' }))).toMatchObject({
-			failure: { status: 400, data: { errors: { partySize: 'form_invalid' } } }
+		expect(await submit('2027-01-14', '1800', lena({ duration: '75' }))).toMatchObject({
+			failure: { status: 400, data: { errors: { duration: 'form_invalid' } } }
 		});
 		expect(await submit('2027-01-14', '2000', lena({ duration: '180' }))).toEqual({
 			redirect: { status: 303, location: '/day/2027-01-14?error=conflict&time=2000' }

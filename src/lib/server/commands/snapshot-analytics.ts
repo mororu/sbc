@@ -68,7 +68,6 @@ export function snapshotAnalytics(
 				id: booking.id,
 				start: booking.startAt,
 				seasonId: booking.seasonId,
-				partySize: booking.partySize,
 				email: booking.email
 			})
 			.from(booking)
@@ -90,7 +89,6 @@ export function snapshotAnalytics(
 					weekday: isoWeekday(date),
 					isoWeek: isoWeek(date),
 					durationMin: self.durationMin,
-					partySize: row.partySize,
 					heat: bookingHeat(self, bookings, blocks),
 					changeoverMin: self.changeoverMin,
 					startKind: bookingStartKind(self, bookings),

@@ -96,7 +96,7 @@ export async function book(send: Send, contact: Contact, adapt: (request: Reques
 	const [answer] = await send([
 		adapt({
 			url: `${ORIGIN}${form}`,
-			form: { ...contact, duration: '60', partySize: '2', submitToken: hidden(html, 'submitToken'), notice: hidden(html, 'notice') },
+			form: { ...contact, duration: '60', submitToken: hidden(html, 'submitToken'), notice: hidden(html, 'notice') },
 			headers: { origin: ORIGIN }
 		})
 	]);

@@ -10,25 +10,47 @@
 // is never trimmed and never part of `values`. Story 3.8 adds season (`start`, `end`: real
 // `yyyy-mm-dd` dates, end after start, the order error on `end`; an optional hidden `id`, a positive
 // integer of at most 9 digits) and keybox (`code`: trimmed, required, at most 32 characters, no line
-// break). Imports nothing from the app (the date check is
+// break). The operator adjustments (2026-12) add durations (`d30` … `d240`: a checkbox per offered
+// duration, "on" when ticked, at least one), interval (`minutes`: 15–240 in steps of 15), lock
+// (`code`: the combination lock code, the keybox code's rules) and confirmation (`de`, `en`: the
+// visit information in the confirmation email, the instructions' rules); the horizon goes up to 180
+// days. Imports nothing from the app (the date check is
 // the block form's `isCalendarDate`, as `#lib/time` may not be imported here).
 import * as v from 'valibot';
 import { validateNewPassword } from './admin.ts';
 import { isCalendarDate } from './block.ts';
-import { emailSchema } from './booking.ts';
+import { BOOKING_DURATIONS, emailSchema } from './booking.ts';
 
-export const SETTINGS_CARDS = ['season', 'hours', 'changeover', 'horizon', 'preheat', 'keybox', 'instructions', 'contact', 'password'] as const;
+export const SETTINGS_CARDS = [
+	'season',
+	'hours',
+	'durations',
+	'interval',
+	'changeover',
+	'horizon',
+	'preheat',
+	'keybox',
+	'lock',
+	'instructions',
+	'confirmation',
+	'contact',
+	'password'
+] as const;
 export type SettingsCard = (typeof SETTINGS_CARDS)[number];
 
 /** The posted fields of each card, in form order. */
 export const SETTINGS_FIELDS = {
 	season: ['start', 'end', 'id'],
 	hours: ['open', 'close'],
+	durations: ['d30', 'd60', 'd90', 'd120', 'd150', 'd180', 'd210', 'd240'],
+	interval: ['minutes'],
 	changeover: ['minutes'],
 	horizon: ['days'],
 	preheat: ['min', 'max'],
 	keybox: ['code'],
+	lock: ['code'],
 	instructions: ['de', 'en'],
+	confirmation: ['de', 'en'],
 	contact: ['email'],
 	password: ['password']
 } as const satisfies Record<SettingsCard, readonly string[]>;
@@ -37,7 +59,10 @@ export type SettingsField<C extends SettingsCard> = (typeof SETTINGS_FIELDS)[C][
 
 /** The allowed ranges (FR-20); the db CHECKs agree. */
 export const CHANGEOVER_RANGE = { min: 0, max: 60, step: 5 } as const;
-export const HORIZON_RANGE = { min: 1, max: 60, step: 1 } as const;
+export const HORIZON_RANGE = { min: 1, max: 180, step: 1 } as const;
+export const INTERVAL_RANGE = { min: 15, max: 240, step: 15 } as const;
+/** The durations the durations card offers as checkboxes. */
+export const DURATION_CHOICES = BOOKING_DURATIONS;
 export const PREHEAT_RANGE = { min: 15, max: 90, step: 5 } as const;
 /** Operating hours are `HH:MM` on this step. */
 export const HOURS_STEP_MIN = 5;
@@ -58,6 +83,8 @@ export type SettingsErrorKey =
 	| 'settings_keybox_invalid'
 	| 'settings_hours_order'
 	| 'settings_changeover_range'
+	| 'settings_durations_none'
+	| 'settings_interval_range'
 	| 'settings_horizon_range'
 	| 'settings_preheat_range'
 	| 'settings_preheat_swapped'
@@ -77,6 +104,8 @@ export const SETTINGS_ERROR_KEYS: readonly SettingsErrorKey[] = [
 	'settings_keybox_invalid',
 	'settings_hours_order',
 	'settings_changeover_range',
+	'settings_durations_none',
+	'settings_interval_range',
 	'settings_horizon_range',
 	'settings_preheat_range',
 	'settings_preheat_swapped',
@@ -95,11 +124,16 @@ export type SettingsInput = {
 	/** `id` null: create the next season. Dates `yyyy-mm-dd`, end after start. */
 	season: { id: number | null; startDate: string; endDate: string };
 	hours: { openMinute: number; closeMinute: number };
+	/** Ascending. */
+	durations: { durations: number[] };
+	interval: { slotIntervalMin: number };
 	changeover: { changeoverMin: number };
 	horizon: { horizonDays: number };
 	preheat: { minMin: number; maxMin: number };
 	keybox: { code: string };
+	lock: { code: string };
 	instructions: { de: string; en: string };
+	confirmation: { de: string; en: string };
 	contact: { contact: string };
 	password: { password: string };
 };
@@ -154,6 +188,13 @@ const instructions = () =>
 		v.check((value) => value.length <= INSTRUCTIONS_MAX, 'settings_instructions_too_long')
 	);
 
+/** A keybox or lock code: trimmed, required, at most `KEYBOX_CODE_MAX` characters, no line break. */
+const accessCode = () =>
+	v.pipe(
+		required(),
+		v.check((code) => code.length <= KEYBOX_CODE_MAX && !/[\r\n]/.test(code), 'settings_keybox_invalid')
+	);
+
 const date = () => v.pipe(required(), v.check(isCalendarDate, 'block_date_invalid'));
 
 /** A season row id: a positive integer as text, or empty for none. */
@@ -183,6 +224,15 @@ const schemas = {
 		),
 		v.transform((value) => ({ openMinute: value.open, closeMinute: value.close }))
 	),
+	durations: v.pipe(
+		v.record(v.string(), v.string()),
+		v.transform((value) => ({ durations: DURATION_CHOICES.filter((d) => value[`d${d}`] === 'on') as number[] })),
+		v.check((value) => value.durations.length > 0, 'settings_durations_none')
+	),
+	interval: v.pipe(
+		v.object({ minutes: wholeNumber(INTERVAL_RANGE, 'settings_interval_range') }),
+		v.transform((value) => ({ slotIntervalMin: value.minutes }))
+	),
 	changeover: v.pipe(
 		v.object({ minutes: wholeNumber(CHANGEOVER_RANGE, 'settings_changeover_range') }),
 		v.transform((value) => ({ changeoverMin: value.minutes }))
@@ -199,13 +249,10 @@ const schemas = {
 		),
 		v.transform((value) => ({ minMin: value.min, maxMin: value.max }))
 	),
-	keybox: v.object({
-		code: v.pipe(
-			required(),
-			v.check((code) => code.length <= KEYBOX_CODE_MAX && !/[\r\n]/.test(code), 'settings_keybox_invalid')
-		)
-	}),
+	keybox: v.object({ code: accessCode() }),
+	lock: v.object({ code: accessCode() }),
 	instructions: v.object({ de: instructions(), en: instructions() }),
+	confirmation: v.object({ de: instructions(), en: instructions() }),
 	contact: v.pipe(
 		v.object({ email: emailSchema }),
 		v.transform((value) => ({ contact: value.email }))

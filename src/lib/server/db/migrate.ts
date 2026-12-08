@@ -14,5 +14,17 @@ export function applyMigrations(db: Db = getDb(), folder: string = MIGRATIONS_FO
 	if (!existsSync(join(folder, 'meta', '_journal.json'))) {
 		throw new Error(`No migrations found at ${resolve(folder)}. Start the app from its root folder.`);
 	}
-	migrate(db, { migrationsFolder: folder });
+	// drizzle runs the pending migrations in one transaction, where `PRAGMA foreign_keys` is a no-op,
+	// so a table rebuild (create, copy, drop, rename) of a table other tables reference would fail.
+	// SQLite's own recipe: keys off around the change, then `foreign_key_check` before they go back on.
+	const client = db.$client;
+	const enforced = client.pragma('foreign_keys', { simple: true }) === 1;
+	if (enforced) client.pragma('foreign_keys = OFF');
+	try {
+		migrate(db, { migrationsFolder: folder });
+		const broken = client.pragma('foreign_key_check') as unknown[];
+		if (broken.length > 0) throw new Error(`The migrations left ${broken.length} broken foreign key reference(s).`);
+	} finally {
+		if (enforced) client.pragma('foreign_keys = ON');
+	}
 }

@@ -6,9 +6,10 @@ import { toInstant } from '#lib/time/index.ts';
 import { buildBookView, invalidUrlTarget, loadBookView, parseStart, unavailableNote, type BookView } from './book-view.ts';
 import { memoryDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
 import { insertBookingRow } from '#lib/server/test/rows.ts';
-import { SEED_SEASONS, SEED_SETTINGS } from '#lib/server/test/settings.ts';
+import { SEED_SEASONS, SCENARIO_SETTINGS, useScenarioSettings } from '#lib/server/test/settings.ts';
 
-const settings: Settings = SEED_SETTINGS;
+// A start every 15 minutes, so the start one changeover after a booking ends (hot) is offered.
+const settings: Settings = { ...SCENARIO_SETTINGS, slotIntervalMin: 15 };
 const seasons = SEED_SEASONS;
 const DAY = '2027-01-12';
 /** 09:00 in Zurich. */
@@ -31,7 +32,7 @@ const block = (from: string, to: string): Block => ({ start: at(from), end: at(t
 
 function form(
 	time: string,
-	opts: { bookings?: Booking[]; blocks?: Block[]; locale?: 'de' | 'en'; d?: string; p?: string } = {}
+	opts: { bookings?: Booking[]; blocks?: Block[]; locale?: 'de' | 'en'; d?: string } = {}
 ): BookView {
 	const bookings = opts.bookings ?? [];
 	const blocks = opts.blocks ?? [];
@@ -48,8 +49,7 @@ function form(
 		bookings,
 		blocks,
 		submitToken: TOKEN,
-		d: opts.d,
-		p: opts.p
+		d: opts.d
 	});
 }
 
@@ -75,8 +75,6 @@ describe('buildBookView', () => {
 			notice: 'Niemand vor dir: komm zwischen 17:20 und 17:30 und heiz ein.',
 			unavailable: '120–180 Min. nicht möglich: nächste Buchung um 20:00.',
 			duration: 60,
-			partySize: 2,
-			partySizes: [1, 2, 3, 4, 5, 6],
 			submitToken: TOKEN,
 			noticeToken: '{"heat":"cold","earliest":"2027-01-12T16:20:00Z","latest":"2027-01-12T16:30:00Z"}'
 		});
@@ -85,11 +83,11 @@ describe('buildBookView', () => {
 		expect(v.durations[2]).toMatchObject({ value: 120, name: '120 Minuten, bis 20:00', enabled: false });
 	});
 
-	it('preselects the only duration of a kind-3-only start time', () => {
-		const v = form('18:15', { bookings: [booking('20:00', 60)] });
-		expect(enabled(v)).toEqual([90]);
-		expect(v.duration).toBe(90);
-		expect(v.unavailable).toBe('Nur 90 Min. möglich: nächste Buchung um 20:00.');
+	it('preselects the only duration that fits before the next booking', () => {
+		const v = form('18:30', { bookings: [booking('20:00', 60)] });
+		expect(enabled(v)).toEqual([60]);
+		expect(v.duration).toBe(60);
+		expect(v.unavailable).toBe('90–180 Min. nicht möglich: nächste Buchung um 20:00.');
 	});
 
 	it('names a block only as "belegt"', () => {
@@ -128,10 +126,12 @@ describe('buildBookView', () => {
 		expect(enabled(v)).toEqual([60, 90, 120, 150, 180]);
 	});
 
-	it('keeps ?d= and ?p= when they are possible, and ignores them otherwise', () => {
-		expect(form('18:00', { bookings: [booking('20:00', 60)], d: '90', p: '5' })).toMatchObject({ duration: 90, partySize: 5 });
-		expect(form('18:00', { bookings: [booking('20:00', 60)], d: '120', p: '7' })).toMatchObject({ duration: 60, partySize: 2 });
-		expect(form('18:00', { d: 'x', p: '' })).toMatchObject({ duration: 60, partySize: 2 });
+	it('keeps ?d= when it is possible, and ignores it otherwise', () => {
+		expect(form('18:00', { bookings: [booking('20:00', 60)], d: '90' })).toMatchObject({ duration: 90 });
+		expect(form('18:00', { bookings: [booking('20:00', 60)], d: '120' })).toMatchObject({ duration: 60 });
+		expect(form('18:00', { d: 'x' })).toMatchObject({ duration: 60 });
+		// A duration the operators do not offer is ignored too.
+		expect(form('18:00', { d: '30' })).toMatchObject({ duration: 60 });
 	});
 
 	it('builds the English strings', () => {
@@ -177,6 +177,7 @@ describe('loadBookView', () => {
 
 	beforeEach(() => {
 		({ sqlite, db } = memoryDb());
+		useScenarioSettings(sqlite, { slotIntervalMin: 15 });
 		insertBookingRow(sqlite, {
 			start: at('17:00'),
 			createdAt: '2027-01-05T08:00:00Z',
@@ -223,7 +224,7 @@ describe('loadBookView', () => {
 		expect(loadBookView('2027-06-01', '1800', 'de', { now: NOW, db })).toEqual({ kind: 'redirect', to: '/day/2027-06-01' });
 	});
 
-	it('keeps ?d= and ?p=', () => {
-		expect(loadBookView(DAY, '1815', 'de', { now: NOW, db, d: '120', p: '4' })).toMatchObject({ duration: 120, partySize: 4 });
+	it('keeps ?d=', () => {
+		expect(loadBookView(DAY, '1815', 'de', { now: NOW, db, d: '120' })).toMatchObject({ duration: 120 });
 	});
 });

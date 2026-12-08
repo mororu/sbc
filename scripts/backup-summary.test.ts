@@ -21,10 +21,10 @@ beforeEach(() => {
 	const sqlite = openDatabase(path);
 	applyMigrations(createDb(sqlite));
 	const season = (sqlite.prepare('select id from season order by id limit 1').get() as { id: number }).id;
-	sqlite.prepare(`insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, name, email, mobile, public_id, submit_token)
-		values ('2027-01-12T17:00:00Z', 60, 15, '2027-01-10T09:00:00Z', ?, 2, 'de', 'Lena', 'test.guest@example.ch', '+41791234567', 'p1', 't1')`).run(season);
-	sqlite.prepare(`insert into analytics_booking (booking_id, season_id, date, hhmm, weekday, iso_week, duration_min, party_size, heat, changeover_min, start_kind, guest_key)
-		values (1, ?, '2027-01-12', '18:00', 2, 2, 60, 2, 'hot', 15, 1, ?)`).run(season, guestKey(EMAIL, SECRET));
+	sqlite.prepare(`insert into booking (start_at, duration_min, changeover_min, created_at, season_id, locale, name, email, mobile, public_id, submit_token)
+		values ('2027-01-12T17:00:00Z', 60, 15, '2027-01-10T09:00:00Z', ?, 'de', 'Lena', 'test.guest@example.ch', '+41791234567', 'p1', 't1')`).run(season);
+	sqlite.prepare(`insert into analytics_booking (booking_id, season_id, date, hhmm, weekday, iso_week, duration_min, heat, changeover_min, start_kind, guest_key)
+		values (1, ?, '2027-01-12', '18:00', 2, 2, 60, 'hot', 15, 1, ?)`).run(season, guestKey(EMAIL, SECRET));
 	sqlite.close();
 });
 
@@ -47,7 +47,7 @@ describe('backupSummary', () => {
 		const before = backupSummary(path, SECRET, EMAIL);
 		expect(backupSummary(path, `${SECRET}x`, EMAIL)[7]).toMatch(/in 0 analytics records$/);
 		const db = new Database(path);
-		db.exec(`update setting set horizon_days = horizon_days + 1`);
+		db.exec(`update setting set horizon_days = horizon_days - 1`);
 		db.close();
 		const after = backupSummary(path, SECRET, EMAIL);
 		expect(after[1]).not.toBe(before[1]);

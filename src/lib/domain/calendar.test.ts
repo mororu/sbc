@@ -4,9 +4,9 @@ import { calendarState, nearestSelectableDay, selectableDays } from './calendar.
 import type { Season, Settings } from './start-times.ts';
 // The shared test fixtures, not app code.
 // eslint-disable-next-line no-restricted-imports
-import { SEED_SETTINGS } from '#lib/server/test/settings.ts';
+import { SCENARIO_SETTINGS } from '#lib/server/test/settings.ts';
 
-const settings: Settings = SEED_SETTINGS;
+const settings: Settings = SCENARIO_SETTINGS;
 const season: Season = { startDate: '2027-01-09', endDate: '2027-04-30' };
 const seasons = [season];
 /** 10:00 in Zurich (UTC+1 in winter). */

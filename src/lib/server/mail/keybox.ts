@@ -1,8 +1,8 @@
 // The keybox email (FR-8; Story 2.2). Pure: rendered from the frozen snapshot (the current notice
-// at claim, the code and the locale), the start time, the instructions in the booking's locale and
+// at claim, the keybox and lock codes and the locale), the start time, the instructions in the booking's locale and
 // the admin contact, both read at send time (there is no snapshot column for them), and the claim
-// instant. The code comes first, as real text with spaced characters, then the date and start, the
-// notice that counts, the instructions and the cancel line. "Past" in the notice is judged at the claim.
+// instant. The codes come first, each named (keybox, combination lock) and as real text with spaced
+// characters, then the date and start, the notice that counts, the instructions and the cancel line. "Past" in the notice is judged at the claim.
 import { parseNotice } from '#lib/domain/index.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { formatDateShort, formatTime, localDate, type Instant, type Locale } from '#lib/time/index.ts';
@@ -14,8 +14,9 @@ export type KeyboxInput = {
 	snapshot: {
 		/** Canonical Notice JSON: the notice at claim, the one that counts. */
 		notice: string | null;
-		/** The code frozen at claim. */
+		/** The codes frozen at claim. */
 		keyboxCode: string | null;
+		lockCode: string | null;
 		locale: Locale;
 	};
 	booking: {
@@ -49,13 +50,21 @@ export function renderKeybox(input: KeyboxInput): RenderedEmail {
 	const { locale, keyboxCode } = input.snapshot;
 	const { start } = input.booking;
 	const code = keyboxCode?.trim();
+	const lock = input.snapshot.lockCode?.trim();
 	const instructions = input.booking.instructions?.trim();
-	if (!code || !instructions) throw missingSetting();
+	if (!code || !lock || !instructions) throw missingSetting();
 	const date = formatDateShort(localDate(start), locale);
 	const time = formatTime(start);
 
 	const blocks: Block[] = [
-		{ type: 'heading', text: m.mail_keybox_code({ code: spacedCode(code) }, { locale }) },
+		{ type: 'heading', text: m.mail_codes_heading({}, { locale }) },
+		{
+			type: 'details',
+			items: [
+				{ term: m.mail_code_keybox({}, { locale }), value: spacedCode(code) },
+				{ term: m.mail_code_lock({}, { locale }), value: spacedCode(lock) }
+			]
+		},
 		{ type: 'details', items: whenItems(start, locale) }
 	];
 	if (input.snapshot.notice !== null) {

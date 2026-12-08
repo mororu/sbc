@@ -57,7 +57,6 @@ const booking = (over: Partial<AdminBooking> = {}): AdminBooking => ({
 	id: 7,
 	start: '2027-01-12T16:15:00Z',
 	durationMin: 60,
-	partySize: 2,
 	locale: 'de',
 	name: 'Tom Brunner',
 	email: null,
@@ -241,6 +240,7 @@ describe('loadAdminHome: readiness and jobs (Story 5.5)', () => {
 		const { readiness } = loadAdminHome('de', NOW, db);
 		expect(readiness?.items.map((i) => i.href)).toEqual([
 			'/admin/settings#settings-keybox-title',
+			'/admin/settings#settings-lock-title',
 			'/admin/settings#settings-instructions-title',
 			'/admin/settings#settings-instructions-title',
 			'/admin/settings#settings-contact-title',

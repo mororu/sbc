@@ -1,7 +1,7 @@
 // The confirmation email (FR-7; Story 2.1). Pure: rendered only from the frozen snapshot (the notice
 // at booking and the locale), the immutable booking facts and the admin contact read at send time,
-// and the claim instant. Fixed visit information (location, what to bring, rules outside) follows the
-// keybox line. "Past the keybox cutoff" is judged at booking and at the claim. The claim
+// and the claim instant. The visit information (location, what to bring, rules outside) follows the
+// keybox line: the admin's text in the booking's locale, read at send time (the confirmation card). "Past the keybox cutoff" is judged at booking and at the claim. The claim
 // time is overwritten on every re-claim, so a retry claimed after the cutoff renders "the code
 // follows right away" even though the first attempt named the cutoff time: by then that is true.
 import { isPastKeyboxCutoff, keyboxCutoff, parseNotice } from '#lib/domain/index.ts';
@@ -20,38 +20,48 @@ export type ConfirmationInput = {
 	booking: {
 		start: Instant;
 		durationMin: number;
-		partySize: number;
 		createdAt: Instant;
 		/** The admin contact address, or null: then the cancel line is left out. */
 		adminContact: string | null;
+		/** The visit information in the booking's locale, or null: then it is left out. */
+		info: string | null;
 	};
 	claimedAt: Instant;
 };
 
 /**
- * The fixed visit information from the operators' confirmation text (2026-11-15): location and how to
- * get there, what to bring, and the rules outside the wagon. The codes and the return rules are not
- * here: they belong to the keybox email (its instructions setting), which is sent at the cutoff.
+ * The visit information (the confirmation card, seeded with the operators' text of 2026-11-15) as
+ * blocks: a blank line separates paragraphs, a line starting with "# " is a heading, other lines
+ * are line breaks within their paragraph. The codes and the return rules are not here: they belong
+ * to the keybox email, which is sent at the cutoff.
  */
-function visitBlocks(locale: Locale): Block[] {
-	return [
-		{ type: 'heading', text: m.mail_location_heading({}, { locale }) },
-		{
-			type: 'paragraph',
-			content: [
-				[m.mail_location_address({}, { locale }), m.mail_location_car({}, { locale }), m.mail_location_transit({}, { locale })].join('\n')
-			]
-		},
-		{ type: 'heading', text: m.mail_bring_heading({}, { locale }) },
-		{ type: 'paragraph', content: [m.mail_bring_list({}, { locale })] },
-		{ type: 'heading', text: m.mail_outside_heading({}, { locale }) },
-		{ type: 'paragraph', content: [m.mail_outside_rules({}, { locale })] }
-	];
+export function infoBlocks(info: string): Block[] {
+	const blocks: Block[] = [];
+	for (const part of info.replace(/\r\n?/g, '\n').split(/\n\s*\n/)) {
+		let lines: string[] = [];
+		const flush = () => {
+			if (lines.length > 0) blocks.push({ type: 'paragraph', content: [lines.join('\n')] });
+			lines = [];
+		};
+		for (const raw of part.split('\n')) {
+			const line = raw.trim();
+			if (line === '') continue;
+			const heading = /^#+\s*(.*)$/.exec(line);
+			if (heading) {
+				flush();
+				if (heading[1] !== '') blocks.push({ type: 'heading', text: heading[1] });
+			} else {
+				lines.push(line);
+			}
+		}
+		flush();
+	}
+	return blocks;
 }
 
 export function renderConfirmation(input: ConfirmationInput): RenderedEmail {
 	const { locale } = input.snapshot;
-	const { start, durationMin, partySize, createdAt, adminContact } = input.booking;
+	const { start, durationMin, createdAt, adminContact, info } = input.booking;
 	const date = formatDateShort(localDate(start), locale);
 	const time = formatTime(start);
 
@@ -65,8 +75,7 @@ export function renderConfirmation(input: ConfirmationInput): RenderedEmail {
 				{
 					term: m.mail_detail_duration({}, { locale }),
 					value: m.duration_option({ minutes: durationMin, time: formatTime(addMinutes(start, durationMin)) }, { locale })
-				},
-				{ term: m.mail_detail_people({}, { locale }), value: m.booked_people({ count: partySize }, { locale }) }
+				}
 			]
 		}
 	];
@@ -85,7 +94,7 @@ export function renderConfirmation(input: ConfirmationInput): RenderedEmail {
 		blocks.push({ type: 'paragraph', content: [m.mail_keybox({ at }, { locale })] });
 	}
 
-	blocks.push(...visitBlocks(locale));
+	if (info?.trim()) blocks.push(...infoBlocks(info));
 
 	const cancel = cancelBlock(adminContact, locale);
 	if (cancel) blocks.push(cancel);

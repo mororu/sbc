@@ -31,7 +31,6 @@ describe('shared test fixtures', () => {
 				changeover_min: 15,
 				created_at: '2027-01-07T10:00:00Z',
 				season_id: 1,
-				party_size: 2,
 				locale: 'de',
 				name: null,
 				email: null,

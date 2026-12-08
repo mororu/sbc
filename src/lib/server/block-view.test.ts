@@ -182,7 +182,6 @@ describe('admin day view: blocks', () => {
 		id: 7,
 		start: '2027-01-11T10:30:00Z',
 		durationMin: 60,
-		partySize: 2,
 		locale: 'de',
 		name: 'Tom Brunner',
 		email: null,

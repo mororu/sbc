@@ -18,7 +18,7 @@ const TEXTS = {
 		submit: '18:00 buchen',
 		booked: 'Gebucht!',
 		notice: 'Kaltstart: komm zwischen 17:20 und 17:30 und heiz ein.',
-		keybox: 'Den Schlüsselcode bekommst du am',
+		keybox: 'Die Zugangscodes (Schlüsselbox und Zahlenschloss) bekommst du am',
 		subject: 'Gebucht: Lueg i See Sauna',
 		lang: 'de-CH'
 	},
@@ -30,7 +30,7 @@ const TEXTS = {
 		submit: 'Book 18:00',
 		booked: 'Booked!',
 		notice: 'Cold start: come between 17:20 and 17:30 and light the fire.',
-		keybox: "You'll get the keybox code on",
+		keybox: "You'll get the access codes (keybox and combination lock) on",
 		subject: 'Booked: Lueg i See Sauna',
 		lang: 'en'
 	}

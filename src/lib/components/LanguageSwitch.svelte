@@ -7,7 +7,7 @@
 
 	const names: Record<string, string> = { de: 'Deutsch', en: 'English' };
 	const current = $derived(getLocale());
-	// After a shallow URL update (the booking form's `?d=&p=`), carry that URL's query.
+	// After a shallow URL update (the booking form's `?d=`), carry that URL's query.
 	const url = $derived(page.shallow?.url ?? page.url);
 </script>
 

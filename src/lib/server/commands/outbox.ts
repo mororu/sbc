@@ -52,6 +52,8 @@ export type ClaimedRow = {
 	snapshotNotice: string | null;
 	/** The trimmed keybox code frozen at claim: the record of what was sent. Null for other kinds. */
 	snapshotKeyboxCode: string | null;
+	/** The trimmed combination lock code frozen at claim. Null for other kinds. */
+	snapshotLockCode: string | null;
 	snapshotLocale: Locale;
 	/** Heat change: the last-told notice frozen at claim (canonical JSON). Null for other kinds. */
 	snapshotLastTold: string | null;
@@ -260,6 +262,7 @@ export function claimDueRow(options: Options = {}): ClaimResult {
 				snapshot = {
 					snapshotNotice: current,
 					snapshotKeyboxCode: null,
+					snapshotLockCode: null,
 					snapshotLocale: due.locale,
 					snapshotLastTold: due.lastToldNotice,
 					snapshotUrgent: classification === 'urgent'
@@ -270,6 +273,7 @@ export function claimDueRow(options: Options = {}): ClaimResult {
 					// The keybox notice is the current one; without one, the notice at booking stands in.
 					snapshotNotice: isKeybox ? (currentNotice(due.bookingId, db) ?? due.noticeAtBooking) : due.noticeAtBooking,
 					snapshotKeyboxCode: isKeybox ? keybox.code : null,
+					snapshotLockCode: isKeybox ? keybox.lockCode : null,
 					snapshotLocale: due.locale,
 					snapshotLastTold: null,
 					snapshotUrgent: null

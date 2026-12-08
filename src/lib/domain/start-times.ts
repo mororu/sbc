@@ -28,8 +28,10 @@ export {
 	type Settings
 } from './heat.ts';
 
-export const DURATIONS = [60, 90, 120, 150, 180] as const;
-export type Duration = (typeof DURATIONS)[number];
+/** The durations an admin may offer (Settings `durations` is a subset): every half hour from 30 to 240 minutes. */
+export const DURATION_OPTIONS = [30, 60, 90, 120, 150, 180, 210, 240] as const;
+/** A booking duration in minutes: one of `DURATION_OPTIONS`. */
+export type Duration = number;
 export type Season = { startDate: LocalDate; endDate: LocalDate };
 
 export type StartTimeKind = 1 | 2 | 3;
@@ -94,9 +96,10 @@ function fits(
  * before, the day itself and the day after (a booking ending near midnight still needs a changeover).
  *
  * Every start time a guest may book on `date`, in time order, each with the durations that fit and
- * its heat state and notice. Kind 1: every full and half hour. Kind 2: a booking's end plus the current
- * changeover. Kind 3: a time from which a booking would end exactly one changeover before an
- * existing booking; offered only with those durations unless it is also of kind 1 or 2.
+ * its heat state and notice. Start times lie on the grid: the opening time and every
+ * `slotIntervalMin` after it, before closing. Each is kind 1; one that also starts exactly the current
+ * changeover after a booking ends is kind 2 as well (analytics). Durations are the configured
+ * `settings.durations` that end by closing time and keep a changeover to every booking.
  */
 export function offeredStartTimes(input: {
 	date: LocalDate;
@@ -111,49 +114,43 @@ export function offeredStartTimes(input: {
 
 	const bookings = live(input.bookings);
 	const changeover = settings.changeoverMin;
-	const open = toInstant(date, settings.openMinute);
 	const close = toInstant(date, settings.closeMinute);
-
-	const candidates = new Map<Instant, Set<StartTimeKind>>();
-	const add = (start: Instant, kind: StartTimeKind) => {
-		const kinds = candidates.get(start) ?? new Set<StartTimeKind>();
-		kinds.add(kind);
-		candidates.set(start, kinds);
-	};
-
-	for (let m = Math.ceil(settings.openMinute / 30) * 30; m < settings.closeMinute; m += 30) {
-		add(toInstant(date, m), 1);
-	}
-	for (const booking of bookings) {
-		add(addMinutes(bookingEnd(booking), changeover), 2);
-		for (const d of DURATIONS) add(addMinutes(booking.start, -(changeover + d)), 3);
-	}
+	const follows = new Set(bookings.map((b) => addMinutes(bookingEnd(b), changeover)));
 
 	const offered: OfferedStartTime[] = [];
-	for (const [start, kindSet] of candidates) {
-		if (localDate(start) !== date) continue;
-		if (compareInstants(start, open) < 0) continue;
+	const seen = new Set<Instant>();
+	for (let m = settings.openMinute; m < settings.closeMinute; m += settings.slotIntervalMin) {
+		const start = toInstant(date, m);
+		// A time in the spring gap resolves to another clock time, which may repeat a grid time.
+		if (seen.has(start) || localDate(start) !== date) continue;
+		seen.add(start);
 		if (compareInstants(start, now) <= 0) continue;
 
-		const onlyKind3 = !kindSet.has(1) && !kindSet.has(2);
-		const durations = DURATIONS.filter((d) => {
+		const durations = settings.durations.filter((d) => {
 			const end = addMinutes(start, d);
-			if (compareInstants(end, close) > 0) return false;
-			if (!fits(start, end, bookings, blocks, changeover)) return false;
-			if (!onlyKind3) return true;
-			const endsBeforeBooking = addMinutes(end, changeover);
-			return bookings.some((b) => compareInstants(b.start, endsBeforeBooking) === 0);
+			return compareInstants(end, close) <= 0 && fits(start, end, bookings, blocks, changeover);
 		});
 		if (durations.length === 0) continue;
 
 		const notice = freeNotice(start, bookings, blocks, settings);
 		offered.push({
 			start,
-			kinds: [...kindSet].sort((a, b) => a - b),
+			kinds: follows.has(start) ? [1, 2] : [1],
 			durations,
 			heat: notice.heat,
 			notice
 		});
 	}
 	return offered.sort((a, b) => compareInstants(a.start, b.start));
+}
+
+/** The stored durations ("60,120,180") as minutes, ascending; anything not in `DURATION_OPTIONS` is dropped. */
+export function parseDurations(stored: string): number[] {
+	const minutes = new Set(stored.split(',').map((part) => Number(part.trim())));
+	return DURATION_OPTIONS.filter((d) => minutes.has(d));
+}
+
+/** Durations as stored: ascending, comma separated. */
+export function formatDurations(durations: readonly number[]): string {
+	return [...new Set(durations)].sort((a, b) => a - b).join(',');
 }

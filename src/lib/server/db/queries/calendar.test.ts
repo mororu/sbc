@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getDayData, getDayItems, getSeasonRows, getSeasons, getSettings } from './calendar.ts';
 import { memoryDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { useScenarioSettings } from '#lib/server/test/settings.ts';
 import { insertBlockRow, insertBookingRow } from '#lib/server/test/rows.ts';
 
 let sqlite: Sqlite;
@@ -8,6 +9,7 @@ let db: Db;
 
 beforeEach(() => {
 	({ sqlite, db } = memoryDb());
+	useScenarioSettings(sqlite);
 });
 
 afterEach(() => {
@@ -20,8 +22,17 @@ const insertBlock = (start: string, end: string) =>
 	insertBlockRow(sqlite, start, end, 'private_use');
 
 describe('getSettings and getSeasons', () => {
-	it('read the seeded setting and season', () => {
-		expect(getSettings(db)).toEqual({ changeoverMin: 15, openMinute: 600, closeMinute: 1320, horizonDays: 14, preheatMinMin: 30, preheatMaxMin: 40 });
+	it('read the setting (with the scenario offer) and the seeded season', () => {
+		expect(getSettings(db)).toEqual({
+			changeoverMin: 15,
+			openMinute: 600,
+			closeMinute: 1320,
+			horizonDays: 14,
+			preheatMinMin: 30,
+			preheatMaxMin: 40,
+			durations: [60, 90, 120, 150, 180],
+			slotIntervalMin: 30
+		});
 		expect(getSeasons(db)).toEqual([{ startDate: '2027-01-09', endDate: '2027-04-30' }]);
 	});
 

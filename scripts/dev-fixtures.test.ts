@@ -58,8 +58,8 @@ describe('db:fixtures', { timeout: 20_000 }, () => {
 		expect(run('2027-01-12', '2027-01-12T09:00:00Z')).toMatchObject({ status: 0 });
 		expectMadeBefore('2027-01-12T09:00:00Z');
 		expect(bookings().map((b) => b.createdAt)).toEqual(['2027-01-12T08:57:00Z', '2027-01-12T08:58:00Z', '2027-01-12T08:59:00Z']);
-		// 19:30 Zurich: one changeover after the pair ends.
-		expect(hotStarts('2027-01-12', '2027-01-12T09:00:00Z')).toContain('2027-01-12T18:30:00Z');
+		// 20:00 Zurich: one changeover after the pair ends (19:45), on the hourly grid.
+		expect(hotStarts('2027-01-12', '2027-01-12T09:00:00Z')).toContain('2027-01-12T19:00:00Z');
 	});
 
 	it('takes DEV_NOW from a .env file', () => {
@@ -88,7 +88,7 @@ describe('db:fixtures', { timeout: 20_000 }, () => {
 
 	it.each([
 		['opening too late', 16 * 60, 22 * 60, '14:00–15:30'],
-		['closing too early', 10 * 60, 18 * 60, '18:15–19:15']
+		['closing too early', 10 * 60, 18 * 60, '18:15–19:45']
 	])('refuses operating hours a planned booking does not fit (%s), and inserts nothing', (_, open, close, booking) => {
 		sqlite.prepare('update setting set open_minute = ?, close_minute = ?').run(open, close);
 		const result = run('2027-01-12', '2027-01-12T09:00:00Z');

@@ -168,7 +168,6 @@ export type AdminBooking = {
 	id: number;
 	start: Instant;
 	durationMin: number;
-	partySize: number;
 	locale: Locale;
 	/** Contact data; null once erased. */
 	name: string | null;
@@ -191,7 +190,6 @@ function adminBookings(where: SQL | undefined, db: Db): AdminBooking[] {
 			id: booking.id,
 			start: booking.startAt,
 			durationMin: booking.durationMin,
-			partySize: booking.partySize,
 			locale: booking.locale,
 			name: booking.name,
 			email: booking.email,

@@ -11,6 +11,7 @@ test('the admin home lists the open launch items; saving the hours unchanged con
 	await expect(page.getByRole('alert').filter({ hasText: 'Vor dem Start' })).toHaveCount(0);
 	await expect(message.getByRole('listitem')).toHaveText([
 		'Schlüsselbox-Code fehlt',
+		'Zahlenschloss-Code fehlt',
 		'Anleitung DE fehlt',
 		'Anleitung EN fehlt',
 		'Kontaktadresse ist noch der Platzhalter',
@@ -18,7 +19,7 @@ test('the admin home lists the open launch items; saving the hours unchanged con
 		'Betriebszeiten noch nicht bestätigt: einmal speichern'
 	]);
 	// Every item links to its settings card.
-	await expect(message.getByRole('link')).toHaveCount(6);
+	await expect(message.getByRole('link')).toHaveCount(7);
 
 	await message.getByRole('link', { name: 'Betriebszeiten noch nicht bestätigt: einmal speichern' }).click();
 	await expect(page).toHaveURL(/\/admin\/settings#settings-hours-title$/);
@@ -29,7 +30,7 @@ test('the admin home lists the open launch items; saving the hours unchanged con
 	expect(app.query<{ open_minute: number; close_minute: number }>('select open_minute, close_minute from setting')).toEqual([{ open_minute: 600, close_minute: 1320 }]);
 
 	await page.goto('/admin');
-	await expect(message.getByRole('listitem')).toHaveCount(5);
+	await expect(message.getByRole('listitem')).toHaveCount(6);
 	await expect(message).not.toContainText('Betriebszeiten');
 	await expect(message).toContainText('Saisondaten noch nicht bestätigt');
 });

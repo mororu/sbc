@@ -258,7 +258,7 @@ describe('admin day and booking routes', () => {
 
 	beforeEach(() => {
 		sqlite().exec(
-			"delete from outbox; delete from booking; delete from block; delete from season where id <> 1; update season set start_date = '2027-01-09', end_date = '2027-03-31'; update setting set open_minute = 960, close_minute = 1320, keybox_code = '4711'"
+			"delete from outbox; delete from booking; delete from block; delete from season where id <> 1; update season set start_date = '2027-01-09', end_date = '2027-03-31'; update setting set open_minute = 960, close_minute = 1320, keybox_code = '4711', lock_code = '2580'"
 		);
 	});
 

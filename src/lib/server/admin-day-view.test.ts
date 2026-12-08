@@ -20,6 +20,7 @@ import {
 	type AdminRowContext
 } from './admin-day-view.ts';
 import { memoryDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { useScenarioSettings } from '#lib/server/test/settings.ts';
 import { insertBlockRow, insertBookingRow } from '#lib/server/test/rows.ts';
 
 const NOW = '2027-01-12T09:00:00Z';
@@ -40,7 +41,6 @@ const booking = (over: Partial<AdminBooking> = {}): AdminBooking => ({
 	id: 7,
 	start: '2027-01-12T16:15:00Z',
 	durationMin: 60,
-	partySize: 2,
 	locale: 'de',
 	name: 'Tom Brunner',
 	email: 'tom@example.ch',
@@ -62,19 +62,17 @@ const keybox = (over: Partial<AdminKeyboxRow> = {}): AdminKeyboxRow => ({
 });
 
 describe('buildAdminRow', () => {
-	it('shows the time range, the heat state, the name and party size, and links to the detail', () => {
+	it('shows the time range, the heat state and the name, and links to the detail', () => {
 		expect(buildAdminRow(booking(), context())).toMatchObject({
 			href: '/admin/booking/7',
 			time: '17:15–18:15',
 			name: 'Tom Brunner',
-			party: '2 Personen',
 			notice: { heat: 'cold', label: 'Kaltstart', text: 'Kaltstart: komm zwischen 16:35 und 16:45 und heiz ein.' },
 			changed: null,
 			code: null,
 			oldCode: null,
 			flag: null
 		});
-		expect(buildAdminRow(booking({ partySize: 1 }), context()).party).toBe('1 Person');
 	});
 
 	it.each([
@@ -238,7 +236,6 @@ describe('buildAdminBookingView', () => {
 			{ term: 'Name', value: 'Tom Brunner', href: null },
 			{ term: 'E-Mail', value: 'tom@example.ch', href: 'mailto:tom@example.ch' },
 			{ term: 'Handy', value: '+41791234567', href: 'tel:+41791234567' },
-			{ term: 'Personen', value: '2', href: null },
 			{ term: 'Dauer', value: '60 Minuten', href: null },
 			{ term: 'Schlüsselmail', value: 'verschickt Mo 16:00 · Code 4711', href: null }
 		]);
@@ -325,7 +322,8 @@ describe('loaders', () => {
 
 	beforeEach(() => {
 		({ sqlite, db } = memoryDb());
-		sqlite.exec("update season set end_date = '2027-03-31'; update setting set open_minute = 960, close_minute = 1320, keybox_code = '4711'");
+		useScenarioSettings(sqlite);
+		sqlite.exec("update season set end_date = '2027-03-31'; update setting set open_minute = 960, close_minute = 1320, keybox_code = '4711', lock_code = '2580'");
 	});
 
 	afterEach(() => sqlite.close());

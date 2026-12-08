@@ -100,7 +100,7 @@ describe('keyboxDueAt', () => {
 });
 
 describe('missingKeyboxSetting', () => {
-	const filled = { code: '4711', instructions: { de: 'Box links', en: 'Box on the left' } };
+	const filled = { code: '4711', lockCode: '2580', instructions: { de: 'Box links', en: 'Box on the left' } };
 
 	it('is null when the code and the instructions in the locale are set', () => {
 		expect(missingKeyboxSetting(filled, 'de')).toBeNull();
@@ -109,7 +109,12 @@ describe('missingKeyboxSetting', () => {
 
 	it('names a missing or blank code first', () => {
 		expect(missingKeyboxSetting({ ...filled, code: null }, 'de')).toBe('keybox_code');
-		expect(missingKeyboxSetting({ code: '  ', instructions: { de: null, en: null } }, 'en')).toBe('keybox_code');
+		expect(missingKeyboxSetting({ code: '  ', lockCode: null, instructions: { de: null, en: null } }, 'en')).toBe('keybox_code');
+	});
+
+	it('names a missing or blank lock code next, before the instructions', () => {
+		expect(missingKeyboxSetting({ ...filled, lockCode: null }, 'de')).toBe('lock_code');
+		expect(missingKeyboxSetting({ ...filled, lockCode: ' ', instructions: { de: null, en: null } }, 'en')).toBe('lock_code');
 	});
 
 	it('names only the instructions in the booking locale', () => {

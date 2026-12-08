@@ -116,7 +116,12 @@ function render(row: ClaimedRow, data: SendData): RenderedEmail {
 			});
 		case 'keybox':
 			return renderKeybox({
-				snapshot: { notice: row.snapshotNotice, keyboxCode: row.snapshotKeyboxCode, locale: row.snapshotLocale },
+				snapshot: {
+					notice: row.snapshotNotice,
+					keyboxCode: row.snapshotKeyboxCode,
+					lockCode: row.snapshotLockCode,
+					locale: row.snapshotLocale
+				},
 				booking: { start: data.start, instructions: data.keyboxInstructions, adminContact: data.adminContact },
 				claimedAt: row.claimedAt
 			});
@@ -154,10 +159,10 @@ function logHeldRows(ctx: Context, at: Instant): void {
 	for (const row of held) logHeld(ctx, row.id, row.missing);
 }
 
-/** The keybox setting a claimed keybox row now lacks: its frozen code, or the instructions read at send time. */
+/** The keybox setting a claimed keybox row now lacks: its frozen codes, or the instructions read at send time. */
 function heldSince(row: ClaimedRow, data: SendData): KeyboxSettingName | null {
 	const instructions = { de: null, en: null, [row.snapshotLocale]: data.keyboxInstructions };
-	return missingKeyboxSetting({ code: row.snapshotKeyboxCode, instructions }, row.snapshotLocale);
+	return missingKeyboxSetting({ code: row.snapshotKeyboxCode, lockCode: row.snapshotLockCode, instructions }, row.snapshotLocale);
 }
 
 const refused = (reason: string): SendResult => ({ outcome: 'refused', smtpCode: null, reason });

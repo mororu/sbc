@@ -14,6 +14,7 @@ import type { ClaimedRow } from '#lib/server/commands/index.ts';
 import { sendClaimedRow, startWorker, stopWorker, tick, TICK_INTERVAL_MS } from './index.ts';
 import { fileDb, removeFileDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
 import { TEST_ENV } from '#lib/server/test/env.ts';
+import { useScenarioSettings } from '#lib/server/test/settings.ts';
 import { startFakeSmtp, withoutStartTls, type FakeSmtp } from '#lib/server/test/fake-smtp.ts';
 
 const NOW = '2027-01-10T09:00:00Z';
@@ -29,6 +30,7 @@ let jobLines: string[];
 
 beforeEach(() => {
 	({ dir, sqlite, db } = fileDb('sauna-worker-'));
+	useScenarioSettings(sqlite, { slotIntervalMin: 15 });
 	mailer = createMailer({ ...TEST_ENV, databasePath: join(dir, 'app.sqlite') });
 	lines = [];
 	jobLines = [];
@@ -44,7 +46,6 @@ const book = (start = '2027-01-12T17:00:00Z', now = NOW, durationMin = 90, local
 		{
 			start,
 			durationMin,
-			partySize: 3,
 			name: 'Lena Muster',
 			email: 'lena@example.ch',
 			mobile: '+41791234567',
@@ -320,7 +321,7 @@ describe('tick: the keybox email (Story 2.2)', () => {
 	const LATE = '2027-01-12T14:30:00Z';
 	const lateDeps = () => ({ ...deps(), now: () => '2027-01-12T14:31:00Z' });
 	const setKeybox = (code: string | null, de: string | null) =>
-		sqlite.prepare('update setting set keybox_code = ?, keybox_instructions_de = ? where id = 1').run(code, de);
+		sqlite.prepare("update setting set keybox_code = ?, keybox_instructions_de = ?, lock_code = '2580' where id = 1").run(code, de);
 	const rows = () =>
 		sqlite.prepare('select id, kind, state, reason from outbox order by id').all() as {
 			id: number;
@@ -524,6 +525,7 @@ describe('sendClaimedRow: heat-change edge cases (Story 2.3)', () => {
 			attempts: 1,
 			snapshotNotice: NOW_NOTICE,
 			snapshotKeyboxCode: null,
+			snapshotLockCode: null,
 			snapshotLocale: 'de',
 			snapshotLastTold: TOLD,
 			snapshotUrgent: true,
@@ -595,7 +597,7 @@ describe('tick: refused and stuck sends (Story 2.4)', () => {
 	const SECRETS = ['4711', '4 7 1 1', 'Lena', 'lena@example.ch', '+41791234567'];
 
 	beforeEach(() => {
-		sqlite.prepare("update setting set keybox_code = '4711', keybox_instructions_de = 'Box links.' where id = 1").run();
+		sqlite.prepare("update setting set keybox_code = '4711', lock_code = '2580', keybox_instructions_de = 'Box links.' where id = 1").run();
 		book('2027-01-12T17:00:00Z', LATE);
 	});
 

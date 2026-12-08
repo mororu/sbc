@@ -74,6 +74,8 @@ function readinessText(item: ReadinessItem, locale: Locale): string {
 	switch (item.code) {
 		case 'keybox_code_missing':
 			return m.admin_ready_keybox_code({}, o);
+		case 'lock_code_missing':
+			return m.admin_ready_lock_code({}, o);
 		case 'instructions_missing':
 			return m.admin_ready_instructions_missing({ lang: item.locale.toUpperCase() }, o);
 		case 'instructions_placeholder':

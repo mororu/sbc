@@ -6,9 +6,9 @@ import { offeredStartTimes, type Settings } from '#lib/domain/index.ts';
 import { buildBookView, type BookView } from '#lib/server/book-view.ts';
 import { toInstant } from '#lib/time/index.ts';
 import BookForm from './BookForm.svelte';
-import { SEED_SEASONS, SEED_SETTINGS } from '#lib/server/test/settings.ts';
+import { SEED_SEASONS, SCENARIO_SETTINGS } from '#lib/server/test/settings.ts';
 
-const settings: Settings = SEED_SETTINGS;
+const settings: Settings = SCENARIO_SETTINGS;
 const DAY = '2027-01-12';
 const NOW = '2027-01-12T08:00:00Z';
 const TOKEN = 'AAAAAAAAAAAAAAAAAAAAAA';
@@ -40,7 +40,7 @@ describe('BookForm (server render)', () => {
 	});
 
 	it('shows a notice error as the form-level message, with no field marked invalid', () => {
-		const values = { name: 'Lena', email: 'lena@example.ch', mobile: '079 123 45 67', duration: '90', partySize: '3' };
+		const values = { name: 'Lena', email: 'lena@example.ch', mobile: '079 123 45 67', duration: '90' };
 		const { body } = render(BookForm, {
 			props: { view: view(), failure: { errors: { notice: 'form_invalid' }, values } }
 		});
@@ -59,7 +59,7 @@ describe('BookForm (server render)', () => {
 		expect(plain).toContain('id="book-name-purpose"');
 		expect(plain).not.toContain('id="book-name-error"');
 
-		const values = { name: '', email: 'lena@example.ch', mobile: '079 123 45 67', duration: '90', partySize: '3' };
+		const values = { name: '', email: 'lena@example.ch', mobile: '079 123 45 67', duration: '90' };
 		const failed = render(BookForm, { props: { view: view(), failure: { errors: { name: 'field_required' }, values } } }).body;
 		expect(input(failed)).toContain('aria-describedby="book-name-error book-name-purpose"');
 		expect(failed).toContain('id="book-name-error"');

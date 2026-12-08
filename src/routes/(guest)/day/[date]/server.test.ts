@@ -5,6 +5,9 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 // The test migrates its own in-memory database; routes never touch the db layer.
 // eslint-disable-next-line no-restricted-imports
 import { applyMigrations } from '#lib/server/db/migrate.ts';
+// eslint-disable-next-line no-restricted-imports
+import { getDb } from '#lib/server/db/index.ts';
+import { useScenarioSettings } from '#lib/server/test/settings.ts';
 import { load as loadHome } from '../../+page.server.ts';
 import { load as loadDay } from './+page.server.ts';
 
@@ -12,6 +15,8 @@ vi.mock('#lib/server/env.ts', async () => (await import('#lib/server/test/env.ts
 
 beforeAll(() => {
 	applyMigrations();
+	// A 14-day horizon, so the strip and the redirect past it stay short.
+	useScenarioSettings(getDb().$client);
 });
 
 type Load = (event: unknown) => unknown;

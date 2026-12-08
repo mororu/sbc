@@ -3,9 +3,11 @@
 // authoritative. Imports nothing from the app.
 import * as v from 'valibot';
 
-/** Mirrors `DURATIONS` in src/lib/domain/start-times.ts (schemas may not import the domain). */
-export const BOOKING_DURATIONS = [60, 90, 120, 150, 180] as const;
-export const PARTY_SIZES = [1, 2, 3, 4, 5, 6] as const;
+/**
+ * Every duration a booking may have; mirrors `DURATION_OPTIONS` in src/lib/domain/start-times.ts
+ * (schemas may not import the domain). Which are offered is a setting; the command checks that.
+ */
+export const BOOKING_DURATIONS = [30, 60, 90, 120, 150, 180, 210, 240] as const;
 export const NAME_MAX = 100;
 export const EMAIL_MAX = 254;
 /** Generous for any written form of a phone number; the stored E.164 has at most 16 characters. */
@@ -26,7 +28,7 @@ export type BookingErrorKey =
 
 export const CONTACT_FIELDS = ['name', 'email', 'mobile'] as const;
 export type ContactField = (typeof CONTACT_FIELDS)[number];
-export const BOOKING_FIELDS = [...CONTACT_FIELDS, 'duration', 'partySize', 'submitToken', 'notice'] as const;
+export const BOOKING_FIELDS = [...CONTACT_FIELDS, 'duration', 'submitToken', 'notice'] as const;
 export type BookingField = (typeof BOOKING_FIELDS)[number];
 export type BookingErrors = Partial<Record<BookingField, BookingErrorKey>>;
 
@@ -105,7 +107,6 @@ export const bookingSchema = v.object({
 	email: emailSchema,
 	mobile: mobileSchema,
 	duration: choice(BOOKING_DURATIONS),
-	partySize: choice(PARTY_SIZES),
 	/** 128 bits, base64url (22 characters). */
 	submitToken: v.pipe(v.string('form_invalid'), v.regex(RANDOM_ID, 'form_invalid')),
 	/**

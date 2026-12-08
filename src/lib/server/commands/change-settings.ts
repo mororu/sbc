@@ -1,7 +1,8 @@
 // changeSettings (FR-20; AD-2, AD-6, AD-8; Story 3.7): one settings card per call, one BEGIN
 // IMMEDIATE transaction. It rechecks the card's ranges itself (`invalid`; the db CHECKs agree) and
 // updates only that card's columns:
-// - hours, changeover, horizon, instructions, contact: the columns only. No booking changes (a
+// - hours, durations, interval, changeover, horizon, instructions, confirmation, contact: the
+//   columns only. No booking changes (a
 //   booking keeps its recorded `changeover_min`; bookings outside new hours stay valid and are
 //   flagged by the derived core flag) and no outbox row is written.
 // - preheat: recomputes `getPreheatImpact` with the posted window (the query the dialog showed),
@@ -14,13 +15,14 @@
 //   change (`past`); for a new row, or one starting today or later, a start before today is `past`
 //   with `field: 'start'`; dates overlapping any other row (inclusive) are `conflict` (a command
 //   check, no db constraint).
-// - keybox (Story 3.8): writes the trimmed code; only later claims snapshot it, nothing is resent.
+// - keybox (Story 3.8), lock: writes the trimmed code; only later claims snapshot it, nothing is resent.
 // Confirmation stamps (Story 5.5): every successful hours save sets `hours_confirmed_at` to `now`,
 // unchanged hours included; every successful season save sets that row's `confirmed_at`, and a row
 // created with "Nächste Saison anlegen" is confirmed at creation. The launch readiness check reads them.
 // Neither season nor keybox touches a booking (`season_id` included) or writes an outbox row.
 // Never throws for an expected outcome.
 import { eq } from 'drizzle-orm';
+import { DURATION_OPTIONS, formatDurations } from '#lib/domain/index.ts';
 import { parseSettingsCard } from '#lib/schemas/index.ts';
 import { compareDates, today, type Instant, type LocalDate } from '#lib/time/index.ts';
 import { now as clockNow } from '../clock.ts';
@@ -32,11 +34,15 @@ import { enqueueHeatChanges } from './heat-change.ts';
 export type ChangeSettingsInput =
 	| { card: 'season'; id: number | null; startDate: LocalDate; endDate: LocalDate }
 	| { card: 'keybox'; code: string }
+	| { card: 'lock'; code: string }
 	| { card: 'hours'; openMinute: number; closeMinute: number }
+	| { card: 'durations'; durations: number[] }
+	| { card: 'interval'; slotIntervalMin: number }
 	| { card: 'changeover'; changeoverMin: number }
 	| { card: 'horizon'; horizonDays: number }
 	| { card: 'preheat'; minMin: number; maxMin: number; impactToken: string }
 	| { card: 'instructions'; de: string; en: string }
+	| { card: 'confirmation'; de: string; en: string }
 	| { card: 'contact'; contact: string };
 
 export type ChangeSettingsResult =
@@ -68,6 +74,18 @@ function columnsOf(input: ChangeSettingsInput): Partial<typeof setting.$inferIns
 			const parsed = parseSettingsCard('keybox', { code: input.code });
 			return parsed.ok ? { keyboxCode: parsed.value.code } : null;
 		}
+		case 'lock': {
+			const parsed = parseSettingsCard('lock', { code: input.code });
+			return parsed.ok ? { lockCode: parsed.value.code } : null;
+		}
+		case 'durations': {
+			const { durations } = input;
+			if (!Array.isArray(durations) || durations.length === 0) return null;
+			if (!durations.every((d) => (DURATION_OPTIONS as readonly number[]).includes(d))) return null;
+			return { durations: formatDurations(durations) };
+		}
+		case 'interval':
+			return onStep(input.slotIntervalMin, 15, 240, 15) ? { slotIntervalMin: input.slotIntervalMin } : null;
 		case 'hours': {
 			const { openMinute: open, closeMinute: close } = input;
 			// The form gives at most 23:55; the table allows the close at midnight (1440).
@@ -77,7 +95,7 @@ function columnsOf(input: ChangeSettingsInput): Partial<typeof setting.$inferIns
 		case 'changeover':
 			return onStep(input.changeoverMin, 0, 60, 5) ? { changeoverMin: input.changeoverMin } : null;
 		case 'horizon':
-			return onStep(input.horizonDays, 1, 60, 1) ? { horizonDays: input.horizonDays } : null;
+			return onStep(input.horizonDays, 1, 180, 1) ? { horizonDays: input.horizonDays } : null;
 		case 'preheat': {
 			const { minMin, maxMin } = input;
 			if (!onStep(minMin, 15, 90, 5) || !onStep(maxMin, 15, 90, 5) || minMin > maxMin) return null;
@@ -86,6 +104,10 @@ function columnsOf(input: ChangeSettingsInput): Partial<typeof setting.$inferIns
 		case 'instructions': {
 			const parsed = parseSettingsCard('instructions', { de: input.de, en: input.en });
 			return parsed.ok ? { keyboxInstructionsDe: parsed.value.de, keyboxInstructionsEn: parsed.value.en } : null;
+		}
+		case 'confirmation': {
+			const parsed = parseSettingsCard('confirmation', { de: input.de, en: input.en });
+			return parsed.ok ? { confirmationInfoDe: parsed.value.de, confirmationInfoEn: parsed.value.en } : null;
 		}
 		case 'contact': {
 			const parsed = parseSettingsCard('contact', { email: input.contact });

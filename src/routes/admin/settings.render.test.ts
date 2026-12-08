@@ -9,19 +9,21 @@ import { render } from 'svelte/server';
 import { describe, expect, it, vi } from 'vitest';
 import SettingsPage from './(portal)/settings/+page.svelte';
 import { buildSettingsView, type SettingsInputs } from '#lib/server/settings-view.ts';
-import { SEED_SETTINGS } from '#lib/server/test/settings.ts';
+import { SCENARIO_SETTINGS } from '#lib/server/test/settings.ts';
 
 vi.mock('$app/state', () => ({ page: { data: {}, status: 200, url: new URL('http://localhost/admin/settings') }, navigating: { to: null } }));
 vi.mock('$app/navigation', () => ({ afterNavigate: () => {}, invalidateAll: async () => {}, replaceState: () => {}, goto: async () => {} }));
 
 const inputs: SettingsInputs = {
-	settings: SEED_SETTINGS,
+	settings: SCENARIO_SETTINGS,
 	instructions: { de: 'Box links.', en: 'Box left.' },
 	contact: 'sauna@example.ch',
 	flags: { season: null, hours: null },
 	seasons: [{ id: 1, startDate: '2027-01-09', endDate: '2027-04-30' }],
 	today: '2027-01-12',
 	keyboxCode: '4711',
+	lockCode: '2580',
+	confirmation: { de: '# Anreise\nBadi Sempach', en: '# Getting there\nBadi Sempach' },
 	oldCode: []
 };
 const flag = (text: string, id: number, link: string) => ({ kind: 'outside' as const, text, links: [{ href: `/admin/booking/${id}` as never, text: link }] });
@@ -42,15 +44,19 @@ describe('settings page', () => {
 		expect([...body.matchAll(/<h2 id="settings-([a-z]+)-title"[^>]*>(.*?)<\/h2>/g)].map((h) => [h[1], h[2]])).toEqual([
 			['season', 'Saison'],
 			['hours', 'Betriebszeiten'],
+			['durations', 'Buchungsdauer'],
+			['interval', 'Startzeiten'],
 			['changeover', 'Wechselzeit'],
 			['horizon', 'Buchungshorizont'],
 			['preheat', 'Vorheizzeit'],
 			['keybox', 'Schlüsselbox-Code'],
+			['lock', 'Zahlenschloss-Code'],
 			['instructions', 'Anleitung DE / EN'],
+			['confirmation', 'Bestätigungsmail DE / EN'],
 			['contact', 'Kontaktadresse'],
 			['password', 'Passwort']
 		]);
-		expect(body.match(/<button class="secondary[^"]*" type="submit"[^>]*>Speichern<\/button>/g)).toHaveLength(9);
+		expect(body.match(/<button class="secondary[^"]*" type="submit"[^>]*>Speichern<\/button>/g)).toHaveLength(13);
 		expect(body).not.toContain('role="alert"');
 		expect(body).not.toContain('<dialog');
 	});
@@ -60,11 +66,15 @@ describe('settings page', () => {
 		expect([...body.matchAll(/<form method="POST" action="([^"]+)"/g)].map((f) => f[1])).toEqual([
 			'?/season',
 			'?/hours',
+			'?/durations',
+			'?/interval',
 			'?/changeover',
 			'?/horizon',
 			'?/preheatCheck',
 			'?/keybox',
+			'?/lock',
 			'?/instructions',
+			'?/confirmation',
 			'?/contact',
 			'?/password'
 		]);
@@ -99,13 +109,36 @@ describe('settings page', () => {
 		expect(body).toMatch(/<label for="settings-password-password"[^>]*>Neues Passwort<\/label>/);
 	});
 
-	it('shows the notes under Wechselzeit, Schlüsselbox-Code and Passwort only', () => {
+	it('shows the notes under the cards that have one only', () => {
 		const { body } = page();
 		expect(section(body, 'changeover')).toContain('<p class="note');
 		expect(section(body, 'changeover')).toContain('Gilt nur für neue Buchungen.');
+		expect(section(body, 'durations')).toContain('Gilt nur für neue Buchungen.');
+		expect(section(body, 'interval')).toContain('Gilt nur für neue Buchungen.');
 		expect(section(body, 'keybox')).toContain('Gilt für jede Schlüsselmail ab jetzt; verschickte Mails bleiben.');
+		expect(section(body, 'lock')).toContain('Für das Zahlenschloss am Badi-Eingang.');
+		expect(section(body, 'confirmation')).toContain('eine Zeile mit # am Anfang wird zur Überschrift.');
 		expect(section(body, 'password')).toContain('Alle anderen Admins werden abgemeldet.');
-		expect(body.match(/<p class="note/g)).toHaveLength(3);
+		expect(body.match(/<p class="note/g)).toHaveLength(7);
+	});
+
+	it('the Buchungsdauer card: one checkbox per option, the offered ones checked, one group named by the h2', () => {
+		const durations = section(page().body, 'durations');
+		expect(durations).toMatch(/role="group"[^>]*aria-labelledby="settings-durations-title"/);
+		const boxes = [...durations.matchAll(/<input[^>]*type="checkbox"[^>]*>/g)].map((b) => b[0]);
+		expect(boxes.map((b) => b.match(/name="(d\d+)"/)?.[1])).toEqual(['d30', 'd60', 'd90', 'd120', 'd150', 'd180', 'd210', 'd240']);
+		expect(boxes.every((b) => /value="on"/.test(b))).toBe(true);
+		expect(boxes.filter((b) => /checked/.test(b)).map((b) => b.match(/name="(d\d+)"/)?.[1])).toEqual(['d60', 'd90', 'd120', 'd150', 'd180']);
+		expect(durations).toMatch(/<label[^>]*for="settings-durations-d90"[^>]*>.*?<span>90 Minuten<\/span><\/label>/s);
+	});
+
+	it('the Startzeiten, Zahlenschloss-Code and Bestätigungsmail cards: prefilled', () => {
+		const { body } = page();
+		expect(input(body, 'settings-interval-minutes')).toMatch(/value="30"/);
+		expect(input(body, 'settings-interval-minutes')).toMatch(/step="15"/);
+		expect(input(body, 'settings-lock-code')).toMatch(/value="2580"/);
+		expect(body).toMatch(/<textarea[^>]*id="settings-confirmation-de"[^>]*lang="de"[^>]*># Anreise\nBadi Sempach<\/textarea>/);
+		expect(body).toMatch(/<textarea[^>]*id="settings-confirmation-en"[^>]*lang="en"[^>]*># Getting there\nBadi Sempach<\/textarea>/);
 	});
 
 	it('shows each flag in its own card with a link to each booking', () => {
@@ -232,7 +265,7 @@ describe('settings page', () => {
 		const { body } = page(null, {}, 'en');
 		expect(body).toContain('Operating hours');
 		expect(body).toMatch(/<label for="settings-preheat-min"[^>]*>Shortest time \(minutes\)<\/label>/);
-		expect(body.match(/>Save<\/button>/g)).toHaveLength(9);
+		expect(body.match(/>Save<\/button>/g)).toHaveLength(13);
 		expect(body).toMatch(/<label for="settings-season-start"[^>]*>Start<\/label>/);
 		expect(body).toContain('Keybox code');
 	});

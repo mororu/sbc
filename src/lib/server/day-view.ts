@@ -158,7 +158,7 @@ export function buildDayView(input: {
 			const time = formatTime(offer.start);
 			const href = bookHref(date, offer.start);
 			const book = m.row_sr_book({}, { locale });
-			const limit = durationLimit(offer.durations, locale);
+			const limit = durationLimit(offer.durations, settings.durations, locale);
 			if (offer.heat === 'hot') {
 				const heatNotice = offerNoticeText(offer, now, locale);
 				return {
