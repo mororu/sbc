@@ -7,7 +7,7 @@ import type { Booking, Settings } from './heat.ts';
 import { offeredStartTimes } from './start-times.ts';
 // The shared test fixtures, not app code.
 // eslint-disable-next-line no-restricted-imports
-import { SEED_SEASONS, SEED_SETTINGS } from '#lib/server/test/settings.ts';
+import { SEED_SEASONS, SCENARIO_SETTINGS } from '#lib/server/test/settings.ts';
 
 const DAY = '2027-01-11';
 const at = (hhmm: string): Instant => {
@@ -94,7 +94,7 @@ describe('blockConflict: Adjacent', () => {
 });
 
 describe('FR-19: a block never heats and needs no changeover', () => {
-	const settings: Settings = SEED_SETTINGS;
+	const settings: Settings = SCENARIO_SETTINGS;
 	it('offers 11:30 as a cold start after a block ending 11:10, and no kind-2 time from the block end', () => {
 		const offered = offeredStartTimes({
 			date: DAY,

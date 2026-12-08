@@ -19,6 +19,7 @@ import {
 } from './admin.ts';
 import { getSendProblemRows } from './outbox.ts';
 import { memoryDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { useScenarioSettings } from '#lib/server/test/settings.ts';
 import { insertBlockRow, insertBookingRow } from '#lib/server/test/rows.ts';
 
 /** Tue 12 Jan 2027, 10:00 Zurich. */
@@ -31,6 +32,7 @@ let db: Db;
 
 beforeEach(() => {
 	({ sqlite, db } = memoryDb());
+	useScenarioSettings(sqlite);
 });
 
 afterEach(() => {
@@ -250,7 +252,6 @@ describe('getAdminBookings', () => {
 			id: early,
 			start: '2027-01-12T17:00:00Z',
 			durationMin: 90,
-			partySize: 2,
 			locale: 'de',
 			name: 'Tom Brunner',
 			email: 'lena@example.ch',

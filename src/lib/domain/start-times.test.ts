@@ -1,5 +1,7 @@
 // Story 1.3 matrix (PRD FR-2, FR-4 examples) with explicit `now`. Changeover 15, hours 10:00–22:00,
-// horizon 14, season 9 January – 30 April 2027.
+// horizon 14, season 9 January – 30 April 2027, a start time every 30 minutes with the durations 60
+// to 180 (`SCENARIO_SETTINGS`). Since the operator adjustments (2026-12) start times lie only on the
+// grid from the opening time; the seeded grid (hourly, 60/120/180) has its own block at the end.
 import { describe, expect, it } from 'vitest';
 import { addMinutes, toInstant, type Instant, type LocalDate } from '#lib/time/index.ts';
 import {
@@ -7,18 +9,20 @@ import {
 	dayItemsWindow,
 	freeHeat,
 	isBookableDay,
+	formatDurations,
 	offeredStartTimes,
+	parseDurations,
 	type Block,
 	type Booking,
 	type Settings
 } from './start-times.ts';
 // The shared test fixtures, not app code.
 // eslint-disable-next-line no-restricted-imports
-import { SEED_SEASONS, SEED_SETTINGS } from '#lib/server/test/settings.ts';
+import { SCENARIO_SETTINGS, SEED_SEASONS, SEED_SETTINGS } from '#lib/server/test/settings.ts';
 
 const DAY = '2027-01-12';
 const NOW = '2027-01-05T08:00:00Z';
-const settings: Settings = SEED_SETTINGS;
+const settings: Settings = SCENARIO_SETTINGS;
 const seasons = SEED_SEASONS;
 
 const minutes = (hhmm: string) => {
@@ -60,19 +64,25 @@ function day(
 describe('one booking 17:00–18:00', () => {
 	const { get } = day([booking('17:00', '18:00')]);
 
-	it('offers 18:15 hot, 18:30 and 19:00 cold, and not 18:00', () => {
+	it('offers 18:30 and 19:00 cold, and nothing off the grid or within the changeover', () => {
 		expect(get('18:00')).toBeUndefined();
-		expect(get('18:15')).toMatchObject({ heat: 'hot', kinds: [2] });
-		expect(get('18:30')?.heat).toBe('cold');
+		expect(get('18:15')).toBeUndefined();
+		expect(get('18:30')).toMatchObject({ heat: 'cold', kinds: [1] });
 		expect(get('19:00')?.heat).toBe('cold');
 	});
 
-	it('limits the times before it', () => {
+	it('offers 18:00 hot, of kinds 1 and 2, with a changeover of 0', () => {
+		const zero = day([booking('17:00', '18:00')], { settings: { changeoverMin: 0 } });
+		expect(zero.get('18:00')).toMatchObject({ heat: 'hot', kinds: [1, 2] });
+	});
+
+	it('limits the times before it, and offers no time off the grid', () => {
 		expect(get('16:00')).toBeUndefined();
 		expect(get('16:30')).toBeUndefined();
 		expect(get('15:30')?.durations).toEqual([60]);
-		expect(get('15:45')).toMatchObject({ kinds: [3], durations: [60] });
-		expect(get('15:15')).toMatchObject({ kinds: [3], durations: [90] });
+		expect(get('15:00')?.durations).toEqual([60, 90]);
+		expect(get('15:45')).toBeUndefined();
+		expect(get('15:15')).toBeUndefined();
 	});
 });
 
@@ -80,11 +90,12 @@ describe('only a booking at 19:00', () => {
 	const later = booking('19:00', '20:00');
 	const { get } = day([later]);
 
-	it('offers kind-3 times only with the duration that ends one changeover before it', () => {
-		expect(get('17:45')?.durations).toEqual([60]);
-		expect(get('17:15')?.durations).toEqual([90]);
+	it('offers only grid times, with the durations that keep a changeover before it', () => {
+		expect(get('17:45')).toBeUndefined();
+		expect(get('17:15')).toBeUndefined();
 		expect(get('17:30')?.durations).toEqual([60]);
 		expect(get('17:00')?.durations).toEqual([60, 90]);
+		expect(get('18:00')).toBeUndefined();
 	});
 
 	it.each([
@@ -137,8 +148,8 @@ describe('heat state', () => {
 	});
 
 	it('does not depend on duration', () => {
-		const { get } = day([booking('17:00', '18:00')]);
-		const offered = get('18:15');
+		const { get } = day([booking('17:00', '18:00')], { settings: { changeoverMin: 0 } });
+		const offered = get('18:00');
 		expect(offered?.durations.length).toBeGreaterThan(1);
 		expect(offered?.heat).toBe('hot');
 	});
@@ -163,7 +174,8 @@ describe('changeover raised from 15 to 30', () => {
 
 	it('uses the current changeover for new times', () => {
 		expect(get('19:30')).toBeUndefined();
-		expect(get('19:45')).toMatchObject({ heat: 'hot', kinds: [2] });
+		expect(get('19:45')).toBeUndefined();
+		expect(get('20:00')).toMatchObject({ heat: 'cold', kinds: [1] });
 	});
 
 	it('uses the later-made booking, by created_at then id, for back to back', () => {
@@ -190,9 +202,10 @@ describe('day bounds', () => {
 		expect(get('20:00')?.durations).toEqual([60, 90, 120]);
 	});
 
-	it('starts the grid at the first full or half hour inside operating hours', () => {
+	it('starts the grid at the opening time', () => {
 		const { offered } = day([], { settings: { openMinute: 615 } });
-		expect(offered[0].start).toBe(at('10:30'));
+		expect(offered[0].start).toBe(at('10:15'));
+		expect(offered[1].start).toBe(at('10:45'));
 	});
 
 	it('does not offer times that have begun', () => {
@@ -224,7 +237,9 @@ describe('day bounds', () => {
 		const lateYesterday = booking('23:00', '24:00', { date: '2027-01-11' });
 		const { get } = day([lateYesterday], { settings: allDay });
 		expect(get('00:00')).toBeUndefined();
-		expect(get('00:15')).toMatchObject({ heat: 'hot', kinds: [2] });
+		expect(get('00:30')).toMatchObject({ heat: 'cold', kinds: [1] });
+		const zero = day([{ ...lateYesterday, changeoverMin: 0 }], { settings: { ...allDay, changeoverMin: 0 } });
+		expect(zero.get('00:00')).toMatchObject({ heat: 'hot', kinds: [1, 2] });
 		// Without the previous day's booking, 00:00 would be offered.
 		expect(day([], { settings: allDay }).get('00:00')).toBeDefined();
 	});
@@ -297,11 +312,10 @@ describe('isBookableDay', () => {
 });
 
 describe('every offered duration is a valid booking', () => {
-	it('keeps one changeover to every booking and stays clear of blocks, for all kinds', () => {
+	it('keeps one changeover to every booking and stays clear of blocks', () => {
 		const bookings = [booking('11:00', '12:00'), booking('14:00', '15:30'), booking('19:00', '20:00')];
 		const blocks = [block('16:30', '17:15')];
 		const { offered } = day(bookings, { blocks });
-		expect(offered.some((o) => o.kinds.includes(3))).toBe(true);
 		for (const o of offered) {
 			for (const d of o.durations) {
 				const end = addMinutes(o.start, d);
@@ -316,6 +330,53 @@ describe('every offered duration is a valid booking', () => {
 				expect(end <= at('22:00')).toBe(true);
 			}
 		}
+	});
+});
+
+describe('the seeded offer: hourly, 60, 120 and 180 minutes', () => {
+	const seeded = (bookings: Booking[], over: Partial<Settings> = {}) =>
+		offeredStartTimes({ date: DAY, bookings, blocks: [], settings: { ...SEED_SETTINGS, ...over }, seasons, now: NOW });
+
+	it('offers every full hour from opening, with the configured durations only', () => {
+		const offered = seeded([]);
+		const hours = ['10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00'];
+		expect(offered.map((o) => o.start)).toEqual(hours.map((t) => at(t)));
+		expect(offered[0].durations).toEqual([60, 120, 180]);
+		expect(offered.at(-1)?.durations).toEqual([60]);
+		expect(offered.find((o) => o.start === at('20:00'))?.durations).toEqual([60, 120]);
+	});
+
+	it('steps by the interval from the opening time', () => {
+		const offered = seeded([], { slotIntervalMin: 45, openMinute: 600, closeMinute: 780 });
+		expect(offered.map((o) => o.start)).toEqual(['10:00', '10:45', '11:30'].map((t) => at(t)));
+		expect(offered.map((o) => o.durations)).toEqual([[60, 120, 180], [60, 120], [60]]);
+	});
+
+	it('offers a 30-minute duration when it is configured, and never one that is not', () => {
+		const offered = seeded([], { durations: [30, 240] });
+		expect(offered[0].durations).toEqual([30, 240]);
+		expect(offered.every((o) => o.durations.every((d) => d === 30 || d === 240))).toBe(true);
+	});
+
+	it('skips grid times a booking and its changeover cover', () => {
+		const times = seeded([booking('14:00', '15:00')]).map((o) => o.start);
+		expect(times).not.toContain(at('14:00'));
+		// 15:00 is within the 15-minute changeover; 13:00 for 60 would end 15 minutes too late.
+		expect(times).not.toContain(at('15:00'));
+		expect(times).not.toContain(at('13:00'));
+		expect(times).toContain(at('16:00'));
+	});
+});
+
+describe('parseDurations and formatDurations', () => {
+	it('reads the stored list, ascending, and drops what is not an option', () => {
+		expect(parseDurations('180,60,120')).toEqual([60, 120, 180]);
+		expect(parseDurations(' 30 , 45, 240,x,')).toEqual([30, 240]);
+		expect(parseDurations('')).toEqual([]);
+	});
+
+	it('writes ascending, comma separated, once each', () => {
+		expect(formatDurations([120, 60, 120, 180])).toBe('60,120,180');
 	});
 });
 

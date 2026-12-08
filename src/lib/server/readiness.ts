@@ -32,6 +32,8 @@ export function readinessLine(item: ReadinessItem): string {
 	switch (item.code) {
 		case 'keybox_code_missing':
 			return `Keybox code not set: ${settingsCardHref('keybox')}`;
+		case 'lock_code_missing':
+			return `Combination lock code not set: ${settingsCardHref('lock')}`;
 		case 'instructions_missing':
 			return `Instructions (${item.locale.toUpperCase()}) empty: ${settingsCardHref('instructions')}`;
 		case 'instructions_placeholder':

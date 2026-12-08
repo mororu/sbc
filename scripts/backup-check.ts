@@ -246,10 +246,10 @@ async function seed(container: string): Promise<void> {
 		const season = db.prepare('select id from season order by id limit 1').get().id;
 		const key = createHmac('sha256', process.env.GUEST_KEY_SECRET).update(${JSON.stringify(TEST_EMAIL)}, 'utf8').digest('hex');
 		db.transaction(() => {
-			const book = db.prepare("insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, name, email, mobile, public_id, submit_token, deleted_at) values (?, 60, 15, '2027-01-10T09:00:00Z', ?, 2, 'de', 'Test', ?, '+41790000000', ?, ?, ?)");
+			const book = db.prepare("insert into booking (start_at, duration_min, changeover_min, created_at, season_id, locale, name, email, mobile, public_id, submit_token, deleted_at) values (?, 60, 15, '2027-01-10T09:00:00Z', ?, 'de', 'Test', ?, '+41790000000', ?, ?, ?)");
 			for (let i = 0; i < 3; i++) book.run('2027-01-1' + (2 + i) + 'T17:00:00Z', season, ${JSON.stringify(TEST_EMAIL)}, 'pub' + i, 'tok' + i, i === 2 ? '2027-01-11T09:00:00Z' : null);
 			db.prepare("insert into block (start_at, end_at, reason) values ('2027-01-20T09:00:00Z', '2027-01-20T12:00:00Z', 'maintenance')").run();
-			const record = db.prepare("insert into analytics_booking (booking_id, season_id, date, hhmm, weekday, iso_week, duration_min, party_size, heat, changeover_min, start_kind, guest_key) values (?, ?, ?, '18:00', 2, 2, 60, 2, 'hot', 15, 1, ?)");
+			const record = db.prepare("insert into analytics_booking (booking_id, season_id, date, hhmm, weekday, iso_week, duration_min, heat, changeover_min, start_kind, guest_key) values (?, ?, ?, '18:00', 2, 2, 60, 'hot', 15, 1, ?)");
 			record.run(1, season, '2027-01-12', key);
 			record.run(2, season, '2027-01-13', key);
 			db.prepare("insert into analytics_day (date, season_id, open_minute, close_minute, blocks, unbooked) values ('2027-01-12', ?, 600, 1320, '[]', '[]')").run(season);

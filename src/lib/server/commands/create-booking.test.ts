@@ -1,14 +1,15 @@
 // Story 1.7 matrix, command rows: changeover 15, hours 10:00–22:00, season 9 Jan – 30 Apr 2027,
 // `now` 12 Jan 09:00. Runs on a temp-file database, so a second connection can race the first.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { DURATIONS, type Notice } from '#lib/domain/index.ts';
-import { BOOKING_DURATIONS, PARTY_SIZES } from '#lib/schemas/index.ts';
+import { DURATION_OPTIONS, type Notice } from '#lib/domain/index.ts';
+import { BOOKING_DURATIONS } from '#lib/schemas/index.ts';
 import { locales } from '#lib/paraglide/runtime.js';
 import { toInstant } from '#lib/time/index.ts';
 import { LOCALES } from '../db/schema.ts';
 import { randomId } from '../ids.ts';
 import { createBooking, isLockTimeout, type CreateBookingInput } from './create-booking.ts';
 import { fileDb, removeFileDb, secondConnection, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { useScenarioSettings } from '#lib/server/test/settings.ts';
 import { insertBlockRow } from '#lib/server/test/rows.ts';
 
 const DAY = '2027-01-12';
@@ -25,6 +26,7 @@ let db: Db;
 
 beforeEach(() => {
 	({ dir, sqlite, db } = fileDb('sauna-cmd-'));
+	useScenarioSettings(sqlite, { slotIntervalMin: 15 });
 });
 
 afterEach(() => {
@@ -39,7 +41,6 @@ const HOT: Notice = { heat: 'hot', earliest: null, latest: null };
 const lena = (over: Partial<CreateBookingInput> = {}): CreateBookingInput => ({
 	start: at('18:00'),
 	durationMin: 90,
-	partySize: 3,
 	name: 'Lena',
 	email: 'lena@example.ch',
 	mobile: '+41791234567',
@@ -64,8 +65,7 @@ describe('isLockTimeout', () => {
 
 describe('shared constants', () => {
 	it('keeps the schema, the domain, the database and Paraglide in step', () => {
-		expect([...BOOKING_DURATIONS]).toEqual([...DURATIONS]);
-		expect([...PARTY_SIZES]).toEqual([1, 2, 3, 4, 5, 6]);
+		expect([...BOOKING_DURATIONS]).toEqual([...DURATION_OPTIONS]);
 		expect([...LOCALES].sort()).toEqual([...locales].sort());
 	});
 });
@@ -85,7 +85,6 @@ describe('createBooking', () => {
 				created_at: NOW,
 				season_id: 1,
 				deleted_at: null,
-				party_size: 3,
 				locale: 'de',
 				name: 'Lena',
 				email: 'lena@example.ch',
@@ -166,20 +165,16 @@ describe('createBooking', () => {
 		expect(rows()).toHaveLength(2);
 	});
 
-	it('offers a kind-3-only time only with the durations that end there', () => {
-		expect(createBooking(lena({ start: at('20:00'), durationMin: 60 }), { now: NOW, db }).ok).toBe(true);
-		// 18:15 + 90 + 15 = 20:00: kind 3 only; 60 min would leave a gap, so only 90 is offered.
-		expect(createBooking(lena({ start: at('18:15'), durationMin: 60 }), { now: NOW, db })).toEqual({
-			ok: false,
-			code: 'conflict'
-		});
-		expect(createBooking(lena({ start: at('18:15'), durationMin: 90 }), { now: NOW, db }).ok).toBe(true);
+	it('refuses a time off the grid, and a duration the operators do not offer', () => {
+		sqlite.prepare("update setting set slot_interval_min = 30, durations = '60,120' where id = 1").run();
+		expect(createBooking(lena({ start: at('18:15') }), { now: NOW, db })).toEqual({ ok: false, code: 'conflict' });
+		expect(createBooking(lena({ durationMin: 90 }), { now: NOW, db })).toEqual({ ok: false, code: 'conflict' });
+		expect(createBooking(lena({ durationMin: 120 }), { now: NOW, db }).ok).toBe(true);
+		expect(rows()).toHaveLength(1);
 	});
 
 	it.each([
 		['an unknown duration', { durationMin: 75 }],
-		['party size 7', { partySize: 7 }],
-		['party size 0', { partySize: 0 }],
 		['an unknown locale', { locale: 'fr' as 'de' }],
 		['a malformed start', { start: '2027-01-12 18:00' }],
 		['a short submit token', { submitToken: 'abc' }],
@@ -328,7 +323,8 @@ describe('createBooking: the confirmation and keybox outbox rows (Stories 2.1, 2
 		snapshot_last_told: null,
 		reason: null,
 		outcome_at: null,
-		resolved_at: null
+		resolved_at: null,
+		snapshot_lock_code: null
 	});
 
 	it('inserts a pending confirmation due now and a pending keybox row due at the cutoff, with no contact data or snapshot', () => {

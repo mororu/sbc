@@ -1,6 +1,6 @@
 // The confirmation (FR-7, FR-10; UX confirmation) behind `/booked/{publicId}`. Every string is
 // formatted here on the server, so client code never needs src/lib/time. The model is built only
-// from the date, start, duration, party size, the notice at booking, the keybox time and the admin
+// from the date, start, duration, the notice at booking, the keybox time and the admin
 // contact (AD-26): never the guest's name, email or mobile, and no row ids.
 import {
 	keyboxCutoff,
@@ -58,7 +58,6 @@ export type BookedView = {
 	details: {
 		/** "Di 12. Januar, 18:00–19:30", split so the start can be a `<time>`. */
 		when: { term: string; before: string; start: string; datetime: Instant; after: string };
-		people: { term: string; value: string };
 		/** How to cancel: an email to the admin contact. Null when no contact address is set. */
 		cancel: { term: string; before: string; address: string; href: string; after: string } | null;
 	};
@@ -144,10 +143,6 @@ export function buildBookedView(
 				),
 				start: formatTime(start),
 				datetime: start
-			},
-			people: {
-				term: m.booked_people_term({}, { locale }),
-				value: m.booked_people({ count: confirmation.partySize }, { locale })
 			},
 			cancel: confirmation.adminContact ? cancelLine(confirmation.adminContact, locale) : null
 		},

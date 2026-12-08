@@ -31,7 +31,6 @@ const insert = (start = START, deletedAt: string | null = null) =>
 		start,
 		createdAt: '2027-01-05T08:00:00Z',
 		deletedAt,
-		partySize: 3,
 		locale: 'en',
 		name: 'Lena Muster',
 		email: 'lena@example.ch',

@@ -22,7 +22,7 @@ const BRACKET = /[[\]]/;
 export type ReadinessLocale = 'de' | 'en';
 
 /** The settings cards that fix an item: the ids of the cards on `/admin/settings`. */
-export type ReadinessCard = 'keybox' | 'instructions' | 'contact' | 'season' | 'hours';
+export type ReadinessCard = 'keybox' | 'lock' | 'instructions' | 'contact' | 'season' | 'hours';
 
 /** A production env value the check found missing, or left at the development value. */
 /**
@@ -39,6 +39,7 @@ export type ReadinessTarget =
 
 export type ReadinessItem =
 	| { code: 'keybox_code_missing'; target: { kind: 'card'; card: 'keybox' } }
+	| { code: 'lock_code_missing'; target: { kind: 'card'; card: 'lock' } }
 	| { code: 'instructions_missing' | 'instructions_placeholder'; locale: ReadinessLocale; target: { kind: 'card'; card: 'instructions' } }
 	| { code: 'contact_missing' | 'contact_placeholder'; target: { kind: 'card'; card: 'contact' } }
 	| { code: 'season_unconfirmed'; target: { kind: 'card'; card: 'season' } }
@@ -48,6 +49,7 @@ export type ReadinessItem =
 
 export type ReadinessInput = {
 	keyboxCode: string | null;
+	lockCode: string | null;
 	instructions: Record<ReadinessLocale, string | null>;
 	adminContact: string | null;
 	seasons: { startDate: string; endDate: string; confirmedAt: string | null }[];
@@ -65,6 +67,7 @@ const blank = (value: string | null) => value === null || value.trim() === '';
 export function readinessItems(input: ReadinessInput): ReadinessItem[] {
 	const items: ReadinessItem[] = [];
 	if (blank(input.keyboxCode)) items.push({ code: 'keybox_code_missing', target: { kind: 'card', card: 'keybox' } });
+	if (blank(input.lockCode)) items.push({ code: 'lock_code_missing', target: { kind: 'card', card: 'lock' } });
 	for (const locale of ['de', 'en'] as const) {
 		const text = input.instructions[locale];
 		const code = blank(text) ? 'instructions_missing' : BRACKET.test(text!) ? 'instructions_placeholder' : null;

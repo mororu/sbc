@@ -1,7 +1,7 @@
 <!--
 	Admin booking row (EXPERIENCE "Admin booking row"; key-admin-home mockup; Story 3.2): one link to
 	the booking detail, a grid `1fr auto 20px` over a hairline. Line 1: the time range and the heat
-	state (icon + label); line 2: "Tom Brunner · 2 Personen" with the tags ("Hinweis geändert",
+	state (icon + label); line 2: the name with the tags ("Hinweis geändert",
 	"Alter Code 4711", "Ausserhalb der Zeiten") or the muted "Code 4711"; the chevron spans both lines.
 	Used by the admin day view below 1024 px and by the admin home.
 -->
@@ -22,7 +22,7 @@
 		</span>
 	{/if}
 	<span class="who">
-		<span>{row.name} · {row.party}</span>
+		<span>{row.name}</span>
 		{#if row.changed}<ChangeTag text={row.changed} />{/if}
 		{#if row.oldCode}<ChangeTag text={row.oldCode} />{/if}
 		{#if row.flag}<ChangeTag text={row.flag} />{/if}

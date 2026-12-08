@@ -18,7 +18,6 @@ const HOT: Notice = { heat: 'hot', earliest: null, latest: null };
 const confirmation = (over: Partial<Confirmation> = {}): Confirmation => ({
 	start: START,
 	durationMin: 90,
-	partySize: 3,
 	createdAt: BOOKED_AT,
 	noticeAtBooking: serializeNotice(COLD),
 	adminContact: 'sauna@luegiseesauna.ch',
@@ -65,23 +64,23 @@ describe('badgeText', () => {
 
 describe('keyboxText', () => {
 	it('names the time 24 hours before the start', () => {
-		expect(keyboxText(START, BOOKED_AT, BOOKED_AT, 'de')).toBe('Den Schlüsselcode bekommst du am Mo 11. Januar um 18:00.');
-		expect(keyboxText(START, BOOKED_AT, BOOKED_AT, 'en')).toBe("You'll get the keybox code on Mon 11 January at 18:00.");
+		expect(keyboxText(START, BOOKED_AT, BOOKED_AT, 'de')).toBe('Die Zugangscodes (Schlüsselbox und Zahlenschloss) bekommst du am Mo 11. Januar um 18:00.');
+		expect(keyboxText(START, BOOKED_AT, BOOKED_AT, 'en')).toBe("You'll get the access codes (keybox and combination lock) on Mon 11 January at 18:00.");
 	});
 
 	it('counts 24 hours of real time across the spring clock change', () => {
 		const sunday = at('2027-03-28', '10:00');
-		expect(keyboxText(sunday, BOOKED_AT, BOOKED_AT, 'de')).toBe('Den Schlüsselcode bekommst du am Sa 27. März um 09:00.');
+		expect(keyboxText(sunday, BOOKED_AT, BOOKED_AT, 'de')).toBe('Die Zugangscodes (Schlüsselbox und Zahlenschloss) bekommst du am Sa 27. März um 09:00.');
 	});
 
 	it('says the code is on its way when booked at or after the cutoff, or once it has passed', () => {
-		const sent = 'Der Schlüsselcode ist schon unterwegs in dein Postfach.';
+		const sent = 'Die Zugangscodes sind schon unterwegs in dein Postfach.';
 		const cutoff = at('2027-01-11', '18:00');
 		expect(keyboxText(START, at('2027-01-12', '09:00'), at('2027-01-12', '09:00'), 'de')).toBe(sent);
 		expect(keyboxText(START, cutoff, cutoff, 'de')).toBe(sent);
 		expect(keyboxText(START, BOOKED_AT, cutoff, 'de')).toBe(sent);
 		expect(keyboxText(START, BOOKED_AT, at('2027-01-11', '17:59'), 'de')).not.toBe(sent);
-		expect(keyboxText(START, cutoff, cutoff, 'en')).toBe('The keybox code is already on its way to your inbox.');
+		expect(keyboxText(START, cutoff, cutoff, 'en')).toBe('The access codes are already on their way to your inbox.');
 	});
 });
 
@@ -94,10 +93,9 @@ describe('buildBookedView', () => {
 			badge: { heat: 'cold', text: 'Kaltstart: komm zwischen 17:20 und 17:30 und heiz ein.' },
 			changed: null,
 			revisit: null,
-			keybox: 'Den Schlüsselcode bekommst du am Mo 11. Januar um 18:00.',
+			keybox: 'Die Zugangscodes (Schlüsselbox und Zahlenschloss) bekommst du am Mo 11. Januar um 18:00.',
 			details: {
 				when: { term: 'Wann', before: 'Di 12. Januar, ', start: '18:00', datetime: '2027-01-12T17:00:00Z', after: '–19:30' },
-				people: { term: 'Personen', value: '3 Personen' },
 				cancel: {
 					term: 'Absagen',
 					before: 'Schreib an ',
@@ -127,7 +125,7 @@ describe('buildBookedView', () => {
 		const before = view({}, { fresh: false, now: at('2027-01-12', '17:59') });
 		expect(before).toMatchObject({
 			revisit: 'So stand es bei der Buchung. Änderungen schicken wir dir per Mail.',
-			keybox: 'Der Schlüsselcode ist schon unterwegs in dein Postfach.'
+			keybox: 'Die Zugangscodes sind schon unterwegs in dein Postfach.'
 		});
 		expect(view({}, { fresh: false, now: START })).toMatchObject({ revisit: 'So stand es bei der Buchung.', keybox: null });
 		expect(view({}, { fresh: false, now: at('2027-01-20', '10:00'), locale: 'en' })).toMatchObject({
@@ -158,9 +156,8 @@ describe('buildBookedView', () => {
 	});
 
 	it('writes the English details', () => {
-		expect(view({ partySize: 1 }, { locale: 'en' }).details).toEqual({
+		expect(view({}, { locale: 'en' }).details).toEqual({
 			when: { term: 'When', before: 'Tue 12 January, ', start: '18:00', datetime: '2027-01-12T17:00:00Z', after: '–19:30' },
-			people: { term: 'People', value: '1 person' },
 			cancel: {
 				term: 'To cancel',
 				before: 'Email ',

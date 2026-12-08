@@ -49,14 +49,48 @@ describe('changeover', () => {
 });
 
 describe('horizon', () => {
-	it('accepts 1 to 60', () => {
+	it('accepts 1 to 180', () => {
 		expect(parseSettingsCard('horizon', { days: '1' })).toEqual({ ok: true, value: { horizonDays: 1 } });
-		expect(parseSettingsCard('horizon', { days: '21' })).toEqual({ ok: true, value: { horizonDays: 21 } });
 		expect(parseSettingsCard('horizon', { days: '60' })).toEqual({ ok: true, value: { horizonDays: 60 } });
+		expect(parseSettingsCard('horizon', { days: '180' })).toEqual({ ok: true, value: { horizonDays: 180 } });
 	});
 
-	it.each(['0', '61', 'x'])('refuses %s', (days) => {
+	it.each(['0', '181', 'x'])('refuses %s', (days) => {
 		expect(parseSettingsCard('horizon', { days })).toEqual({ ok: false, errors: { days: 'settings_horizon_range' } });
+	});
+});
+
+describe('durations', () => {
+	it('takes the ticked checkboxes, ascending', () => {
+		expect(parseSettingsCard('durations', { d180: 'on', d60: 'on', d120: 'on' })).toEqual({ ok: true, value: { durations: [60, 120, 180] } });
+		expect(parseSettingsCard('durations', { d30: 'on', d240: 'on', d90: '' })).toEqual({ ok: true, value: { durations: [30, 240] } });
+	});
+
+	it('refuses none ticked, on the first box', () => {
+		expect(parseSettingsCard('durations', {})).toEqual({ ok: false, errors: { d30: 'settings_durations_none' } });
+		expect(parseSettingsCard('durations', { d45: 'on' })).toEqual({ ok: false, errors: { d30: 'settings_durations_none' } });
+	});
+});
+
+describe('interval', () => {
+	it.each([['15', 15], ['60', 60], ['240', 240]])('accepts %s', (minutes, slotIntervalMin) => {
+		expect(parseSettingsCard('interval', { minutes })).toEqual({ ok: true, value: { slotIntervalMin } });
+	});
+
+	it.each(['0', '10', '20', '255', 'x'])('refuses %s', (minutes) => {
+		expect(parseSettingsCard('interval', { minutes })).toEqual({ ok: false, errors: { minutes: 'settings_interval_range' } });
+	});
+});
+
+describe('lock and confirmation', () => {
+	it('takes the lock code like the keybox code', () => {
+		expect(parseSettingsCard('lock', { code: ' 2580 ' })).toEqual({ ok: true, value: { code: '2580' } });
+		expect(parseSettingsCard('lock', { code: 'a\nb' })).toEqual({ ok: false, errors: { code: 'settings_keybox_invalid' } });
+	});
+
+	it('takes the confirmation text like the instructions', () => {
+		expect(parseSettingsCard('confirmation', { de: '# Anreise\r\nBus', en: 'Bus' })).toEqual({ ok: true, value: { de: '# Anreise\nBus', en: 'Bus' } });
+		expect(parseSettingsCard('confirmation', { de: '', en: 'Bus' })).toEqual({ ok: false, errors: { de: 'field_required' } });
 	});
 });
 

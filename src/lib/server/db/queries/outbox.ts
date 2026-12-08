@@ -6,7 +6,7 @@ import { missingKeyboxSetting, type KeyboxSettingName, type SendProblemEntry } f
 import type { Instant } from '#lib/time/index.ts';
 import { getDb, type Db } from '../index.ts';
 import { booking, outbox, setting } from '../schema.ts';
-import { getAdminContact, getKeyboxSettings } from './setting.ts';
+import { getAdminContact, getConfirmationInfo, getKeyboxSettings } from './setting.ts';
 
 /** The immutable booking facts and the address a row's email needs, read at send time. */
 export type SendData = {
@@ -14,7 +14,6 @@ export type SendData = {
 	email: string | null;
 	start: Instant;
 	durationMin: number;
-	partySize: number;
 	createdAt: Instant;
 	/** Set once the booking was deleted: the worker then sends nothing. */
 	deletedAt: Instant | null;
@@ -22,6 +21,8 @@ export type SendData = {
 	adminContact: string | null;
 	/** For a keybox row: the instructions in the booking's locale, trimmed, or null when unset. Null for other kinds. */
 	keyboxInstructions: string | null;
+	/** For a confirmation row: the visit information in the booking's locale, trimmed, or null when unset. Null for other kinds. */
+	info: string | null;
 };
 
 /** The send data for outbox row `rowId`, or null for an unknown row. */
@@ -31,7 +32,6 @@ export function getSendData(rowId: number, db: Db = getDb()): SendData | null {
 			email: booking.email,
 			start: booking.startAt,
 			durationMin: booking.durationMin,
-			partySize: booking.partySize,
 			createdAt: booking.createdAt,
 			deletedAt: booking.deletedAt,
 			locale: booking.locale,
@@ -47,7 +47,8 @@ export function getSendData(rowId: number, db: Db = getDb()): SendData | null {
 		...facts,
 		adminContact: getAdminContact(db),
 		// Only a keybox email reads the keybox settings.
-		keyboxInstructions: kind === 'keybox' ? getKeyboxSettings(db).instructions[locale] : null
+		keyboxInstructions: kind === 'keybox' ? getKeyboxSettings(db).instructions[locale] : null,
+		info: kind === 'confirmation' ? getConfirmationInfo(db)[locale] : null
 	};
 }
 

@@ -11,7 +11,7 @@
 // helper upserts that booking's heat-change row in the same transaction.
 import {
 	affectedBooking,
-	DURATIONS,
+	DURATION_OPTIONS,
 	keyboxDueAt,
 	noticeEquals,
 	offeredStartTimes,
@@ -19,7 +19,7 @@ import {
 	serializeNotice,
 	type Notice
 } from '#lib/domain/index.ts';
-import { normaliseMobile, PARTY_SIZES, validateContactField } from '#lib/schemas/index.ts';
+import { normaliseMobile, validateContactField } from '#lib/schemas/index.ts';
 import {
 	addMinutes,
 	isValidInstant,
@@ -38,7 +38,6 @@ import { enqueueHeatChanges } from './heat-change.ts';
 export type CreateBookingInput = {
 	start: Instant;
 	durationMin: number;
-	partySize: number;
 	/** Contact data as the booking schema outputs it: trimmed, mobile in E.164. */
 	name: string;
 	email: string;
@@ -91,8 +90,7 @@ function wellFormed(input: CreateBookingInput): boolean {
 	return (
 		validNotice(input.displayedNotice) &&
 		isValidInstant(input.start) &&
-		(DURATIONS as readonly number[]).includes(input.durationMin) &&
-		(PARTY_SIZES as readonly number[]).includes(input.partySize) &&
+		(DURATION_OPTIONS as readonly number[]).includes(input.durationMin) &&
 		(LOCALES as readonly string[]).includes(input.locale) &&
 		isRandomId(input.submitToken) &&
 		validateContactField('name', input.name) === null &&
@@ -131,7 +129,7 @@ export function createBooking(
 		const offer = offeredStartTimes({ date, bookings, blocks, settings, seasons, now }).find(
 			(o) => o.start === input.start
 		);
-		if (!offer || !(offer.durations as number[]).includes(input.durationMin)) {
+		if (!offer || !offer.durations.includes(input.durationMin)) {
 			return { ok: false, code: 'conflict' };
 		}
 		const seasonId = seasonIdFor(date, db);
@@ -147,7 +145,6 @@ export function createBooking(
 				changeoverMin: settings.changeoverMin,
 				createdAt: now,
 				seasonId,
-				partySize: input.partySize,
 				locale: input.locale,
 				name: input.name,
 				email: input.email,

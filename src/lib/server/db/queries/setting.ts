@@ -16,7 +16,7 @@ export function getAdminContact(db: Db = getDb()): string | null {
 }
 
 /**
- * The keybox code and the instructions per locale, each trimmed, or null when unset or blank.
+ * The keybox code, the lock code and the instructions per locale, each trimmed, or null when unset or blank.
  * For the worker and the admin pages (the old-code tag, Story 3.2): the code never reaches a guest
  * page or a log line.
  */
@@ -24,6 +24,7 @@ export function getKeyboxSettings(db: Db = getDb()): KeyboxSettings {
 	const row = db
 		.select({
 			code: setting.keyboxCode,
+			lockCode: setting.lockCode,
 			de: setting.keyboxInstructionsDe,
 			en: setting.keyboxInstructionsEn
 		})
@@ -32,8 +33,19 @@ export function getKeyboxSettings(db: Db = getDb()): KeyboxSettings {
 		.get();
 	return {
 		code: trimmedOrNull(row?.code),
+		lockCode: trimmedOrNull(row?.lockCode),
 		instructions: { de: trimmedOrNull(row?.de), en: trimmedOrNull(row?.en) }
 	};
+}
+
+/** The visit information of the confirmation email per locale, each trimmed, or null when unset or blank. */
+export function getConfirmationInfo(db: Db = getDb()): { de: string | null; en: string | null } {
+	const row = db
+		.select({ de: setting.confirmationInfoDe, en: setting.confirmationInfoEn })
+		.from(setting)
+		.where(eq(setting.id, 1))
+		.get();
+	return { de: trimmedOrNull(row?.de), en: trimmedOrNull(row?.en) };
 }
 
 /**
@@ -44,6 +56,7 @@ export function getReadinessData(db: Db = getDb()): Omit<ReadinessInput, 'env' |
 	const row = db
 		.select({
 			keyboxCode: setting.keyboxCode,
+			lockCode: setting.lockCode,
 			de: setting.keyboxInstructionsDe,
 			en: setting.keyboxInstructionsEn,
 			adminContact: setting.adminContact,
@@ -63,6 +76,7 @@ export function getReadinessData(db: Db = getDb()): Omit<ReadinessInput, 'env' |
 		.all();
 	return {
 		keyboxCode: row.keyboxCode,
+		lockCode: row.lockCode,
 		instructions: { de: row.de, en: row.en },
 		adminContact: row.adminContact,
 		seasons,

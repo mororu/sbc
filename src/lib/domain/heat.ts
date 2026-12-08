@@ -24,6 +24,10 @@ export type Settings = {
 	openMinute: number;
 	closeMinute: number;
 	horizonDays: number;
+	/** The durations guests may book, in minutes, ascending (a subset of `DURATION_OPTIONS`). */
+	durations: number[];
+	/** Start times lie on a grid: the opening time and every this many minutes after it. */
+	slotIntervalMin: number;
 	/** The pre-heat window for cold starts, in minutes (AD-24). */
 	preheatMinMin: number;
 	preheatMaxMin: number;

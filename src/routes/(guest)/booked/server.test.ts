@@ -17,7 +17,7 @@ const DELETED = { publicId: 'PUBLICGONE000000000000', token: 'TOKENGONE000000000
 beforeAll(() => {
 	applyMigrations();
 	const insert = getDb().$client.prepare(
-		"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, deleted_at, party_size, locale, public_id, submit_token) values ('2027-01-12T13:00:00Z', 90, 15, '2027-01-12T08:00:00Z', 1, ?, 3, 'de', ?, ?)"
+		"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, deleted_at, locale, public_id, submit_token) values ('2027-01-12T13:00:00Z', 90, 15, '2027-01-12T08:00:00Z', 1, ?, 'de', ?, ?)"
 	);
 	insert.run(null, LIVE.publicId, LIVE.token);
 	insert.run('2027-01-12T09:00:00Z', DELETED.publicId, DELETED.token);

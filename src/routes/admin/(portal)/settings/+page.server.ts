@@ -78,11 +78,15 @@ async function write<T>(card: SettingsCard, run: () => T | Promise<T>): Promise<
 const INVALID_FIELD: Record<Exclude<SettingsCard, 'password'>, [string, SettingsErrors[string]]> = {
 	season: ['end', 'settings_season_order'],
 	keybox: ['code', 'settings_keybox_invalid'],
+	lock: ['code', 'settings_keybox_invalid'],
 	hours: ['close', 'settings_hours_order'],
+	durations: ['d30', 'settings_durations_none'],
+	interval: ['minutes', 'settings_interval_range'],
 	changeover: ['minutes', 'settings_changeover_range'],
 	horizon: ['days', 'settings_horizon_range'],
 	preheat: ['min', 'settings_preheat_range'],
 	instructions: ['de', 'field_required'],
+	confirmation: ['de', 'field_required'],
 	contact: ['email', 'settings_contact_invalid']
 };
 
@@ -136,10 +140,14 @@ const dialogFor = (minMin: number, maxMin: number) => preheatDialog(getPreheatIm
 export const actions: Actions = {
 	season: plainCard('season', (v) => ({ card: 'season', ...v })),
 	keybox: plainCard('keybox', (v) => ({ card: 'keybox', ...v })),
+	lock: plainCard('lock', (v) => ({ card: 'lock', ...v })),
 	hours: plainCard('hours', (v) => ({ card: 'hours', ...v })),
+	durations: plainCard('durations', (v) => ({ card: 'durations', ...v })),
+	interval: plainCard('interval', (v) => ({ card: 'interval', ...v })),
 	changeover: plainCard('changeover', (v) => ({ card: 'changeover', ...v })),
 	horizon: plainCard('horizon', (v) => ({ card: 'horizon', ...v })),
 	instructions: plainCard('instructions', (v) => ({ card: 'instructions', ...v })),
+	confirmation: plainCard('confirmation', (v) => ({ card: 'confirmation', ...v })),
 	contact: plainCard('contact', (v) => ({ card: 'contact', ...v })),
 
 	preheatCheck: async ({ request }) => {

@@ -2,7 +2,6 @@
 // `/book/{date}/{hhmm}`. Like the day view, every string is formatted here on the server, so client
 // code never needs src/lib/time. The model holds no row ids and no guest data.
 import {
-	DURATIONS,
 	isBookableDay,
 	offeredStartTimes,
 	serializeNotice,
@@ -15,7 +14,6 @@ import {
 } from '#lib/domain/index.ts';
 import type { ResolvedPathname } from '$app/types';
 import { m } from '#lib/paraglide/messages.js';
-import { PARTY_SIZES } from '#lib/schemas/index.ts';
 import { getDayData, getSettings } from '#lib/server/db/queries/index.ts';
 import {
 	addMinutes,
@@ -67,8 +65,6 @@ export type BookView = {
 	/** Why some durations are not possible, or null when all are. */
 	unavailable: string | null;
 	duration: Duration;
-	partySizes: readonly number[];
-	partySize: number;
 	/** Fresh for every form: a resubmit with it never books twice. */
 	submitToken: string;
 	/** The displayed notice as canonical JSON (AD-24), posted back so the command can tell a change. */
@@ -94,15 +90,15 @@ export function invalidUrlTarget(date: string): string {
 }
 
 /** "120–180", or "180" when only the longest is out. */
-function range(from: Duration): string {
-	const last = DURATIONS[DURATIONS.length - 1];
+function range(from: Duration, durations: readonly Duration[]): string {
+	const last = durations[durations.length - 1];
 	return from === last ? String(last) : `${from}–${last}`;
 }
 
 /**
- * The note for the durations that are not possible. They always form a suffix, except on a start
- * time only of the third kind, which offers just the durations that end one changeover before the
- * next booking. A block is never named as such: it reads "ab 20:00 belegt".
+ * The note for the configured durations that are not possible. They always form a suffix: whatever
+ * rules out one duration rules out every longer one. A block is never named as such: it reads "ab
+ * 20:00 belegt".
  */
 export function unavailableNote(
 	offer: OfferedStartTime,
@@ -111,22 +107,11 @@ export function unavailableNote(
 	settings: Settings,
 	locale: Locale
 ): string | null {
-	if (offer.durations.length === DURATIONS.length) return null;
+	const all = settings.durations;
 	const start = offer.start;
-	const nextBooking = bookings
-		.filter((b) => !b.deletedAt && compareInstants(b.start, start) >= 0)
-		.sort((a, b) => compareInstants(a.start, b.start))[0];
-
-	const onlyKind3 = !offer.kinds.includes(1) && !offer.kinds.includes(2);
-	if (onlyKind3 && nextBooking) {
-		return m.duration_only_possible(
-			{ durations: offer.durations.join(', '), time: formatTime(nextBooking.start) },
-			{ locale }
-		);
-	}
-
-	const from = DURATIONS.find((d) => !offer.durations.includes(d));
+	const from = all.find((d) => !offer.durations.includes(d));
 	if (from === undefined) return null;
+	const span = range(from, all);
 	// The constraint that first rules out `from`: the latest end it allows, then its message.
 	const candidates: { limit: Instant; text: string }[] = [];
 	const end = addMinutes(start, from);
@@ -135,7 +120,7 @@ export function unavailableNote(
 		if (compareInstants(addMinutes(end, settings.changeoverMin), b.start) > 0) {
 			candidates.push({
 				limit: addMinutes(b.start, -settings.changeoverMin),
-				text: m.duration_unavailable_booking({ range: range(from), time: formatTime(b.start) }, { locale })
+				text: m.duration_unavailable_booking({ range: span, time: formatTime(b.start) }, { locale })
 			});
 		}
 	}
@@ -144,7 +129,7 @@ export function unavailableNote(
 		if (compareInstants(end, block.start) > 0) {
 			candidates.push({
 				limit: block.start,
-				text: m.duration_unavailable_block({ range: range(from), time: formatTime(block.start) }, { locale })
+				text: m.duration_unavailable_block({ range: span, time: formatTime(block.start) }, { locale })
 			});
 		}
 	}
@@ -152,26 +137,20 @@ export function unavailableNote(
 	if (compareInstants(end, close) > 0) {
 		candidates.push({
 			limit: close,
-			text: m.duration_unavailable_hours({ range: range(from), time: formatTime(close) }, { locale })
+			text: m.duration_unavailable_hours({ range: span, time: formatTime(close) }, { locale })
 		});
 	}
 	// Earliest limit wins; on a tie the order above (booking, block, hours) is kept.
 	// Should no reason be found, the guest still learns which durations are out.
 	candidates.sort((a, b) => compareInstants(a.limit, b.limit));
-	return candidates[0]?.text ?? m.duration_unavailable({ range: range(from) }, { locale });
+	return candidates[0]?.text ?? m.duration_unavailable({ range: span }, { locale });
 }
 
 /** 60 when offered, else the shortest offered, unless `?d=` names an offered one. */
 function preselectDuration(offered: Duration[], requested: string | null): Duration {
 	const wanted = Number(requested);
-	if ((offered as number[]).includes(wanted)) return wanted as Duration;
+	if (offered.includes(wanted)) return wanted;
 	return offered.includes(60) ? 60 : offered[0];
-}
-
-/** 2, unless `?p=` names a party size 1–6. */
-function preselectPartySize(requested: string | null): number {
-	const wanted = Number(requested);
-	return requested && (PARTY_SIZES as readonly number[]).includes(wanted) ? wanted : 2;
 }
 
 /** Pure: the form for one offered start time. */
@@ -184,9 +163,8 @@ export function buildBookView(input: {
 	bookings: Booking[];
 	blocks: Block[];
 	submitToken: string;
-	/** `?d=` and `?p=`: the choices kept across a language switch. */
+	/** `?d=`: the duration kept across a language switch. */
 	d?: string | null;
-	p?: string | null;
 }): BookView {
 	const { date, offer, now, locale, settings, bookings, blocks } = input;
 	const time = formatTime(offer.start);
@@ -203,7 +181,7 @@ export function buildBookView(input: {
 		heat: offer.heat,
 		label: offer.heat === 'hot' ? m.heat_hot_label({}, { locale }) : m.heat_cold_label({}, { locale }),
 		notice: offerNoticeText(offer, now, locale),
-		durations: DURATIONS.map((value) => {
+		durations: settings.durations.map((value) => {
 			const end = formatTime(addMinutes(offer.start, value));
 			return {
 				value,
@@ -214,8 +192,6 @@ export function buildBookView(input: {
 		}),
 		unavailable: unavailableNote(offer, bookings, blocks, settings, locale),
 		duration: preselectDuration(offer.durations, input.d ?? null),
-		partySizes: PARTY_SIZES,
-		partySize: preselectPartySize(input.p ?? null),
 		submitToken: input.submitToken,
 		noticeToken: serializeNotice(offer.notice)
 	};
@@ -233,7 +209,6 @@ export function loadBookView(
 		now?: Instant;
 		db?: Parameters<typeof getSettings>[0];
 		d?: string | null;
-		p?: string | null;
 	} = {}
 ): BookPage {
 	const now = options.now ?? clockNow();
@@ -255,7 +230,6 @@ export function loadBookView(
 		locale,
 		...day,
 		submitToken: randomId(),
-		d: options.d,
-		p: options.p
+		d: options.d
 	});
 }

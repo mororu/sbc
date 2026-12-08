@@ -13,10 +13,10 @@ import {
 import { offeredStartTimes, type Block, type Booking, type Settings } from './start-times.ts';
 // The shared test fixtures, not app code.
 // eslint-disable-next-line no-restricted-imports
-import { SEED_SEASONS, SEED_SETTINGS } from '#lib/server/test/settings.ts';
+import { SEED_SEASONS, SCENARIO_SETTINGS } from '#lib/server/test/settings.ts';
 
 const DAY = '2027-01-12';
-const settings: Settings = SEED_SETTINGS;
+const settings: Settings = SCENARIO_SETTINGS;
 const preheat = { minMin: 30, maxMin: 40 };
 
 const minutes = (hhmm: string) => {

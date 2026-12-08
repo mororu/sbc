@@ -2,8 +2,9 @@
 //   npm run db:fixtures              → the first day of the first season
 //   npm run db:fixtures -- 2027-01-12
 // "Now" is DEV_NOW when it is set (as in the app), so the bookings are made before it and before
-// their starts. The time after the 17:00 pair stays free, so with the seeded hours the day offers a hot
-// start time, if the day is bookable and not over at that now; a note says when it offers none.
+// their starts. The time after the 17:00 pair stays free, so with the seeded hours, changeover and
+// hourly start times the day offers a hot start time (20:00), if the day is bookable and not over at
+// that now; a note says when it offers none.
 // Operating hours too short for the planned bookings stop the script before it writes anything.
 // Writes directly to the dev database (not through commands): it is a test-data tool, never app code.
 // Wall-clock to instant conversion goes through src/lib/time like everywhere else, and each booking's
@@ -56,13 +57,14 @@ const season = db
 if (!season) fail(`${date} is not in any season, so the calendar would never show it.`);
 
 const setting = db
-	.prepare('select changeover_min, preheat_min_min, preheat_max_min, open_minute, close_minute from setting where id = 1')
+	.prepare('select changeover_min, preheat_min_min, preheat_max_min, open_minute, close_minute, slot_interval_min from setting where id = 1')
 	.get() as {
 	changeover_min: number;
 	preheat_min_min: number;
 	preheat_max_min: number;
 	open_minute: number;
 	close_minute: number;
+	slot_interval_min: number;
 };
 
 const dayStart = toInstant(date, 0);
@@ -83,20 +85,26 @@ const changeover = setting.changeover_min;
 
 const insertBookingRow = db.prepare(
 	`insert into booking (start_at, duration_min, changeover_min, created_at, season_id,
-	   party_size, locale, name, email, mobile, public_id, submit_token, notice_at_booking, last_told_notice)
-	 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	   locale, name, email, mobile, public_id, submit_token, notice_at_booking, last_told_notice)
+	 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 );
 const insertBlock = db.prepare('insert into block (start_at, end_at, reason) values (?, ?, ?)');
 /** Public id and submit token as the app makes them: 128 random bits, base64url. */
 const randomId = () => randomBytes(16).toString('base64url');
 
 // A cleaning block at midday, a lone cold start at 14:00 and a hot pair (17:00, then one changeover
-// after 18:00). After the pair the evening is free, so one more hot start time is offered.
+// after 18:00). The second one runs just long enough that the start one changeover after it lies on
+// the start-time grid (seeded: 90 minutes, 19:45 + 15 = 20:00), so the free evening offers a hot
+// start time. (Written directly: the app itself offers 18:15 only on a 15-minute grid.)
+function pairDuration(): number {
+	const onGrid = (d: number) => (18 * 60 + 2 * changeover + d - setting.open_minute) % setting.slot_interval_min === 0;
+	return [60, 90, 120].find(onGrid) ?? 60;
+}
 const blocks: Block[] = [{ start: at('12:00'), end: at('13:00') }];
 const planned = [
 	{ start: at('14:00'), durationMin: 90 },
 	{ start: at('17:00'), durationMin: 60 },
-	{ start: toInstant(date, 18 * 60 + changeover), durationMin: 60 }
+	{ start: toInstant(date, 18 * 60 + changeover), durationMin: pairDuration() }
 ];
 // Booked one minute apart, in list order, so their order is real: the last one a minute before now,
 // or before the first start when that is earlier.
@@ -131,7 +139,6 @@ db.transaction(() => {
 			booking.changeoverMin,
 			booking.createdAt,
 			season.id,
-			2,
 			'de',
 			`Testgast ${guest}`,
 			`testgast${guest}@example.ch`,

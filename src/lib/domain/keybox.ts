@@ -40,13 +40,14 @@ export function keyboxOverdueAt(start: Instant, createdAt: Instant): Instant {
 	return later(due, earlier(addMinutes(due, KEYBOX_OVERDUE_MIN), addMinutes(start, -KEYBOX_OVERDUE_BEFORE_START_MIN)));
 }
 
-/** The keybox settings: the code and the instructions per locale. Blank counts as unset. */
+/** The keybox settings: the keybox code, the combination lock code and the instructions per locale. Blank counts as unset. */
 export type KeyboxSettings = {
 	code: string | null;
+	lockCode: string | null;
 	instructions: Record<Locale, string | null>;
 };
 
-export type KeyboxSettingName = 'keybox_code' | 'keybox_instructions_de' | 'keybox_instructions_en';
+export type KeyboxSettingName = 'keybox_code' | 'lock_code' | 'keybox_instructions_de' | 'keybox_instructions_en';
 
 /** The instructions setting per locale: a new locale fails to compile until it has its own column. */
 const INSTRUCTIONS_SETTING: Record<Locale, KeyboxSettingName> = {
@@ -58,10 +59,12 @@ const blank = (value: string | null) => value === null || value.trim() === '';
 
 /**
  * The first setting a keybox email in `locale` cannot go out without, or null when it can: the
- * code, then the instructions in the booking's language. A row missing one is held, not claimed.
+ * keybox code, the lock code, then the instructions in the booking's language. A row missing one is
+ * held, not claimed.
  */
 export function missingKeyboxSetting(settings: KeyboxSettings, locale: Locale): KeyboxSettingName | null {
 	if (blank(settings.code)) return 'keybox_code';
+	if (blank(settings.lockCode)) return 'lock_code';
 	if (blank(settings.instructions[locale])) return INSTRUCTIONS_SETTING[locale];
 	return null;
 }

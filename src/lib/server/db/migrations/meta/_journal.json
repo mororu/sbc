@@ -85,6 +85,13 @@
       "when": 1796493500174,
       "tag": "0011_readiness",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796736870148,
+      "tag": "0012_operator_adjustments",
+      "breakpoints": true
     }
   ]
 }

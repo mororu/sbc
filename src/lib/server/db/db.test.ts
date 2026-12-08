@@ -60,7 +60,7 @@ describe('applyMigrations', () => {
 				changeover_min: 15,
 				preheat_min_min: 30,
 				preheat_max_min: 40,
-				horizon_days: 14,
+				horizon_days: 180,
 				open_minute: 600,
 				close_minute: 1320,
 				admin_contact: 'platzhalter@sauna-luegisee.ch',
@@ -68,7 +68,12 @@ describe('applyMigrations', () => {
 				keybox_instructions_de: null,
 				keybox_instructions_en: null,
 				admin_password_hash: null,
-				hours_confirmed_at: null
+				hours_confirmed_at: null,
+				durations: '60,120,180',
+				slot_interval_min: 60,
+				lock_code: null,
+				confirmation_info_de: expect.stringMatching(/^# Standort und Anreise\n/),
+				confirmation_info_en: expect.stringMatching(/^# Location and getting there\n/)
 			}
 		]);
 		expect(sqlite.prepare('select * from season').all()).toEqual([
@@ -83,10 +88,14 @@ describe('applyMigrations', () => {
 		const insertBooking = (duration: number, seasonId: number) =>
 			sqlite
 				.prepare(
-					"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, public_id, submit_token) values ('2027-01-12T16:00:00Z', ?, 15, '2027-01-05T08:00:00Z', ?, 2, 'de', lower(hex(randomblob(16))), lower(hex(randomblob(16))))"
+					"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, locale, public_id, submit_token) values ('2027-01-12T16:00:00Z', ?, 15, '2027-01-05T08:00:00Z', ?, 'de', lower(hex(randomblob(16))), lower(hex(randomblob(16))))"
 				)
 				.run(duration, seasonId);
-		expect(() => insertBooking(75, 1)).toThrow(/CHECK/);
+		expect(() => insertBooking(75, 1)).toThrow(/booking_duration/);
+		expect(() => insertBooking(270, 1)).toThrow(/booking_duration/);
+		expect(() => insertBooking(0, 1)).toThrow(/booking_duration/);
+		expect(insertBooking(30, 1).changes).toBe(1);
+		expect(insertBooking(240, 1).changes).toBe(1);
 		expect(() => insertBooking(60, 99)).toThrow(/FOREIGN KEY/);
 		const insertBlock = (start: string, end: string, reason: string) =>
 			sqlite.prepare('insert into block (start_at, end_at, reason) values (?, ?, ?)').run(start, end, reason);
@@ -96,12 +105,12 @@ describe('applyMigrations', () => {
 		expect(insertBlock('2027-01-12T10:00:00Z', '2027-01-12T11:00:00Z', 'private_use').changes).toBe(1);
 		expect(() =>
 			sqlite
-				.prepare("insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, public_id, submit_token) values ('2027-01-12T16:00:00Z', 60, 75, '2027-01-05T08:00:00Z', 1, 2, 'de', lower(hex(randomblob(16))), lower(hex(randomblob(16))))")
+				.prepare("insert into booking (start_at, duration_min, changeover_min, created_at, season_id, locale, public_id, submit_token) values ('2027-01-12T16:00:00Z', 60, 75, '2027-01-05T08:00:00Z', 1, 'de', lower(hex(randomblob(16))), lower(hex(randomblob(16))))")
 				.run()
 		).toThrow(/booking_changeover/);
 		expect(() =>
 			sqlite
-				.prepare("insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, public_id, submit_token) values ('2027-01-12T17:00:00+01:00', 60, 15, '2027-01-05T08:00:00Z', 1, 2, 'de', lower(hex(randomblob(16))), lower(hex(randomblob(16))))")
+				.prepare("insert into booking (start_at, duration_min, changeover_min, created_at, season_id, locale, public_id, submit_token) values ('2027-01-12T17:00:00+01:00', 60, 15, '2027-01-05T08:00:00Z', 1, 'de', lower(hex(randomblob(16))), lower(hex(randomblob(16))))")
 				.run()
 		).toThrow(/booking_instants/);
 		expect(() => sqlite.prepare("insert into season (start_date, end_date) values ('2027-05-01', '2027-04-01')").run()).toThrow(/season_dates/);
@@ -110,30 +119,33 @@ describe('applyMigrations', () => {
 		expect(updateSetting('changeover_min = 61')).toThrow(/setting_changeover/);
 		expect(updateSetting('preheat_min_min = 45, preheat_max_min = 40')).toThrow(/setting_preheat/);
 		expect(updateSetting('horizon_days = 0')).toThrow(/setting_horizon/);
+		expect(updateSetting('horizon_days = 181')).toThrow(/setting_horizon/);
+		expect(updateSetting('horizon_days = 180')().changes).toBe(1);
+		expect(updateSetting('slot_interval_min = 20')).toThrow(/setting_slot_interval/);
+		expect(updateSetting('slot_interval_min = 255')).toThrow(/setting_slot_interval/);
+		expect(updateSetting('slot_interval_min = 0')).toThrow(/setting_slot_interval/);
 		expect(updateSetting('open_minute = 1320, close_minute = 600')).toThrow(/setting_hours/);
 		expect(() => sqlite.prepare('insert into setting (id, changeover_min, preheat_min_min, preheat_max_min, horizon_days, open_minute, close_minute) values (2, 15, 30, 40, 14, 600, 1320)').run()).toThrow(/CHECK/);
 		sqlite.close();
 	});
 
-	it('checks party size and locale, and keeps public ids and submit tokens unique (Story 1.7)', () => {
+	it('checks the locale, and keeps public ids and submit tokens unique (Story 1.7)', () => {
 		const sqlite = openDatabase(':memory:');
 		applyMigrations(createDb(sqlite), MIGRATIONS_FOLDER);
-		const insert = (partySize: number, locale: string, publicId: string, token: string) => () =>
+		const insert = (locale: string, publicId: string, token: string) => () =>
 			sqlite
 				.prepare(
-					"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, name, email, mobile, public_id, submit_token) values ('2027-01-12T16:00:00Z', 60, 15, '2027-01-05T08:00:00Z', 1, ?, ?, null, null, null, ?, ?)"
+					"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, locale, name, email, mobile, public_id, submit_token) values ('2027-01-12T16:00:00Z', 60, 15, '2027-01-05T08:00:00Z', 1, ?, null, null, null, ?, ?)"
 				)
-				.run(partySize, locale, publicId, token);
-		expect(insert(0, 'de', 'p0', 't0')).toThrow(/booking_party_size/);
-		expect(insert(7, 'de', 'p7', 't7')).toThrow(/booking_party_size/);
-		expect(insert(2, 'fr', 'pf', 'tf')).toThrow(/booking_locale/);
-		expect(insert(6, 'en', 'p1', 't1')()).toMatchObject({ changes: 1 });
-		expect(insert(1, 'de', 'p1', 't2')).toThrow(/UNIQUE.*public_id/);
-		expect(insert(1, 'de', 'p2', 't1')).toThrow(/UNIQUE.*submit_token/);
+				.run(locale, publicId, token);
+		expect(insert('fr', 'pf', 'tf')).toThrow(/booking_locale/);
+		expect(insert('en', 'p1', 't1')()).toMatchObject({ changes: 1 });
+		expect(insert('de', 'p1', 't2')).toThrow(/UNIQUE.*public_id/);
+		expect(insert('de', 'p2', 't1')).toThrow(/UNIQUE.*submit_token/);
 		expect(() =>
 			sqlite
 				.prepare(
-					"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale) values ('2027-01-12T16:00:00Z', 60, 15, '2027-01-05T08:00:00Z', 1, 2, 'de')"
+					"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, locale) values ('2027-01-12T16:00:00Z', 60, 15, '2027-01-05T08:00:00Z', 1, 'de')"
 				)
 				.run()
 		).toThrow(/NOT NULL.*public_id/);
@@ -162,7 +174,9 @@ describe('applyMigrations', () => {
 		writeFileSync(journalPath, full);
 		applyMigrations(db, folder);
 		const row = sqlite.prepare('select * from booking').get() as Record<string, unknown>;
-		expect(row).toMatchObject({ start_at: '2027-01-12T16:00:00Z', party_size: 1, locale: 'de', name: null, email: null, mobile: null });
+		// Migration 0002 gave it party size 1; migration 0012 dropped the column again.
+		expect(row).toMatchObject({ start_at: '2027-01-12T16:00:00Z', locale: 'de', name: null, email: null, mobile: null });
+		expect(row).not.toHaveProperty('party_size');
 		expect(row.public_id).toMatch(/^[0-9a-f]{32}$/);
 		expect(row.submit_token).toMatch(/^[0-9a-f]{32}$/);
 		expect(row.public_id).not.toBe(row.submit_token);
@@ -209,7 +223,7 @@ describe('applyMigrations', () => {
 		const insert = (notice: string | null, id: string) =>
 			sqlite
 				.prepare(
-					"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, public_id, submit_token, notice_at_booking, last_told_notice) values ('2027-01-12T16:00:00Z', 60, 15, '2027-01-05T08:00:00Z', 1, 2, 'de', ?, ?, ?, ?)"
+					"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, locale, public_id, submit_token, notice_at_booking, last_told_notice) values ('2027-01-12T16:00:00Z', 60, 15, '2027-01-05T08:00:00Z', 1, 'de', ?, ?, ?, ?)"
 				)
 				.run(id, id, notice, notice);
 		const hot = '{"heat":"hot","earliest":null,"latest":null}';
@@ -313,6 +327,68 @@ describe('applyMigrations', () => {
 		expect(insert('mail', null)).toThrow(/CHECK constraint failed: job_health_job/);
 		expect(insert('purge', '2027-01-10 09:05')).toThrow(/CHECK constraint failed: job_health_failing_since/);
 		expect(() => sqlite.prepare("insert into job_health (job) values ('analytics')").run()).toThrow(/UNIQUE|PRIMARY KEY/);
+		sqlite.close();
+	});
+
+	it('keeps bookings, their outbox rows, analytics and settings through migration 0012 (operator adjustments)', () => {
+		const folder = join(dir, 'migrations');
+		cpSync(MIGRATIONS_FOLDER, folder, { recursive: true });
+		const journalPath = join(folder, 'meta', '_journal.json');
+		const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as { entries: { tag: string }[] };
+		const full = JSON.stringify(journal);
+		writeFileSync(journalPath, JSON.stringify({ ...journal, entries: journal.entries.filter((e) => e.tag < '0012') }));
+		const sqlite = openDatabase(join(dir, 'adjust.sqlite'));
+		const db = createDb(sqlite);
+		applyMigrations(db, folder);
+		const hot = '{"heat":"hot","earliest":null,"latest":null}';
+		sqlite
+			.prepare(
+				"update setting set horizon_days = 60, keybox_code = '4711', admin_contact = 'team@example.ch', hours_confirmed_at = '2026-12-01T10:00:00Z' where id = 1"
+			)
+			.run();
+		sqlite
+			.prepare(
+				"insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale, name, email, mobile, public_id, submit_token, notice_at_booking, last_told_notice) values ('2027-01-12T16:00:00Z', 90, 15, '2027-01-05T08:00:00Z', 1, 4, 'en', 'Lena', 'lena@example.ch', '+41791234567', 'p1', 't1', ?, ?)"
+			)
+			.run(hot, hot);
+		sqlite.prepare("insert into outbox (booking_id, kind, state, due_at, snapshot_keybox_code) values (1, 'keybox', 'accepted', '2027-01-11T16:00:00Z', '4711')").run();
+		sqlite
+			.prepare(
+				"insert into analytics_booking (booking_id, season_id, date, hhmm, weekday, iso_week, duration_min, party_size, heat, changeover_min, start_kind, guest_key) values (1, 1, '2027-01-12', '17:00', 2, 2, 90, 4, 'hot', 15, 1, null)"
+			)
+			.run();
+		writeFileSync(journalPath, full);
+		applyMigrations(db, folder);
+		// Foreign keys are back on, and nothing points into the void.
+		expect(sqlite.pragma('foreign_keys', { simple: true })).toBe(1);
+		expect(sqlite.pragma('foreign_key_check')).toEqual([]);
+		expect(sqlite.prepare('select id, duration_min, locale, email, public_id, notice_at_booking from booking').all()).toEqual([
+			{ id: 1, duration_min: 90, locale: 'en', email: 'lena@example.ch', public_id: 'p1', notice_at_booking: hot }
+		]);
+		expect(sqlite.prepare('select booking_id, kind, state, snapshot_keybox_code, snapshot_lock_code from outbox').all()).toEqual([
+			{ booking_id: 1, kind: 'keybox', state: 'accepted', snapshot_keybox_code: '4711', snapshot_lock_code: null }
+		]);
+		expect(sqlite.prepare('select booking_id, duration_min, heat from analytics_booking').all()).toEqual([{ booking_id: 1, duration_min: 90, heat: 'hot' }]);
+		const columns = (table: string) => (sqlite.prepare(`pragma table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+		expect(columns('booking')).not.toContain('party_size');
+		expect(columns('analytics_booking')).not.toContain('party_size');
+		expect(
+			sqlite.prepare('select horizon_days, keybox_code, admin_contact, hours_confirmed_at, durations, slot_interval_min, lock_code from setting').all()
+		).toEqual([
+			{
+				horizon_days: 180,
+				keybox_code: '4711',
+				admin_contact: 'team@example.ch',
+				hours_confirmed_at: '2026-12-01T10:00:00Z',
+				durations: '60,120,180',
+				slot_interval_min: 60,
+				lock_code: null
+			}
+		]);
+		// The rebuilt booking table keeps its indexes and the immutable notice at booking.
+		expect(() => sqlite.prepare("insert into booking (start_at, duration_min, changeover_min, created_at, season_id, locale, public_id, submit_token) values ('2027-01-13T16:00:00Z', 60, 15, '2027-01-05T08:00:00Z', 1, 'de', 'p1', 't2')").run()).toThrow(/UNIQUE.*public_id/);
+		expect(() => sqlite.prepare("update booking set notice_at_booking = null where id = 1").run()).toThrow(/notice_at_booking is immutable/);
+		expect(() => sqlite.prepare("insert into outbox (booking_id, kind, state, due_at) values (99, 'confirmation', 'pending', '2027-01-11T16:00:00Z')").run()).toThrow(/FOREIGN KEY/);
 		sqlite.close();
 	});
 

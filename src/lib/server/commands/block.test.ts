@@ -11,6 +11,7 @@ import { createBlock } from './create-block.ts';
 import { deleteBlock } from './delete-block.ts';
 import { deleteBooking } from './delete-booking.ts';
 import { fileDb, removeFileDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { useScenarioSettings } from '#lib/server/test/settings.ts';
 import { insertBlockRow, insertBookingRow } from '#lib/server/test/rows.ts';
 
 const DAY = '2027-01-11';
@@ -29,6 +30,7 @@ let db: Db;
 
 beforeEach(() => {
 	({ dir, sqlite, db } = fileDb('sauna-block-'));
+	useScenarioSettings(sqlite);
 });
 
 afterEach(() => {

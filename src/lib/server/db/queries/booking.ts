@@ -11,7 +11,6 @@ import { getAdminContact } from './setting.ts';
 export type Confirmation = {
 	start: Instant;
 	durationMin: number;
-	partySize: number;
 	/** When the booking was made: the badge shows the notice as it stood then. */
 	createdAt: Instant;
 	/** The notice at booking as stored (canonical JSON), or null for a row made before Story 1.8. */
@@ -26,7 +25,6 @@ export function getConfirmation(publicId: string, db: Db = getDb()): Confirmatio
 		.select({
 			start: booking.startAt,
 			durationMin: booking.durationMin,
-			partySize: booking.partySize,
 			createdAt: booking.createdAt,
 			noticeAtBooking: booking.noticeAtBooking,
 			deletedAt: booking.deletedAt
@@ -38,7 +36,6 @@ export function getConfirmation(publicId: string, db: Db = getDb()): Confirmatio
 	return {
 		start: row.start,
 		durationMin: row.durationMin,
-		partySize: row.partySize,
 		createdAt: row.createdAt,
 		noticeAtBooking: row.noticeAtBooking,
 		// Read like the footer: trimmed, the one settings row, blank as none.

@@ -62,10 +62,6 @@
 					>{view.details.when.after}
 				</dd>
 			</div>
-			<div>
-				<dt>{view.details.people.term}</dt>
-				<dd>{view.details.people.value}</dd>
-			</div>
 			{#if view.details.cancel}
 				{@const cancel = view.details.cancel}
 				<!-- eslint-disable svelte/no-navigation-without-resolve -- a mailto: link, not a page of the app -->

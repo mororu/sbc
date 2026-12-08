@@ -48,7 +48,7 @@ const exec = (sql: string) => {
 
 /** Every setting filled and confirmed; the content pages are the only thing left. */
 const fillSettings = () =>
-	exec(`update setting set keybox_code = '4711', keybox_instructions_de = 'Box beim Wagen.', keybox_instructions_en = 'Box by the wagon.',
+	exec(`update setting set keybox_code = '4711', lock_code = '2580', keybox_instructions_de = 'Box beim Wagen.', keybox_instructions_en = 'Box by the wagon.',
 		admin_contact = 'team@luegiseesauna.ch', hours_confirmed_at = '2026-12-20T10:00:00Z', admin_password_hash = '$argon2id$v=19$m=65536,t=3,p=4$x$y';
 		update season set confirmed_at = '2026-12-20T10:00:00Z'`);
 
@@ -59,6 +59,7 @@ describe('npm run readiness', { timeout: 20_000 }, () => {
 		const lines = result.stdout.trimEnd().split('\n');
 		expect(lines.map((line) => line.split(/[:(]/)[0].trim())).toEqual([
 			'Keybox code not set',
+			'Combination lock code not set',
 			'Instructions',
 			'Instructions',
 			'Contact address is still the placeholder',
@@ -67,7 +68,7 @@ describe('npm run readiness', { timeout: 20_000 }, () => {
 			'No admin password set'
 		]);
 		expect(lines[0]).toBe('Keybox code not set: /admin/settings#settings-keybox-title');
-		expect(lines[6]).toBe('No admin password set: npm run set-admin-password');
+		expect(lines[7]).toBe('No admin password set: npm run set-admin-password');
 	});
 
 	it('Instructions with `[Code]`: one EN placeholder line, without the text', () => {

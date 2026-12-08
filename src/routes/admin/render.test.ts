@@ -185,7 +185,6 @@ const booking = (over: Partial<AdminBooking> = {}): AdminBooking => ({
 	id: 7,
 	start: '2027-01-12T16:15:00Z',
 	durationMin: 60,
-	partySize: 2,
 	locale: 'de',
 	name: 'Tom Brunner',
 	email: 'tom@example.ch',
@@ -509,9 +508,9 @@ describe('admin day view', () => {
 		expect(body).toMatch(/id="bookings"[^>]*aria-busy="false"/);
 		const row = body.match(/<a class="admin-row[^"]*" href="\/admin\/booking\/7">(.*?)<\/a>/s)?.[1] ?? '';
 		const text = row.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-		expect(text).toBe('17:15–18:15 Kaltstart Tom Brunner · 2 Personen Hinweis geändert Code 4711');
+		expect(text).toBe('17:15–18:15 Kaltstart Tom Brunner Hinweis geändert Code 4711');
 		const headers = [...body.matchAll(/<th scope="col"[^>]*>(.*?)<\/th>/g)].map((h) => h[1]);
-		expect(headers).toEqual(['Zeit', 'Name', 'Personen', 'E-Mail', 'Handy', 'Hinweis jetzt', 'Zuletzt gesagt', 'Code verschickt']);
+		expect(headers).toEqual(['Zeit', 'Name', 'E-Mail', 'Handy', 'Hinweis jetzt', 'Zuletzt gesagt', 'Code verschickt']);
 		expect(body).toContain('tom@example.ch');
 		expect(body).toMatch(/<td class="contact num[^"]*">\+41/);
 	});
@@ -519,7 +518,7 @@ describe('admin day view', () => {
 	it('shows "gelöscht" in the row, the table cells and the detail for a purged booking, without links (Story 4.2)', () => {
 		const purged = booking({ name: null, email: null, mobile: null });
 		const { body } = page([purged]);
-		expect(body).toContain('gelöscht · 2 Personen');
+		expect(body).toMatch(/<span class="who[^"]*"><span>gelöscht<\/span>/);
 		const cells = [...body.matchAll(/<td[^>]*>(.*?)<\/td>/gs)].map((c) => c[1].trim());
 		expect(cells.filter((c) => c === 'gelöscht')).toHaveLength(3);
 		const detail = render(BookingPage, { props: { data: { view: buildAdminBookingView(purged, context) } } as never }).body;
@@ -598,14 +597,13 @@ describe('admin day view', () => {
 			expect([...body.matchAll(/<th scope="col"[^>]*>(.*?)<\/th>/g)].map((h) => h[1])).toEqual([
 				'Time',
 				'Name',
-				'People',
 				'Email',
 				'Mobile',
 				'Notice now',
 				'Last told',
 				'Code sent'
 			]);
-			expect(body).toContain('Tom Brunner · 2 people');
+			expect(body).toContain('<span>Tom Brunner</span>');
 		} finally {
 			state.locale = 'de';
 		}
@@ -619,7 +617,7 @@ describe('booking detail', () => {
 			const view = buildAdminBookingView(booking({ start: '2027-01-12T20:30:00Z', durationMin: 90 }), { ...context, locale: 'en' });
 			const { head, body } = render(BookingPage, { props: { data: { view } } as never });
 			expect(head).toContain('<title>Booking Tue, 12 January, 21:30–23:00 · Lueg i See Sauna</title>');
-			expect([...body.matchAll(/<dt[^>]*>(.*?)<\/dt>/g)].map((t) => t[1])).toEqual(['Name', 'Email', 'Mobile', 'People', 'Duration', 'Keybox email']);
+			expect([...body.matchAll(/<dt[^>]*>(.*?)<\/dt>/g)].map((t) => t[1])).toEqual(['Name', 'Email', 'Mobile', 'Duration', 'Keybox email']);
 			expect(body).toContain('sent Mon 16:00 · code 4711');
 			expect(body).toContain('Notice now');
 			expect(body).toContain('Last told');
@@ -637,7 +635,7 @@ describe('booking detail', () => {
 		expect(body).toMatch(/<a class="back[^"]*" href="\/admin\/day\/2027-01-12">.*Di, 12. Januar<\/a>/s);
 		expect(body).toMatch(/<h1[^>]*>.*17:15–18:15.*<\/h1>/s);
 		const terms = [...body.matchAll(/<dt[^>]*>(.*?)<\/dt>/g)].map((t) => t[1]);
-		expect(terms).toEqual(['Name', 'E-Mail', 'Handy', 'Personen', 'Dauer', 'Schlüsselmail']);
+		expect(terms).toEqual(['Name', 'E-Mail', 'Handy', 'Dauer', 'Schlüsselmail']);
 		expect(body).toMatch(/<a href="mailto:tom@example.ch"[^>]*>tom@example.ch<\/a>/);
 		expect(body).toMatch(/<a href="tel:\+41791234567"[^>]*>\+41791234567<\/a>/);
 		expect(body).toContain('verschickt Mo 16:00 · Code 4711');
@@ -825,7 +823,7 @@ describe('Blocks (Story 3.5)', () => {
 		const table = body.match(/<tbody[^>]*>.*<\/tbody>/s)?.[0] ?? '';
 		const blockRow = table.match(/<tr class="block[^"]*">.*?<\/tr>/s)?.[0] ?? '';
 		expect(blockRow).toMatch(/<th class="time[^"]*" scope="row"><time datetime="2027-01-12T08:00:00Z">09:00–11:00<\/time><\/th>/);
-		expect(blockRow).toMatch(/<td colspan="7"[^>]*>Block · Reinigung<\/td>/);
+		expect(blockRow).toMatch(/<td colspan="6"[^>]*>Block · Reinigung<\/td>/);
 		expect(table.indexOf('Block · Reinigung')).toBeLessThan(table.indexOf('17:15–18:15'));
 	});
 });
@@ -845,7 +843,7 @@ describe('admin day view: a day with only a block (Story 3.5)', () => {
 		const rows = body.match(/<ul class="rows[^"]*">.*?<\/ul>/s)?.[0] ?? '';
 		expect(textOf(rows)).toBe('09:00–11:00 Block · Wartung');
 		const table = body.match(/<tbody[^>]*>.*<\/tbody>/s)?.[0] ?? '';
-		expect(table).toMatch(/<td colspan="7"[^>]*>Block · Wartung<\/td>/);
+		expect(table).toMatch(/<td colspan="6"[^>]*>Block · Wartung<\/td>/);
 		expect(body).toMatch(/<p class="empty[^"]*">Keine Buchungen an diesem Tag\.<\/p>/);
 	});
 });

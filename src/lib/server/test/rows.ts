@@ -8,7 +8,6 @@ export type BookingRow = {
 	changeoverMin?: number;
 	createdAt?: string;
 	seasonId?: number;
-	partySize?: number;
 	locale?: 'de' | 'en';
 	name?: string | null;
 	email?: string | null;
@@ -24,15 +23,15 @@ export type BookingRow = {
 
 /**
  * Inserts a booking and returns its id. Everything but the start has a default: 60 minutes,
- * changeover 15, booked Thu 7 Jan 2027 11:00 Zurich, the seeded season, two people, German, no
+ * changeover 15, booked Thu 7 Jan 2027 11:00 Zurich, the seeded season, German, no
  * contact data, no notice, random ids.
  */
 export function insertBookingRow(sqlite: Sqlite, row: BookingRow): number {
 	const result = sqlite
 		.prepare(
-			`insert into booking (start_at, duration_min, changeover_min, created_at, season_id, party_size, locale,
+			`insert into booking (start_at, duration_min, changeover_min, created_at, season_id, locale,
 			   name, email, mobile, public_id, submit_token, deleted_at, reply_done_at, notice_at_booking, last_told_notice)
-			 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+			 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 		)
 		.run(
 			row.start,
@@ -40,7 +39,6 @@ export function insertBookingRow(sqlite: Sqlite, row: BookingRow): number {
 			row.changeoverMin ?? 15,
 			row.createdAt ?? '2027-01-07T10:00:00Z',
 			row.seasonId ?? 1,
-			row.partySize ?? 2,
 			row.locale ?? 'de',
 			row.name ?? null,
 			row.email ?? null,

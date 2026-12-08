@@ -54,11 +54,20 @@ describe('loadSettings', () => {
 		expect(view.cards.map((c) => [c.card, c.title, c.action, c.note])).toEqual([
 			['season', 'Saison', '?/season', null],
 			['hours', 'Betriebszeiten', '?/hours', null],
+			['durations', 'Buchungsdauer', '?/durations', 'Gilt nur für neue Buchungen.'],
+			['interval', 'Startzeiten', '?/interval', 'Gilt nur für neue Buchungen.'],
 			['changeover', 'Wechselzeit', '?/changeover', 'Gilt nur für neue Buchungen.'],
 			['horizon', 'Buchungshorizont', '?/horizon', null],
 			['preheat', 'Vorheizzeit', '?/preheatCheck', null],
 			['keybox', 'Schlüsselbox-Code', '?/keybox', 'Gilt für jede Schlüsselmail ab jetzt; verschickte Mails bleiben.'],
+			['lock', 'Zahlenschloss-Code', '?/lock', 'Für das Zahlenschloss am Badi-Eingang. Geht mit jeder Schlüsselmail ab jetzt mit.'],
 			['instructions', 'Anleitung DE / EN', '?/instructions', null],
+			[
+				'confirmation',
+				'Bestätigungsmail DE / EN',
+				'?/confirmation',
+				'Steht in der Bestätigungsmail nach den Buchungsdaten. Leerzeile trennt Absätze, eine Zeile mit # am Anfang wird zur Überschrift.'
+			],
 			['contact', 'Kontaktadresse', '?/contact', null],
 			['password', 'Passwort', '?/password', 'Alle anderen Admins werden abgemeldet.']
 		]);
@@ -72,22 +81,39 @@ describe('loadSettings', () => {
 				['open', 'Von', '10:00', 'time'],
 				['close', 'Bis', '22:00', 'time']
 			],
+			durations: [
+				['d30', '30 Minuten', '', 'checkbox'],
+				['d60', '60 Minuten', 'on', 'checkbox'],
+				['d90', '90 Minuten', '', 'checkbox'],
+				['d120', '120 Minuten', 'on', 'checkbox'],
+				['d150', '150 Minuten', '', 'checkbox'],
+				['d180', '180 Minuten', 'on', 'checkbox'],
+				['d210', '210 Minuten', '', 'checkbox'],
+				['d240', '240 Minuten', '', 'checkbox']
+			],
+			interval: [['minutes', 'Alle … Minuten ab Öffnung', '60', 'number']],
 			changeover: [['minutes', 'Minuten', '15', 'number']],
-			horizon: [['days', 'Tage', '14', 'number']],
+			horizon: [['days', 'Tage', '180', 'number']],
 			preheat: [
 				['min', 'Kürzeste Zeit (Minuten)', '30', 'number'],
 				['max', 'Längste Zeit (Minuten)', '40', 'number']
 			],
 			keybox: [['code', 'Code', '', 'text']],
+			lock: [['code', 'Code', '', 'text']],
 			instructions: [
 				['de', 'Deutsch', 'Box links.', 'textarea'],
 				['en', 'English', '', 'textarea']
+			],
+			confirmation: [
+				['de', 'Deutsch', expect.stringMatching(/^# Standort und Anreise\n/), 'textarea'],
+				['en', 'English', expect.stringMatching(/^# Location and getting there\n/), 'textarea']
 			],
 			contact: [['email', 'E-Mail', 'sauna@example.ch', 'email']],
 			password: [['password', 'Neues Passwort', '', 'password']]
 		});
 		expect(view.cards.filter((c) => c.paired).map((c) => c.card)).toEqual(['season', 'hours', 'preheat']);
-		expect(view.cards.map((c) => c.submitLabel)).toEqual(Array(9).fill('Speichern'));
+		expect(view.cards.filter((c) => c.choices).map((c) => c.card)).toEqual(['durations']);
+		expect(view.cards.map((c) => c.submitLabel)).toEqual(Array(13).fill('Speichern'));
 		expect(view.cards.find((c) => c.card === 'season')).toMatchObject({ hidden: [{ name: 'id', value: '1' }], readOnly: null });
 		expect(view.errors.settings_season_order).toBe('Das Ende muss nach dem Beginn liegen.');
 		expect(view.errors.settings_season_overlap).toBe('Diese Daten überschneiden sich mit einer anderen Saison.');
@@ -96,7 +122,7 @@ describe('loadSettings', () => {
 		expect(view.errors.settings_preheat_swapped).toBe('Die kürzeste Zeit darf nicht länger sein als die längste.');
 		expect(view.errors.settings_contact_invalid).toBe('Diese E-Mail-Adresse stimmt so nicht. Bitte prüf sie.');
 		expect(view.errors.settings_hours_order).toBe('„Bis“ muss nach „Von“ liegen.');
-		expect(view.cards.map((c) => c.flag)).toEqual(Array(9).fill(null));
+		expect(view.cards.map((c) => c.flag)).toEqual(Array(13).fill(null));
 		expect(view.cards.flatMap((c) => c.groups)).toEqual([]);
 	});
 
@@ -105,18 +131,22 @@ describe('loadSettings', () => {
 		expect(view.cards.map((c) => c.title)).toEqual([
 			'Season',
 			'Operating hours',
+			'Booking durations',
+			'Start times',
 			'Changeover',
 			'Booking horizon',
 			'Pre-heat window',
 			'Keybox code',
+			'Combination lock code',
 			'Instructions DE / EN',
+			'Confirmation email DE / EN',
 			'Contact address',
 			'Password'
 		]);
 		expect(view.errors.settings_changeover_range).toBe('Please enter 0 to 60, in steps of 5.');
 		expect(view.errors.settings_season_order).toBe('The end must be after the start.');
 		expect(view.cards[0].fields.map((f) => f.label)).toEqual(['Start', 'End']);
-		expect(view.cards[5].fields.map((f) => f.label)).toEqual(['Code']);
+		expect(view.cards[7].fields.map((f) => f.label)).toEqual(['Code']);
 	});
 
 	it('flags the bookings outside new hours on the hours card, linked, until they pass', () => {

@@ -11,6 +11,7 @@ import { createBooking, type CreateBookingInput } from './create-booking.ts';
 import { deleteBooking } from './delete-booking.ts';
 import { claimDueRow, recordSendOutcome } from './outbox.ts';
 import { fileDb, removeFileDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { useScenarioSettings } from '#lib/server/test/settings.ts';
 import { insertBlockRow, insertBookingRow } from '#lib/server/test/rows.ts';
 
 const DAY = '2027-01-12';
@@ -30,6 +31,7 @@ let db: Db;
 
 beforeEach(() => {
 	({ dir, sqlite, db } = fileDb('sauna-delete-'));
+	useScenarioSettings(sqlite, { slotIntervalMin: 15 });
 });
 
 afterEach(() => {
@@ -42,7 +44,6 @@ const book = (start: string, over: Partial<CreateBookingInput> = {}, now = BOOK_
 		{
 			start,
 			durationMin: 60,
-			partySize: 2,
 			name: 'Gast Test',
 			email: 'gast@example.ch',
 			mobile: '+41791234567',
@@ -151,7 +152,7 @@ describe('deleteBooking: Call', () => {
 		const retrying = (dueAt: string) => {
 			const { anna, tom } = annaAndTom();
 			sqlite
-				.prepare("update setting set keybox_code = '4711', keybox_instructions_de = 'Box links.', keybox_instructions_en = 'Box left.' where id = 1")
+				.prepare("update setting set keybox_code = '4711', lock_code = '2580', keybox_instructions_de = 'Box links.', keybox_instructions_en = 'Box left.' where id = 1")
 				.run();
 			sqlite.exec("update outbox set state = 'accepted' where kind = 'confirmation'");
 			sqlite.prepare("update outbox set state = 'transient_failure', due_at = ? where kind = 'keybox' and booking_id = ?").run(dueAt, tom);

@@ -6,11 +6,11 @@ import type { Block, Booking, Settings } from './heat.ts';
 import { offeredStartTimes } from './start-times.ts';
 // The shared test fixtures, not app code.
 // eslint-disable-next-line no-restricted-imports
-import { SEED_SETTINGS } from '#lib/server/test/settings.ts';
+import { SCENARIO_SETTINGS } from '#lib/server/test/settings.ts';
 
 const DAY = '2027-01-12';
 const SEASONS = [{ startDate: '2027-01-09', endDate: '2027-03-31' }];
-const SETTINGS: Settings = { ...SEED_SETTINGS, openMinute: 960 };
+const SETTINGS: Settings = { ...SCENARIO_SETTINGS, openMinute: 960 };
 const at = (hhmm: string, date = DAY) => {
 	const [h, m] = hhmm.split(':').map(Number);
 	return toInstant(date, h * 60 + m);
@@ -68,21 +68,21 @@ describe('unbookedStartTimes', () => {
 		for (const time of ['16:00', '16:30', '17:00', '17:30', '18:00', '19:30', '20:00', '20:30', '21:30']) {
 			expect(found).not.toContain(at(time));
 		}
-		expect(found).toEqual([at('18:15'), at('18:30'), at('19:00'), at('21:00')]);
+		// Only grid times count: 18:15 (the end plus the changeover) is no start time any more.
+		expect(found).toEqual([at('18:30'), at('19:00'), at('21:00')]);
 	});
 
 	it('carries the heat state: hot right after a booking, cold elsewhere', () => {
-		const heat = new Map(unbooked([booking('17:00')]).map((u) => [u.start, u.heat]));
-		expect(heat.get(at('18:15'))).toBe('hot');
+		const heat = new Map(unbooked([booking('17:00', { changeoverMin: 0 })], [], { changeoverMin: 0 }).map((u) => [u.start, u.heat]));
+		expect(heat.get(at('18:00'))).toBe('hot');
 		expect(heat.get(at('18:30'))).toBe('cold');
 	});
 
-	it('leaves out times that are only of kind 3', () => {
-		// 17:50 − 15 − 60 = 16:35, offered only so that it meets the 17:50 booking.
+	it('counts only grid times, never a time off the grid', () => {
 		const b = booking('17:50');
 		const input = { date: DAY, bookings: [b], blocks: [], settings: SETTINGS, seasons: SEASONS };
-		expect(offeredStartTimes({ ...input, now: at('00:00') }).map((o) => o.start)).toContain(at('16:35'));
-		expect(starts([b])).not.toContain(at('16:35'));
+		expect(offeredStartTimes({ ...input, now: at('00:00') }).map((o) => o.start)).not.toContain(at('16:35'));
+		expect(starts([b]).every((s) => s.endsWith(':00:00Z') || s.endsWith(':30:00Z'))).toBe(true);
 	});
 
 	it('ignores deleted bookings and finds nothing outside every season', () => {

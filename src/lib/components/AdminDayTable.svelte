@@ -1,6 +1,6 @@
 <!--
 	Admin day table (EXPERIENCE "Admin day table"; Story 3.2), from 1024 px: the same data as the admin
-	booking rows with `<th scope="col">` headers: time · name · party · email · mobile · notice now ·
+	booking rows with `<th scope="col">` headers: time · name · email · mobile · notice now ·
 	last told · keybox code sent. The time is the row header (`<th scope="row">`), and the whole row
 	links to the booking detail through one stretched link on it (`::after`, inset 0), so no
 	interactive content is nested. The notice columns show the heat state and the notice text; a
@@ -37,7 +37,6 @@
 		<tr>
 			<th scope="col">{labels.columns.time}</th>
 			<th scope="col">{labels.columns.name}</th>
-			<th scope="col">{labels.columns.party}</th>
 			<th scope="col">{labels.columns.email}</th>
 			<th scope="col">{labels.columns.mobile}</th>
 			<th scope="col">{labels.columns.notice}</th>
@@ -57,7 +56,6 @@
 			<tr>
 				<th class="time" scope="row"><a class="stretch" href={row.href}><time datetime={row.datetime}>{row.time}</time></a></th>
 				<td>{row.name}</td>
-				<td class="num">{row.partySize}</td>
 				<td class="contact">{row.emailText}</td>
 				<td class="contact num">{row.mobileText}</td>
 				<td>

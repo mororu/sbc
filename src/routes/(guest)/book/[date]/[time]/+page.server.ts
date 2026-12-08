@@ -13,13 +13,12 @@ import { createBooking, isLockTimeout, type CreateBookingResult } from '#lib/ser
 import type { Actions, PageServerLoad } from './$types';
 
 /** What the form sends back after fail(400): the error keys and every typed value. */
-export type BookFormValues = { name: string; email: string; mobile: string; duration: string; partySize: string };
+export type BookFormValues = { name: string; email: string; mobile: string; duration: string };
 export type BookFormFailure = { errors: BookingErrors; values: BookFormValues };
 
 export const load: PageServerLoad = ({ params, url, setHeaders }) => {
 	const page = loadBookView(params.date, params.time, getLocale(), {
-		d: url.searchParams.get('d'),
-		p: url.searchParams.get('p')
+		d: url.searchParams.get('d')
 	});
 	if (page.kind === 'redirect') redirect(303, page.to);
 	// The form carries a one-time submit token: no cache may keep or share it.
@@ -38,8 +37,7 @@ export const actions: Actions = {
 			name: raw.name,
 			email: raw.email,
 			mobile: raw.mobile,
-			duration: raw.duration,
-			partySize: raw.partySize
+			duration: raw.duration
 		};
 		const parsed = parseBooking(raw);
 		if (!parsed.ok) return fail(400, { errors: parsed.errors, values } satisfies BookFormFailure);
@@ -56,7 +54,6 @@ export const actions: Actions = {
 			result = createBooking({
 				start,
 				durationMin: value.duration,
-				partySize: value.partySize,
 				name: value.name,
 				email: value.email,
 				mobile: value.mobile,

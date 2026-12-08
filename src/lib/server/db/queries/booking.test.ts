@@ -15,7 +15,6 @@ beforeEach(() => {
 		start: '2027-01-12T13:00:00Z',
 		durationMin: 90,
 		createdAt: '2027-01-12T08:00:00Z',
-		partySize: 3,
 		publicId: PUBLIC_ID,
 		submitToken: TOKEN
 	});

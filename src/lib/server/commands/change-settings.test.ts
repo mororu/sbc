@@ -18,6 +18,7 @@ import { changeSettings, type ChangeSettingsInput } from './change-settings.ts';
 import { deleteBooking } from './delete-booking.ts';
 import { claimDueRow } from './outbox.ts';
 import { fileDb, removeFileDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { useScenarioSettings } from '#lib/server/test/settings.ts';
 import { insertBookingRow } from '#lib/server/test/rows.ts';
 
 const DAY = '2027-01-12';
@@ -37,6 +38,7 @@ let db: Db;
 
 beforeEach(() => {
 	({ dir, sqlite, db } = fileDb('sauna-settings-'));
+	useScenarioSettings(sqlite, { slotIntervalMin: 15 });
 });
 
 afterEach(() => {
@@ -332,7 +334,7 @@ describe('Season: ended, create next', () => {
 describe('Keybox code change', () => {
 	it('4711 → 5822: replaced, 0 outbox rows, no resend; the next keybox claim snapshots 5822', () => {
 		sqlite
-			.prepare("update setting set keybox_code = '4711', keybox_instructions_de = 'Box links.', keybox_instructions_en = 'Box left.' where id = 1")
+			.prepare("update setting set keybox_code = '4711', lock_code = '2580', keybox_instructions_de = 'Box links.', keybox_instructions_en = 'Box left.' where id = 1")
 			.run();
 		const sentId = insertBooking(at('18:00', '2027-01-13'), { keybox: 'accepted' });
 		sqlite.prepare("update outbox set snapshot_keybox_code = '4711' where booking_id = ?").run(sentId);

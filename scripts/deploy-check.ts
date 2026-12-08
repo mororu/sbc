@@ -543,7 +543,7 @@ async function checkCompose(config: Config, context: string): Promise<void> {
 	const keyboxCode = `KB${randomBytes(4).toString('hex')}`;
 	private_.push(...Object.values(contact), 'Zacharias', '791112233', keyboxCode);
 	const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
-	await appDb(`d.prepare('update season set start_date = ?, end_date = ?').run(${JSON.stringify(day(-2))}, ${JSON.stringify(day(60))}); d.prepare("update setting set keybox_code = ?, keybox_instructions_de = 'Tor', keybox_instructions_en = 'Gate', admin_contact = 'ops@deploy-check.invalid'").run(${JSON.stringify(keyboxCode)}); console.log(1)`);
+	await appDb(`d.prepare('update season set start_date = ?, end_date = ?').run(${JSON.stringify(day(-2))}, ${JSON.stringify(day(60))}); d.prepare("update setting set keybox_code = ?, lock_code = '2468', keybox_instructions_de = 'Tor', keybox_instructions_en = 'Gate', admin_contact = 'ops@deploy-check.invalid'").run(${JSON.stringify(keyboxCode)}); console.log(1)`);
 	const bookAs = async (n: number) => {
 		const path = await book(a, { ...contact, email: `gast${n}.pruefling@deploy-check.invalid` });
 		private_.push(`gast${n}.pruefling`, /^\/booked\/([^/?]+)/.exec(path)?.[1] ?? path);

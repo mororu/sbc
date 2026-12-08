@@ -85,10 +85,6 @@ export type AdminRow = {
 	datetime: Instant;
 	/** "Tom Brunner"; "gelöscht" once erased, "(ohne Name)" when blank. */
 	name: string;
-	/** "2 Personen" */
-	party: string;
-	/** The party size as a number, for the table. */
-	partySize: number;
 	/** For the links; null when erased or blank. */
 	email: string | null;
 	mobile: string | null;
@@ -170,8 +166,6 @@ export function buildAdminRow(booking: AdminBooking, context: AdminRowContext): 
 		time: `${formatTime(booking.start)}–${formatTime(end)}`,
 		datetime: booking.start,
 		name: booking.name === null ? m.admin_contact_erased({}, { locale }) : displayName(booking.name, locale),
-		party: m.booked_people({ count: booking.partySize }, { locale }),
-		partySize: booking.partySize,
 		email: blankToNull(booking.email),
 		mobile: blankToNull(booking.mobile),
 		emailText: contactText(booking.email, locale),
@@ -231,7 +225,6 @@ export type AdminDayView = {
 		columns: {
 			time: string;
 			name: string;
-			party: string;
 			email: string;
 			mobile: string;
 			notice: string;
@@ -355,7 +348,6 @@ export function buildAdminDayView(input: {
 			columns: {
 				time: m.admin_col_time({}, { locale }),
 				name: m.admin_term_name({}, { locale }),
-				party: m.admin_term_people({}, { locale }),
 				email: m.admin_term_email({}, { locale }),
 				mobile: m.admin_term_mobile({}, { locale }),
 				notice: m.admin_term_notice_now({}, { locale }),
@@ -593,7 +585,6 @@ export function buildAdminBookingView(
 				value: row.mobileText,
 				href: row.mobile ? telHref(row.mobile) : null
 			},
-			{ term: m.admin_term_people({}, { locale }), value: String(booking.partySize), href: null },
 			{ term: m.admin_term_duration({}, { locale }), value: m.admin_duration({ minutes: booking.durationMin }, { locale }), href: null },
 			{ term: m.admin_term_keybox({}, { locale }), value: keyboxStatus(booking.keybox, now, locale), href: null }
 		],

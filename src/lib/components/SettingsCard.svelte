@@ -3,7 +3,7 @@
 	block with a 1 px line, the section-label `h2`, the card's own form with an optional read-only line
 	("Letzte Saison (vorbei)" and the dates), its fields (paired fields in two columns; date inputs
 	shrink to fit at 320 px; textareas at least 132 px, resizable vertically) and hidden fields (the
-	season `id`), the note, the flag (the bookings outside the season or the hours, each linked), the
+	season `id`; the durations card: a group of checkboxes, its one error under the group), the note, the flag (the bookings outside the season or the hours, each linked), the
 	keybox card's old-code groups (an `h3` above two or more, then per code the count line and a link
 	per booking), the inline message and the secondary button with the card's label ("Speichern" or
 	"Nächste Saison anlegen"; `aria-disabled` while its request runs).
@@ -78,6 +78,37 @@
 		{#each view.hidden as field (field.name)}
 			<input type="hidden" name={field.name} value={field.value} />
 		{/each}
+		{#if view.choices}
+			{@const error = view.fields.map((f) => errorText(f.name)).find(Boolean) ?? null}
+			{@const errorId = `settings-${view.card}-error`}
+			<div
+				class="choices"
+				class:invalid={!!error}
+				role="group"
+				aria-labelledby="settings-{view.card}-title"
+				aria-describedby={error ? errorId : undefined}
+			>
+				{#each view.fields as field, i (field.name)}
+					<label class="choice" for={fieldId(field.name)}>
+						<!-- svelte-ignore a11y_autofocus -->
+						<input
+							type="checkbox"
+							id={fieldId(field.name)}
+							name={field.name}
+							value="on"
+							checked={values[field.name] === 'on'}
+							onchange={(event) => (values[field.name] = event.currentTarget.checked ? 'on' : '')}
+							aria-invalid={error ? 'true' : undefined}
+							autofocus={i === 0 && autofocusField !== undefined}
+						/>
+						<span>{field.label}</span>
+					</label>
+				{/each}
+			</div>
+			{#if error}
+				<p class="error" id={errorId}><Icon name="error" /><span>{error}</span></p>
+			{/if}
+		{:else}
 		<div class="fields" class:pair={view.paired}>
 			{#each view.fields as field (field.name)}
 				{#if field.kind === 'textarea'}
@@ -124,6 +155,7 @@
 				{/if}
 			{/each}
 		</div>
+		{/if}
 		{#if view.note}<p class="note">{view.note}</p>{/if}
 		{#if view.flag}
 			<div class="flag">
@@ -200,6 +232,29 @@
 	.fields :global(input[type='date']) {
 		min-width: 0;
 		width: 100%;
+	}
+	.choices {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+		gap: var(--space-2) var(--space-4);
+		width: 100%;
+	}
+	.choice {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		min-height: var(--target-min);
+		margin: 0;
+		color: var(--text);
+		font-size: var(--type-field-size);
+		font-weight: var(--type-field-weight);
+		cursor: pointer;
+	}
+	.choice input {
+		width: 20px;
+		height: 20px;
+		margin: 0;
+		accent-color: var(--text);
 	}
 	.read-only {
 		font-size: var(--type-body-sm-size);

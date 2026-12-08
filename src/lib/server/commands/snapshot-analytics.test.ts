@@ -5,6 +5,7 @@ import { toInstant } from '#lib/time/index.ts';
 import { guestKey } from '../guest-key.ts';
 import { snapshotAnalytics } from './snapshot-analytics.ts';
 import { fileDb, removeFileDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
+import { useScenarioSettings } from '#lib/server/test/settings.ts';
 import { insertBlockRow, insertBookingRow } from '#lib/server/test/rows.ts';
 
 vi.mock('../env.ts', () => ({ getEnv: () => ({ guestKeySecret: 'env-secret' }) }));
@@ -21,6 +22,7 @@ let db: Db;
 
 beforeEach(() => {
 	({ dir, sqlite, db } = fileDb('sauna-analytics-'));
+	useScenarioSettings(sqlite);
 	sqlite.exec('update setting set open_minute = 960');
 });
 
@@ -28,7 +30,7 @@ afterEach(() => {
 	removeFileDb({ dir, sqlite });
 });
 
-const insert = (start: string, over: { email?: string | null; deletedAt?: string; durationMin?: number; changeoverMin?: number; partySize?: number; seasonId?: number } = {}) =>
+const insert = (start: string, over: { email?: string | null; deletedAt?: string; durationMin?: number; changeoverMin?: number; seasonId?: number } = {}) =>
 	insertBookingRow(sqlite, {
 		start,
 		durationMin: over.durationMin,
@@ -36,7 +38,6 @@ const insert = (start: string, over: { email?: string | null; deletedAt?: string
 		createdAt: '2027-01-05T08:00:00Z',
 		seasonId: over.seasonId,
 		deletedAt: over.deletedAt,
-		partySize: over.partySize ?? 3,
 		name: 'Lena Muster',
 		email: over.email === undefined ? 'lena@example.ch' : over.email,
 		mobile: '+41791234567'
@@ -58,8 +59,8 @@ describe('booking records', () => {
 		expect(run(at('2027-01-12', '18:45')).bookings).toBe(2);
 		const key = guestKey('lena@example.ch', SECRET);
 		expect(bookingRows()).toEqual([
-			{ id: 1, booking_id: first, season_id: 1, date: '2027-01-12', hhmm: '17:00', weekday: 2, iso_week: 2, duration_min: 90, party_size: 3, heat: 'cold', changeover_min: 15, start_kind: 1, guest_key: key },
-			{ id: 2, booking_id: second, season_id: 1, date: '2027-01-12', hhmm: '18:45', weekday: 2, iso_week: 2, duration_min: 60, party_size: 3, heat: 'hot', changeover_min: 15, start_kind: 2, guest_key: key }
+			{ id: 1, booking_id: first, season_id: 1, date: '2027-01-12', hhmm: '17:00', weekday: 2, iso_week: 2, duration_min: 90, heat: 'cold', changeover_min: 15, start_kind: 1, guest_key: key },
+			{ id: 2, booking_id: second, season_id: 1, date: '2027-01-12', hhmm: '18:45', weekday: 2, iso_week: 2, duration_min: 60, heat: 'hot', changeover_min: 15, start_kind: 2, guest_key: key }
 		]);
 	});
 
@@ -69,13 +70,13 @@ describe('booking records', () => {
 		expect(bookingRows()).toMatchObject([{ guest_key: guestKey('lena@example.ch', 'env-secret') }]);
 	});
 
-	it('keeps the booking’s own changeover and party size, not the current setting', () => {
-		insert(at('2027-01-12', '17:00'), { changeoverMin: 30, partySize: 5 });
-		insert(at('2027-01-12', '18:30'), { changeoverMin: 30, partySize: 1 });
+	it('keeps the booking’s own changeover, not the current setting', () => {
+		insert(at('2027-01-12', '17:00'), { changeoverMin: 30 });
+		insert(at('2027-01-12', '18:30'), { changeoverMin: 30 });
 		run(at('2027-01-13', '10:00'));
 		expect(bookingRows()).toMatchObject([
-			{ changeover_min: 30, party_size: 5 },
-			{ changeover_min: 30, party_size: 1, heat: 'hot' }
+			{ changeover_min: 30 },
+			{ changeover_min: 30, heat: 'hot' }
 		]);
 	});
 
@@ -169,7 +170,6 @@ describe('day records', () => {
 			close_minute: 1320,
 			blocks: [{ start: '20:00', end: '21:00', reason: 'maintenance' }],
 			unbooked: [
-				{ start: '18:15', heat: 'hot' },
 				{ start: '18:30', heat: 'cold' },
 				{ start: '19:00', heat: 'cold' },
 				{ start: '21:00', heat: 'cold' }

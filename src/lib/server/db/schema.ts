@@ -53,13 +53,23 @@ export const setting = sqliteTable(
 		 * When an admin last saved the Betriebszeiten card, changed or not (Story 5.5): the hours are
 		 * confirmed. The seed leaves it NULL. Added without a CHECK: one would rebuild the table.
 		 */
-		hoursConfirmedAt: text()
+		hoursConfirmedAt: text(),
+		/** The durations guests may book, in minutes, ascending, comma separated: "60,120,180". Each is a multiple of 30 from 30 to 240. */
+		durations: text().notNull().default('60,120,180'),
+		/** The grid of offered start times: every this many minutes from the opening time. */
+		slotIntervalMin: integer().notNull().default(60),
+		/** The combination lock code for the Badi gate, sent with the keybox code. NULL or blank: unset, and keybox rows are held. */
+		lockCode: text(),
+		/** The visit information in the confirmation email, per locale ("# " lines are headings). NULL or blank: left out. */
+		confirmationInfoDe: text(),
+		confirmationInfoEn: text()
 	},
 	(t) => [
 		check('setting_single_row', sql`${t.id} = 1`),
 		check('setting_changeover', sql`${t.changeoverMin} BETWEEN 0 AND 60`),
 		check('setting_preheat', sql`${t.preheatMinMin} BETWEEN 15 AND 90 AND ${t.preheatMaxMin} BETWEEN 15 AND 90 AND ${t.preheatMinMin} <= ${t.preheatMaxMin}`),
-		check('setting_horizon', sql`${t.horizonDays} BETWEEN 1 AND 60`),
+		check('setting_horizon', sql`${t.horizonDays} BETWEEN 1 AND 180`),
+		check('setting_slot_interval', sql`${t.slotIntervalMin} BETWEEN 15 AND 240 AND ${t.slotIntervalMin} % 15 = 0`),
 		check('setting_hours', sql`${t.openMinute} >= 0 AND ${t.openMinute} < ${t.closeMinute} AND ${t.closeMinute} <= 1440`)
 	]
 );
@@ -81,7 +91,6 @@ export const booking = sqliteTable(
 			.references(() => season.id),
 		/** Soft delete (AD-20). */
 		deletedAt: text(),
-		partySize: integer().notNull(),
 		/** The language active at submit; every guest email goes out in it (FR-27). */
 		locale: text({ enum: LOCALES }).notNull(),
 		/** Contact data, normalised. Nullable so it can be erased after the retention period. */
@@ -108,9 +117,8 @@ export const booking = sqliteTable(
 		index('booking_start_at').on(t.startAt),
 		uniqueIndex('booking_public_id').on(t.publicId),
 		uniqueIndex('booking_submit_token').on(t.submitToken),
-		check('booking_duration', sql`${t.durationMin} IN (60, 90, 120, 150, 180)`),
+		check('booking_duration', sql`${t.durationMin} BETWEEN 30 AND 240 AND ${t.durationMin} % 30 = 0`),
 		check('booking_changeover', sql`${t.changeoverMin} BETWEEN 0 AND 60`),
-		check('booking_party_size', sql`${t.partySize} BETWEEN 1 AND 6`),
 		check('booking_locale', sql`${t.locale} IN ('de', 'en')`),
 		check(
 			'booking_instants',
@@ -175,6 +183,8 @@ export const outbox = sqliteTable(
 		snapshotNotice: text(),
 		/** The keybox code that was sent (Story 2.2). */
 		snapshotKeyboxCode: text(),
+		/** The combination lock code that was sent. */
+		snapshotLockCode: text(),
 		snapshotLocale: text({ enum: LOCALES }),
 		/** Heat change (Story 2.3): 1 urgent, 0 good news. */
 		snapshotUrgent: integer({ mode: 'boolean' }),
@@ -296,7 +306,6 @@ export const analyticsBooking = sqliteTable(
 		weekday: integer().notNull(),
 		isoWeek: integer().notNull(),
 		durationMin: integer().notNull(),
-		partySize: integer().notNull(),
 		/** The heat state at the start. */
 		heat: text({ enum: HEAT_STATES }).notNull(),
 		changeoverMin: integer().notNull(),

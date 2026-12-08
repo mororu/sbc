@@ -1,7 +1,8 @@
 // The settings page (EXPERIENCE "Settings card", Voice and Tone "Settings"; FR-15, FR-20; Stories
-// 3.7, 3.8): one card per group, in order Saison, Betriebszeiten, Wechselzeit (note),
-// Buchungshorizont, Vorheizzeit, Schlüsselbox-Code (note), Anleitung DE / EN, Kontaktadresse,
-// Passwort (note), each with its fields prefilled from the setting row (the password always empty),
+// 3.7, 3.8; operator adjustments 2026-12): one card per group, in order Saison, Betriebszeiten,
+// Buchungsdauer (a checkbox per duration, note), Startzeiten (note), Wechselzeit (note),
+// Buchungshorizont, Vorheizzeit, Schlüsselbox-Code (note), Zahlenschloss-Code (note), Anleitung
+// DE / EN, Bestätigungsmail DE / EN (note), Kontaktadresse, Passwort (note), each with its fields prefilled from the setting row (the password always empty),
 // its labels, and the text of every error key. The "outside the times" flag is split by cause
 // (`outsideReason`): the season card lists the bookings in no season, the hours card those outside
 // the hours (the home keeps one combined flag). Both are derived on every load, so they stay until
@@ -15,7 +16,9 @@ import { m } from '#lib/paraglide/messages.js';
 import { outsideReason } from '#lib/domain/index.ts';
 import {
 	CHANGEOVER_RANGE,
+	DURATION_CHOICES,
 	HORIZON_RANGE,
+	INTERVAL_RANGE,
 	hhmm,
 	HOURS_STEP_MIN,
 	INSTRUCTIONS_MAX,
@@ -31,6 +34,7 @@ import { flagLink, type HomeFlag } from './admin-view.ts';
 import { now as clockNow } from './clock.ts';
 import {
 	getAdminContact,
+	getConfirmationInfo,
 	getFutureFlagCandidates,
 	getKeyboxSettings,
 	getOldCodeBookings,
@@ -50,7 +54,8 @@ export type SettingsFieldView = {
 	label: string;
 	/** The prefilled value; always empty for the password. */
 	value: string;
-	kind: 'time' | 'number' | 'date' | 'text' | 'textarea' | 'email' | 'password';
+	/** A checkbox posts "on" when ticked; its `value` is "on" or "". */
+	kind: 'time' | 'number' | 'date' | 'text' | 'textarea' | 'email' | 'password' | 'checkbox';
 	min?: number;
 	max?: number;
 	/** `step` in the input's unit: seconds for time inputs (300), else the number step. */
@@ -72,6 +77,8 @@ export type SettingsCardView = {
 	fields: SettingsFieldView[];
 	/** Two fields side by side (Von · Bis, Kürzeste · Längste Zeit). */
 	paired: boolean;
+	/** The fields are checkboxes in a group named by the title (Buchungsdauer). */
+	choices: boolean;
 	/** "Gilt nur für neue Buchungen." · "Alle anderen Admins werden abgemeldet." */
 	note: string | null;
 	/** The season card: the bookings in no season; the hours card: those outside the hours; with links, else null. */
@@ -110,6 +117,8 @@ export type SettingsView = {
 export type SettingsInputs = {
 	settings: ReturnType<typeof getSettings>;
 	instructions: { de: string | null; en: string | null };
+	/** The visit information of the confirmation email per locale. */
+	confirmation: { de: string | null; en: string | null };
 	contact: string | null;
 	/** The "outside the times" flag split by cause (`buildSettingsFlags`). */
 	flags: SettingsFlags;
@@ -118,6 +127,8 @@ export type SettingsInputs = {
 	today: LocalDate;
 	/** The current keybox code (trimmed), or null when unset. */
 	keyboxCode: string | null;
+	/** The current combination lock code (trimmed), or null when unset. */
+	lockCode: string | null;
 	/** `getOldCodeBookings`: the upcoming bookings sent an old code, in start order. */
 	oldCode: OldCodeBooking[];
 };
@@ -180,6 +191,8 @@ const ERROR_TEXT: Record<SettingsErrorKey, (locale: Locale) => string> = {
 	settings_keybox_invalid: (locale) => m.settings_keybox_invalid({}, { locale }),
 	settings_hours_order: (locale) => m.settings_hours_order({}, { locale }),
 	settings_changeover_range: (locale) => m.settings_changeover_range({}, { locale }),
+	settings_durations_none: (locale) => m.settings_durations_none({}, { locale }),
+	settings_interval_range: (locale) => m.settings_interval_range({}, { locale }),
 	settings_horizon_range: (locale) => m.settings_horizon_range({}, { locale }),
 	settings_preheat_range: (locale) => m.settings_preheat_range({}, { locale }),
 	settings_preheat_swapped: (locale) => m.settings_preheat_swapped({}, { locale }),
@@ -212,11 +225,12 @@ export function buildSettingsView(input: SettingsInputs, locale: Locale): Settin
 	const { settings } = input;
 	const save = m.admin_settings_save({}, { locale });
 	const card = (
-		c: Omit<SettingsCardView, 'action' | 'note' | 'flag' | 'paired' | 'hidden' | 'submitLabel' | 'readOnly' | 'groups' | 'groupsHeading'> &
+		c: Omit<SettingsCardView, 'action' | 'note' | 'flag' | 'paired' | 'choices' | 'hidden' | 'submitLabel' | 'readOnly' | 'groups' | 'groupsHeading'> &
 			Partial<SettingsCardView>
 	): SettingsCardView => ({
 		action: `?/${c.card}`,
 		paired: false,
+		choices: false,
 		note: null,
 		flag: null,
 		hidden: [],
@@ -272,6 +286,24 @@ export function buildSettingsView(input: SettingsInputs, locale: Locale): Settin
 				flag: input.flags.hours
 			}),
 			card({
+				card: 'durations',
+				title: m.admin_settings_durations({}, { locale }),
+				choices: true,
+				fields: DURATION_CHOICES.map((minutes) => ({
+					name: `d${minutes}`,
+					label: m.admin_settings_durations_option({ minutes }, { locale }),
+					value: settings.durations.includes(minutes) ? 'on' : '',
+					kind: 'checkbox' as const
+				})),
+				note: m.admin_settings_durations_note({}, { locale })
+			}),
+			card({
+				card: 'interval',
+				title: m.admin_settings_interval({}, { locale }),
+				fields: [number('minutes', m.admin_settings_interval_minutes({}, { locale }), settings.slotIntervalMin, INTERVAL_RANGE)],
+				note: m.admin_settings_interval_note({}, { locale })
+			}),
+			card({
 				card: 'changeover',
 				title: m.admin_settings_changeover({}, { locale }),
 				fields: [number('minutes', m.admin_settings_minutes({}, { locale }), settings.changeoverMin, CHANGEOVER_RANGE)],
@@ -310,6 +342,21 @@ export function buildSettingsView(input: SettingsInputs, locale: Locale): Settin
 				groupsHeading: groups.length >= 2 ? m.admin_settings_old_code_heading({}, { locale }) : null
 			}),
 			card({
+				card: 'lock',
+				title: m.admin_settings_lock({}, { locale }),
+				fields: [
+					{
+						name: 'code',
+						label: m.admin_settings_lock_code({}, { locale }),
+						value: input.lockCode ?? '',
+						kind: 'text',
+						maxlength: KEYBOX_CODE_MAX,
+						autocomplete: 'off'
+					}
+				],
+				note: m.admin_settings_lock_note({}, { locale })
+			}),
+			card({
 				card: 'instructions',
 				title: m.admin_settings_instructions({}, { locale }),
 				fields: (['de', 'en'] as const).map((lang) => ({
@@ -320,6 +367,19 @@ export function buildSettingsView(input: SettingsInputs, locale: Locale): Settin
 					maxlength: INSTRUCTIONS_MAX,
 					lang
 				}))
+			}),
+			card({
+				card: 'confirmation',
+				title: m.admin_settings_confirmation({}, { locale }),
+				fields: (['de', 'en'] as const).map((lang) => ({
+					name: lang,
+					label: lang === 'de' ? m.admin_settings_confirmation_de({}, { locale }) : m.admin_settings_confirmation_en({}, { locale }),
+					value: input.confirmation[lang] ?? '',
+					kind: 'textarea' as const,
+					maxlength: INSTRUCTIONS_MAX,
+					lang
+				})),
+				note: m.admin_settings_confirmation_note({}, { locale })
 			}),
 			card({
 				card: 'contact',
@@ -364,11 +424,13 @@ export function loadSettings(locale: Locale, now: Instant = clockNow(), db?: Db)
 		{
 			settings: getSettings(db),
 			instructions: keybox.instructions,
+			confirmation: getConfirmationInfo(db),
 			contact: getAdminContact(db),
 			flags: buildSettingsFlags(getFutureFlagCandidates(now, db), context),
 			seasons: getSeasonRows(db),
 			today: today(now),
 			keyboxCode: keybox.code,
+			lockCode: keybox.lockCode,
 			oldCode: getOldCodeBookings(now, db)
 		},
 		locale

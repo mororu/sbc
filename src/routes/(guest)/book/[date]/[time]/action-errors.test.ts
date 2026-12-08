@@ -29,11 +29,10 @@ const fields = {
 	email: 'lena@example.ch',
 	mobile: '079 123 45 67',
 	duration: '90',
-	partySize: '3',
 	submitToken: 'AAAAAAAAAAAAAAAAAAAAAA',
 	notice: '{"heat":"hot","earliest":null,"latest":null}'
 };
-const values = { name: 'Lena', email: 'lena@example.ch', mobile: '079 123 45 67', duration: '90', partySize: '3' };
+const values = { name: 'Lena', email: 'lena@example.ch', mobile: '079 123 45 67', duration: '90' };
 
 async function submit() {
 	const request = new Request('http://x/book/2027-01-14/1800', { method: 'POST', body: new URLSearchParams(fields) });

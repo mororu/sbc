@@ -12,8 +12,8 @@
 	- the submit token it sends is kept in sessionStorage with the form's path (pending). A reload of
 	  this form reuses it, and after a lost response the day page looks it up and goes on to the
 	  confirmation (see day-nav.ts). Cleared once the server answers the submit with a redirect;
-	- duration and party size are mirrored into `?d=&p=` (shallow, replacing the entry), so the
-	  language switch keeps them.
+	- the duration is mirrored into `?d=` (shallow, replacing the entry), so the language switch
+	  keeps it.
 -->
 <script lang="ts">
 	import { onDestroy, onMount, tick } from 'svelte';
@@ -54,7 +54,7 @@
 
 	type Failure = {
 		errors: BookingErrors;
-		values: { name: string; email: string; mobile: string; duration: string; partySize: string };
+		values: { name: string; email: string; mobile: string; duration: string };
 	};
 
 	let { view, failure }: { view: BookView; failure: Failure | null } = $props();
@@ -75,11 +75,9 @@
 		const v = failure?.values;
 		const enabled = view.durations.filter((d) => d.enabled).map((d) => d.value as number);
 		const duration = Number(v?.duration);
-		const partySize = Number(v?.partySize);
 		return {
 			contact: { name: v?.name ?? '', email: v?.email ?? '', mobile: v?.mobile ?? '' },
 			duration: enabled.includes(duration) ? duration : view.duration,
-			partySize: view.partySizes.includes(partySize) ? partySize : view.partySize,
 			errors: failure?.errors ?? {}
 		};
 	}
@@ -87,7 +85,6 @@
 
 	let contact = $state(start.contact);
 	let duration = $state(start.duration);
-	let partySize = $state(start.partySize);
 	let errors: BookingErrors = $state(start.errors);
 	/** Set by a submit with errors; the summary counts the contact fields. */
 	let summary = $state(Object.keys(start.errors).length > 0);
@@ -157,14 +154,11 @@
 		if (errors[field] && validateContactField(field, contact[field]) === null) delete errors[field];
 	}
 
-	/** Mirrors the choice into `?d=&p=`, read from the changed radio itself so it never lags behind. */
+	/** Mirrors the choice into `?d=`, read from the changed radio itself so it never lags behind. */
 	function syncQuery(event: Event) {
 		const input = event.currentTarget as HTMLInputElement;
-		const d = input.name === 'duration' ? input.value : String(duration);
-		const p = input.name === 'partySize' ? input.value : String(partySize);
 		const url = new URL((page.shallow?.url ?? page.url).href);
-		url.searchParams.set('d', d);
-		url.searchParams.set('p', p);
+		url.searchParams.set('d', input.value);
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the current page, new query
 		void goto(url, { shallow: true, replace: true, state: {} });
 	}
@@ -271,15 +265,6 @@
 			{/if}
 		{/snippet}
 	</SegmentedControl>
-
-	<SegmentedControl
-		id="book-people"
-		legend={m.section_people()}
-		name="partySize"
-		options={view.partySizes.map((n) => ({ value: n, text: String(n) }))}
-		bind:value={partySize}
-		onchange={syncQuery}
-	/>
 
 	<fieldset class="contact">
 		<legend>{m.section_contact()}</legend>
