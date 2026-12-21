@@ -58,7 +58,8 @@ describe('loadSettings', () => {
 			['interval', 'Startzeiten', '?/interval', 'Gilt nur für neue Buchungen.'],
 			['changeover', 'Wechselzeit', '?/changeover', 'Gilt nur für neue Buchungen.'],
 			['horizon', 'Buchungshorizont', '?/horizon', null],
-			['preheat', 'Vorheizzeit', '?/preheatCheck', null],
+			['heat', 'Kalt- / Heissstart', '?/heat', 'Eingeschaltet: Gäste sehen bei jeder Zeit, ob die Sauna schon heiss ist, und bekommen eine Mail, wenn sich das ändert. Ausgeschaltet: Die Mails verweisen stattdessen auf den Buchungskalender.'],
+			['preheat', 'Vorheizzeit', '?/preheatCheck', 'Wirkt nur, wenn die Hinweise zu Kalt- und Heissstart eingeschaltet sind.'],
 			['keybox', 'Schlüsselbox-Code', '?/keybox', 'Gilt für jede Schlüsselmail ab jetzt; verschickte Mails bleiben.'],
 			['lock', 'Zahlenschloss-Code', '?/lock', 'Für das Zahlenschloss am Badi-Eingang. Geht mit jeder Schlüsselmail ab jetzt mit.'],
 			['instructions', 'Anleitung DE / EN', '?/instructions', null],
@@ -94,6 +95,7 @@ describe('loadSettings', () => {
 			interval: [['minutes', 'Alle … Minuten ab Öffnung', '60', 'number']],
 			changeover: [['minutes', 'Minuten', '15', 'number']],
 			horizon: [['days', 'Tage', '180', 'number']],
+			heat: [['notices', 'Hinweise einschalten', '', 'checkbox']],
 			preheat: [
 				['min', 'Kürzeste Zeit (Minuten)', '30', 'number'],
 				['max', 'Längste Zeit (Minuten)', '40', 'number']
@@ -112,8 +114,8 @@ describe('loadSettings', () => {
 			password: [['password', 'Neues Passwort', '', 'password']]
 		});
 		expect(view.cards.filter((c) => c.paired).map((c) => c.card)).toEqual(['season', 'hours', 'preheat']);
-		expect(view.cards.filter((c) => c.choices).map((c) => c.card)).toEqual(['durations']);
-		expect(view.cards.map((c) => c.submitLabel)).toEqual(Array(13).fill('Speichern'));
+		expect(view.cards.filter((c) => c.choices).map((c) => c.card)).toEqual(['durations', 'heat']);
+		expect(view.cards.map((c) => c.submitLabel)).toEqual(Array(14).fill('Speichern'));
 		expect(view.cards.find((c) => c.card === 'season')).toMatchObject({ hidden: [{ name: 'id', value: '1' }], readOnly: null });
 		expect(view.errors.settings_season_order).toBe('Das Ende muss nach dem Beginn liegen.');
 		expect(view.errors.settings_season_overlap).toBe('Diese Daten überschneiden sich mit einer anderen Saison.');
@@ -122,8 +124,15 @@ describe('loadSettings', () => {
 		expect(view.errors.settings_preheat_swapped).toBe('Die kürzeste Zeit darf nicht länger sein als die längste.');
 		expect(view.errors.settings_contact_invalid).toBe('Diese E-Mail-Adresse stimmt so nicht. Bitte prüf sie.');
 		expect(view.errors.settings_hours_order).toBe('„Bis“ muss nach „Von“ liegen.');
-		expect(view.cards.map((c) => c.flag)).toEqual(Array(13).fill(null));
+		expect(view.cards.map((c) => c.flag)).toEqual(Array(14).fill(null));
 		expect(view.cards.flatMap((c) => c.groups)).toEqual([]);
+	});
+
+	it('ticks the heat card and drops the pre-heat note while the heat notices are on', () => {
+		sqlite.exec('update setting set heat_notices = 1');
+		const cards = loadSettings('de', NOW, db).cards;
+		expect(cards.find((c) => c.card === 'heat')?.fields[0].value).toBe('on');
+		expect(cards.find((c) => c.card === 'preheat')?.note).toBeNull();
 	});
 
 	it('is in English', () => {
@@ -135,6 +144,7 @@ describe('loadSettings', () => {
 			'Start times',
 			'Changeover',
 			'Booking horizon',
+			'Cold / hot start',
 			'Pre-heat window',
 			'Keybox code',
 			'Combination lock code',
@@ -146,7 +156,7 @@ describe('loadSettings', () => {
 		expect(view.errors.settings_changeover_range).toBe('Please enter 0 to 60, in steps of 5.');
 		expect(view.errors.settings_season_order).toBe('The end must be after the start.');
 		expect(view.cards[0].fields.map((f) => f.label)).toEqual(['Start', 'End']);
-		expect(view.cards[7].fields.map((f) => f.label)).toEqual(['Code']);
+		expect(view.cards[8].fields.map((f) => f.label)).toEqual(['Code']);
 	});
 
 	it('flags the bookings outside new hours on the hours card, linked, until they pass', () => {
@@ -197,6 +207,13 @@ describe('preheatDialog', () => {
 		});
 		expect(preheatDialog(impact(3), 'de').what).toBe('30–40 → 40–50 Minuten · 3 Buchungen bekommen eine neue Ankunftszeit');
 		expect(preheatDialog(impact(0), 'de').what).toBe('30–40 → 40–50 Minuten · 0 Buchungen bekommen eine neue Ankunftszeit');
+	});
+
+	it('ticks the heat card and drops the pre-heat note while the heat notices are on', () => {
+		sqlite.exec('update setting set heat_notices = 1');
+		const cards = loadSettings('de', NOW, db).cards;
+		expect(cards.find((c) => c.card === 'heat')?.fields[0].value).toBe('on');
+		expect(cards.find((c) => c.card === 'preheat')?.note).toBeNull();
 	});
 
 	it('is in English', () => {

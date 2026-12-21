@@ -92,6 +92,13 @@
       "when": 1796736870148,
       "tag": "0012_operator_adjustments",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1797879789339,
+      "tag": "0013_heat_notices",
+      "breakpoints": true
     }
   ]
 }

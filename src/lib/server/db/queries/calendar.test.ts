@@ -31,7 +31,8 @@ describe('getSettings and getSeasons', () => {
 			preheatMinMin: 30,
 			preheatMaxMin: 40,
 			durations: [60, 90, 120, 150, 180],
-			slotIntervalMin: 30
+			slotIntervalMin: 30,
+			heatNotices: true
 		});
 		expect(getSeasons(db)).toEqual([{ startDate: '2027-01-09', endDate: '2027-04-30' }]);
 	});

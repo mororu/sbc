@@ -112,7 +112,7 @@ export type AdminRowContext = {
 	now: Instant;
 	locale: Locale;
 	seasons: Season[];
-	settings: Pick<Settings, 'openMinute' | 'closeMinute'>;
+	settings: Pick<Settings, 'openMinute' | 'closeMinute' | 'heatNotices'>;
 	/** The current keybox code setting, or null when unset. */
 	keyboxCode: string | null;
 };
@@ -227,8 +227,9 @@ export type AdminDayView = {
 			name: string;
 			email: string;
 			mobile: string;
-			notice: string;
-			lastTold: string;
+			/** Both null while the heat notices are off: the table leaves the columns out. */
+			notice: string | null;
+			lastTold: string | null;
 			code: string;
 		};
 	};
@@ -350,8 +351,8 @@ export function buildAdminDayView(input: {
 				name: m.admin_term_name({}, { locale }),
 				email: m.admin_term_email({}, { locale }),
 				mobile: m.admin_term_mobile({}, { locale }),
-				notice: m.admin_term_notice_now({}, { locale }),
-				lastTold: m.admin_term_last_told({}, { locale }),
+				notice: context.settings.heatNotices ? m.admin_term_notice_now({}, { locale }) : null,
+				lastTold: context.settings.heatNotices ? m.admin_term_last_told({}, { locale }) : null,
 				code: m.admin_col_keybox_code({}, { locale })
 			}
 		}
@@ -425,8 +426,8 @@ export type AdminBookingView = {
 	started: string | null;
 	/** Name · E-Mail · Handy · Personen · Dauer · Schlüsselmail. */
 	details: AdminDetailItem[];
-	/** "Hinweis jetzt" and "Zuletzt gesagt". */
-	notices: { now: AdminNoticeItem; lastTold: AdminNoticeItem };
+	/** "Hinweis jetzt" and "Zuletzt gesagt"; null while the heat notices are off. */
+	notices: { now: AdminNoticeItem; lastTold: AdminNoticeItem } | null;
 	changed: string | null;
 	oldCode: string | null;
 	/** "Liegt ausserhalb der neuen Zeiten. Bleibt gültig." */
@@ -588,11 +589,13 @@ export function buildAdminBookingView(
 			{ term: m.admin_term_duration({}, { locale }), value: m.admin_duration({ minutes: booking.durationMin }, { locale }), href: null },
 			{ term: m.admin_term_keybox({}, { locale }), value: keyboxStatus(booking.keybox, now, locale), href: null }
 		],
-		notices: {
-			// A notice now that cannot be derived is a dash: "nicht gespeichert" is only for the last-told one.
-			now: { term: m.admin_term_notice_now({}, { locale }), notice: row.notice, missing: dash },
-			lastTold: { term: m.admin_term_last_told({}, { locale }), notice: row.lastTold, missing: m.admin_notice_none({}, { locale }) }
-		},
+		notices: context.settings.heatNotices
+			? {
+					// A notice now that cannot be derived is a dash: "nicht gespeichert" is only for the last-told one.
+					now: { term: m.admin_term_notice_now({}, { locale }), notice: row.notice, missing: dash },
+					lastTold: { term: m.admin_term_last_told({}, { locale }), notice: row.lastTold, missing: m.admin_notice_none({}, { locale }) }
+				}
+			: null,
 		changed: row.changed,
 		oldCode: row.oldCode,
 		flag: row.flag ? m.admin_flag_detail({}, { locale }) : null,

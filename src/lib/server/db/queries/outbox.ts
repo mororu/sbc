@@ -85,7 +85,8 @@ export function getHeldKeyboxRows(now: Instant, db: Db = getDb()): HeldKeyboxRow
 /**
  * The outbox rows of every live booking that has not started at `now` (AD-21), by booking id, with
  * the current pre-heat maximum, for `callList`/`sendProblems`. A booking drops off once it starts. Selects no contact
- * data and no keybox code. With `bookingId`, only that booking's rows (the mark-called command's read).
+ * data and no keybox code. While the heat notices are off, heat-change rows are left out: nobody is
+ * phoned about them. With `bookingId`, only that booking's rows (the mark-called command's read).
  */
 export function getSendProblemRows(
 	now: Instant,
@@ -114,11 +115,12 @@ export function getSendProblemRows(
 		)
 		.orderBy(booking.startAt, booking.id, outbox.id)
 		.all();
-	const settings = db.select({ preheatMaxMin: setting.preheatMaxMin }).from(setting).where(eq(setting.id, 1)).get();
+	const settings = db.select({ preheatMaxMin: setting.preheatMaxMin, heatNotices: setting.heatNotices }).from(setting).where(eq(setting.id, 1)).get();
 	if (!settings) throw new Error('The setting row is missing');
-	const { preheatMaxMin } = settings;
+	const { preheatMaxMin, heatNotices } = settings;
 	const byBooking = new Map<number, SendProblemEntry>();
 	for (const { bookingId, start, createdAt, ...row } of rows) {
+		if (!heatNotices && row.kind === 'heat_change') continue;
 		let entry = byBooking.get(bookingId);
 		if (!entry) byBooking.set(bookingId, (entry = { start, createdAt, preheatMaxMin, rows: [] }));
 		entry.rows.push(row);

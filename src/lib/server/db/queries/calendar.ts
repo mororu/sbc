@@ -17,7 +17,8 @@ export function getSettings(db: Db = getDb()): Settings {
 			preheatMinMin: setting.preheatMinMin,
 			preheatMaxMin: setting.preheatMaxMin,
 			durations: setting.durations,
-			slotIntervalMin: setting.slotIntervalMin
+			slotIntervalMin: setting.slotIntervalMin,
+			heatNotices: setting.heatNotices
 		})
 		.from(setting)
 		.get();

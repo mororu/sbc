@@ -9,6 +9,9 @@
 //   refuses `stale` when its token differs from the posted one, writes the window, then lets the
 //   heat-change helper upsert or cancel the heat-change rows of every future live booking. A window
 //   equal to the current one writes nothing.
+// - heat (the hot/cold-start notices on or off): switching on lets the heat-change helper compare every
+//   future live booking with what its guest was last told. Switching off writes the column only; the
+//   next claim cancels the open heat-change rows.
 // - season (Story 3.8, AD-25): edits a season row in place (`id`) or adds the next one (`id` null).
 //   A missing row is `not_found`; a row that ended before today (Zurich) is frozen (`past`); an end
 //   before today is `past` with `field: 'end'`; on a row that started before today the start cannot
@@ -41,6 +44,7 @@ export type ChangeSettingsInput =
 	| { card: 'changeover'; changeoverMin: number }
 	| { card: 'horizon'; horizonDays: number }
 	| { card: 'preheat'; minMin: number; maxMin: number; impactToken: string }
+	| { card: 'heat'; heatNotices: boolean }
 	| { card: 'instructions'; de: string; en: string }
 	| { card: 'confirmation'; de: string; en: string }
 	| { card: 'contact'; contact: string };
@@ -101,6 +105,8 @@ function columnsOf(input: ChangeSettingsInput): Partial<typeof setting.$inferIns
 			if (!onStep(minMin, 15, 90, 5) || !onStep(maxMin, 15, 90, 5) || minMin > maxMin) return null;
 			return { preheatMinMin: minMin, preheatMaxMin: maxMin };
 		}
+		case 'heat':
+			return typeof input.heatNotices === 'boolean' ? { heatNotices: input.heatNotices } : null;
 		case 'instructions': {
 			const parsed = parseSettingsCard('instructions', { de: input.de, en: input.en });
 			return parsed.ok ? { keyboxInstructionsDe: parsed.value.de, keyboxInstructionsEn: parsed.value.en } : null;
@@ -135,12 +141,13 @@ export function changeSettings(input: ChangeSettingsInput, options: { now?: Inst
 			const impact = getPreheatImpact({ minMin: input.minMin, maxMin: input.maxMin }, now, db);
 			if (impact.token !== input.impactToken) return { ok: false, code: 'stale' };
 		}
+		const switchedOn = input.card === 'heat' && input.heatNotices && !getSettings(db).heatNotices;
 		// Saving the hours, changed or not, confirms them (Story 5.5).
 		const stamped = input.card === 'hours' ? { ...columns, hoursConfirmedAt: now } : columns;
 		const updated = db.update(setting).set(stamped).where(eq(setting.id, 1)).run();
 		if (updated.changes !== 1) throw new Error('The setting row is missing');
 		// After the write, so the helper's notices see the new window.
-		if (input.card === 'preheat') {
+		if (input.card === 'preheat' || switchedOn) {
 			enqueueHeatChanges(
 				getFutureLiveBookings(now, db).map((b) => b.id),
 				{ now, db }

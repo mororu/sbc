@@ -20,7 +20,7 @@ import {
 import type { Instant, Locale } from '#lib/time/index.ts';
 import { now as clockNow } from '../clock.ts';
 import { getDb, type Db } from '../db/index.ts';
-import { currentNotice, getKeyboxSettings } from '../db/queries/index.ts';
+import { currentNotice, getKeyboxSettings, getSettings } from '../db/queries/index.ts';
 import { booking, outbox, workerHeartbeat } from '../db/schema.ts';
 import {
 	cancelOpenHeatChanges,
@@ -47,7 +47,7 @@ export type ClaimedRow = {
 	attempts: number;
 	/**
 	 * Canonical Notice JSON frozen at claim: the notice at booking for a confirmation, the current
-	 * notice for a keybox or heat-change row. Null for a booking made before notices were stored.
+	 * notice for a keybox or heat-change row. Null while the heat notices are off, or when none is stored.
 	 */
 	snapshotNotice: string | null;
 	/** The trimmed keybox code frozen at claim: the record of what was sent. Null for other kinds. */
@@ -153,7 +153,8 @@ export function releaseStaleClaims(options: Options = {}): ReleaseResult {
 /**
  * Claims the next row to send, in one transaction:
  * 1. Sweep: open rows of deleted bookings are cancelled; open rows of bookings whose start has come
- *    expire; open heat-change rows whose keybox row is in flight, retrying or finished are cancelled.
+ *    expire; open heat-change rows whose keybox row is in flight, retrying or finished are cancelled,
+ *    and all open heat-change rows while the heat notices are off.
  * 2. Pick: due open rows of a sendable kind, by due time, kind and id. Skipped (left as they are):
  *    a keybox or heat-change row while its booking's confirmation is open or in flight, and a held
  *    keybox row whose code or instructions in the booking's locale are unset (the worker logs it);
@@ -164,7 +165,8 @@ export function releaseStaleClaims(options: Options = {}): ReleaseResult {
  * 4. Claim: `in_flight`, freezing the snapshot. A confirmation: the notice at booking and the
  *    locale. A keybox row: the current notice (or the notice at booking), the trimmed code and the
  *    locale; the booking's open heat-change rows are cancelled. A heat-change row: the current
- *    notice, the last-told notice, the locale and the urgent flag.
+ *    notice, the last-told notice, the locale and the urgent flag. While the heat notices are off, the
+ *    notice of a confirmation or keybox row is null: the email points to the calendar instead.
  */
 export function claimDueRow(options: Options = {}): ClaimResult {
 	const { db, now } = resolve(options);
@@ -195,6 +197,14 @@ export function claimDueRow(options: Options = {}): ClaimResult {
 			.set({ state: 'cancelled', outcomeAt: now })
 			.where(and(open, eq(outbox.kind, 'heat_change'), inArray(outbox.bookingId, keyboxDone)))
 			.run();
+
+		const { heatNotices } = getSettings(db);
+		if (!heatNotices) {
+			db.update(outbox)
+				.set({ state: 'cancelled', outcomeAt: now })
+				.where(and(open, eq(outbox.kind, 'heat_change')))
+				.run();
+		}
 
 		const kindRank = sql.join(
 			[sql`CASE ${outbox.kind}`, ...KIND_ORDER.map((k, i) => sql`WHEN ${k} THEN ${i}`), sql`END`],
@@ -269,9 +279,10 @@ export function claimDueRow(options: Options = {}): ClaimResult {
 				};
 			} else {
 				const isKeybox = due.kind === 'keybox';
+				// The keybox notice is the current one; without one, the notice at booking stands in.
+				const notice = isKeybox ? (currentNotice(due.bookingId, db) ?? due.noticeAtBooking) : due.noticeAtBooking;
 				snapshot = {
-					// The keybox notice is the current one; without one, the notice at booking stands in.
-					snapshotNotice: isKeybox ? (currentNotice(due.bookingId, db) ?? due.noticeAtBooking) : due.noticeAtBooking,
+					snapshotNotice: heatNotices ? notice : null,
 					snapshotKeyboxCode: isKeybox ? keybox.code : null,
 					snapshotLockCode: isKeybox ? keybox.lockCode : null,
 					snapshotLocale: due.locale,

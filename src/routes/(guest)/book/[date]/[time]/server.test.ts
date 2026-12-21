@@ -137,6 +137,7 @@ describe('book flow', () => {
 					date: 'Dienstag, 12. Januar',
 					heading: 'Gebucht!',
 					badge: { heat: 'cold', text: 'Kaltstart: komm zwischen 17:20 und 17:30 und heiz ein.' },
+					calendar: null,
 					changed: null,
 					revisit: null,
 					keybox: 'Die Zugangscodes (Schlüsselbox und Zahlenschloss) bekommst du am Mo 11. Januar um 18:00.',

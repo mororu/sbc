@@ -11,6 +11,7 @@ import { markCalled } from './mark-called.ts';
 import { claimDueRow } from './outbox.ts';
 import { fileDb, removeFileDb, secondConnection, type Db, type Sqlite } from '#lib/server/test/db.ts';
 import { insertBlockRow, insertBookingRow } from '#lib/server/test/rows.ts';
+import { heatNoticesOn } from '#lib/server/test/settings.ts';
 
 /** When set, the feed reports every current notice as unknown (e.g. a booking missing from its day data). */
 const feedSwitch = vi.hoisted(() => ({ unknownCurrent: false }));
@@ -39,6 +40,7 @@ let db: Db;
 beforeEach(() => {
 	feedSwitch.unknownCurrent = false;
 	({ dir, sqlite, db } = fileDb('sauna-called-'));
+	heatNoticesOn(sqlite);
 });
 
 afterEach(() => {

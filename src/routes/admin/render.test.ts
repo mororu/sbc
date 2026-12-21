@@ -177,7 +177,7 @@ const context: AdminRowContext = {
 	now: NOW,
 	locale: 'de',
 	seasons: [{ startDate: '2027-01-09', endDate: '2027-03-31' }],
-	settings: { openMinute: 960, closeMinute: 1320 },
+	settings: { openMinute: 960, closeMinute: 1320, heatNotices: true },
 	keyboxCode: '4711'
 };
 const COLD = { heat: 'cold', earliest: '2027-01-12T15:35:00Z', latest: '2027-01-12T15:45:00Z' } as const;

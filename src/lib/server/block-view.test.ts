@@ -198,7 +198,7 @@ describe('admin day view: blocks', () => {
 			bookings,
 			stripDates: ['2027-01-11'],
 			flaggedDates: new Set(),
-			context: { now: NOW, locale: 'de', seasons: [], settings: { openMinute: 600, closeMinute: 1320 }, keyboxCode: null },
+			context: { now: NOW, locale: 'de', seasons: [], settings: { openMinute: 600, closeMinute: 1320, heatNotices: true }, keyboxCode: null },
 			replies: buildReplies([], 0, 'de'),
 			blocks
 		});

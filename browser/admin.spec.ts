@@ -6,6 +6,7 @@ const HOT = '{"heat":"hot","earliest":null,"latest":null}';
 test('an admin signs in and deletes a booking through the impact dialog', async ({ app, page }) => {
 	// Tomorrow: Anna 16:00–17:00, Tom right behind her, told "hot".
 	const anna = app.addBooking({ start: '2027-01-13T15:00:00Z', name: 'Anna Meier', email: 'anna@example.ch', mobile: '+41791111111' });
+	app.run('update setting set heat_notices = 1');
 	const tom = app.addBooking({ start: '2027-01-13T16:15:00Z', name: 'Tom Brunner', email: 'tom@example.ch', mobile: '+41792222222', lastTold: HOT });
 	await signIn(page, app, `/admin/booking/${anna}`);
 	await expectNoSidewaysScroll(page);
@@ -45,6 +46,7 @@ test('an admin signs in and deletes a booking through the impact dialog', async 
 test('the admin day table fits at 1024 px', async ({ app, page }) => {
 	await page.setViewportSize({ width: 1024, height: 768 });
 	// Ordinary lengths: a long email address widens the table beyond the page (deferred work, Story 5.7).
+	app.run('update setting set heat_notices = 1');
 	const lena = app.addBooking({ start: '2027-01-13T10:00:00Z', name: 'Lena Huber', email: 'lena@example.ch', mobile: '+41791234567', lastTold: HOT });
 	app.addOutbox(lena, 'keybox', 'accepted', '2027-01-12T10:00:00Z');
 	app.addBooking({ start: '2027-01-13T15:00:00Z', name: 'Anna Meier', email: 'anna.meier@example.ch', mobile: '+41791111111' });
@@ -65,6 +67,7 @@ test('the admin day table fits at 1024 px', async ({ app, page }) => {
 
 test('an admin works the call list with "Angerufen"', async ({ app, page }) => {
 	// Today: Tom was told "hot" in an accepted keybox email; nobody is before him any more.
+	app.run('update setting set heat_notices = 1');
 	const tom = app.addBooking({ start: '2027-01-12T16:15:00Z', name: 'Tom Brunner', email: 'tom@example.ch', mobile: '+41794123581', lastTold: HOT });
 	app.addOutbox(tom, 'keybox', 'accepted', '2027-01-11T16:15:00Z');
 	const ben = app.addBooking({ start: '2027-01-12T18:00:00Z', name: 'Ben Arnold', email: 'ben@example.ch', mobile: '+41794123582', lastTold: HOT });

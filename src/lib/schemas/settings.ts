@@ -13,7 +13,8 @@
 // break). The operator adjustments (2026-12) add durations (`d30` … `d240`: a checkbox per offered
 // duration, "on" when ticked, at least one), interval (`minutes`: 15–240 in steps of 15), lock
 // (`code`: the combination lock code, the keybox code's rules) and confirmation (`de`, `en`: the
-// visit information in the confirmation email, the instructions' rules); the horizon goes up to 180
+// visit information in the confirmation email, the instructions' rules); heat (`notices`: a checkbox)
+// switches the hot/cold-start notices; the horizon goes up to 180
 // days. Imports nothing from the app (the date check is
 // the block form's `isCalendarDate`, as `#lib/time` may not be imported here).
 import * as v from 'valibot';
@@ -28,6 +29,7 @@ export const SETTINGS_CARDS = [
 	'interval',
 	'changeover',
 	'horizon',
+	'heat',
 	'preheat',
 	'keybox',
 	'lock',
@@ -46,6 +48,7 @@ export const SETTINGS_FIELDS = {
 	interval: ['minutes'],
 	changeover: ['minutes'],
 	horizon: ['days'],
+	heat: ['notices'],
 	preheat: ['min', 'max'],
 	keybox: ['code'],
 	lock: ['code'],
@@ -129,6 +132,7 @@ export type SettingsInput = {
 	interval: { slotIntervalMin: number };
 	changeover: { changeoverMin: number };
 	horizon: { horizonDays: number };
+	heat: { heatNotices: boolean };
 	preheat: { minMin: number; maxMin: number };
 	keybox: { code: string };
 	lock: { code: string };
@@ -240,6 +244,11 @@ const schemas = {
 	horizon: v.pipe(
 		v.object({ days: wholeNumber(HORIZON_RANGE, 'settings_horizon_range') }),
 		v.transform((value) => ({ horizonDays: value.days }))
+	),
+	/** One checkbox: "on" when ticked, anything else is off. */
+	heat: v.pipe(
+		v.object({ notices: v.string() }),
+		v.transform((value) => ({ heatNotices: value.notices === 'on' }))
 	),
 	preheat: v.pipe(
 		v.object({ min: wholeNumber(PREHEAT_RANGE, 'settings_preheat_range'), max: wholeNumber(PREHEAT_RANGE, 'settings_preheat_range') }),

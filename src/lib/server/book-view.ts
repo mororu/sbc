@@ -56,11 +56,8 @@ export type BookView = {
 		/** "Zurück zu Dienstag, 12. Januar" */
 		name: string;
 	};
-	heat: HeatState;
-	/** "Schon heiss" / "Kaltstart"; CSS uppercases it. */
-	label: string;
-	/** The same heat notice the row showed. */
-	notice: string;
+	/** The state badge and the heat notice the row showed (the label is uppercased by CSS); null while the heat notices are off. */
+	warmth: { heat: HeatState; label: string; notice: string } | null;
 	durations: DurationOption[];
 	/** Why some durations are not possible, or null when all are. */
 	unavailable: string | null;
@@ -178,9 +175,13 @@ export function buildBookView(input: {
 			text: formatDateTitle(date, locale),
 			name: m.book_back_name({ date: formatDateLong(date, locale) }, { locale })
 		},
-		heat: offer.heat,
-		label: offer.heat === 'hot' ? m.heat_hot_label({}, { locale }) : m.heat_cold_label({}, { locale }),
-		notice: offerNoticeText(offer, now, locale),
+		warmth: settings.heatNotices
+			? {
+					heat: offer.heat,
+					label: offer.heat === 'hot' ? m.heat_hot_label({}, { locale }) : m.heat_cold_label({}, { locale }),
+					notice: offerNoticeText(offer, now, locale)
+				}
+			: null,
 		durations: settings.durations.map((value) => {
 			const end = formatTime(addMinutes(offer.start, value));
 			return {

@@ -62,7 +62,9 @@ export const setting = sqliteTable(
 		lockCode: text(),
 		/** The visit information in the confirmation email, per locale ("# " lines are headings). NULL or blank: left out. */
 		confirmationInfoDe: text(),
-		confirmationInfoEn: text()
+		confirmationInfoEn: text(),
+		/** Whether guests and admins see the hot/cold-start notices and guests get heat-change emails. Off by default. */
+		heatNotices: integer({ mode: 'boolean' }).notNull().default(false)
 	},
 	(t) => [
 		check('setting_single_row', sql`${t.id} = 1`),

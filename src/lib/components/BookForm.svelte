@@ -232,9 +232,7 @@
 	back={view.back}
 	time={view.time}
 	datetime={view.datetime}
-	heat={view.heat}
-	label={view.label}
-	notice={view.notice}
+	warmth={view.warmth}
 />
 
 <form method="POST" class="book" novalidate use:enhance={submit}>

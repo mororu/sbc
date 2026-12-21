@@ -8,6 +8,7 @@ import { loadAdminHome } from './admin-view.ts';
 import { buildCallItem, buildCallList, callDateLine, loadCalls } from './call-view.ts';
 import { memoryDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
 import { insertBookingRow } from '#lib/server/test/rows.ts';
+import { heatNoticesOn } from '#lib/server/test/settings.ts';
 
 const NOW = '2027-01-12T10:06:00Z';
 const HOT: Notice = { heat: 'hot', earliest: null, latest: null };
@@ -18,6 +19,7 @@ let db: Db;
 
 beforeEach(() => {
 	({ sqlite, db } = memoryDb());
+	heatNoticesOn(sqlite);
 	sqlite.exec("update setting set keybox_code = ' 4711 '");
 });
 

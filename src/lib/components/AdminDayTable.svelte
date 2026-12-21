@@ -4,7 +4,8 @@
 	last told · keybox code sent. The time is the row header (`<th scope="row">`), and the whole row
 	links to the booking detail through one stretched link on it (`::after`, inset 0), so no
 	interactive content is nested. The notice columns show the heat state and the notice text; a
-	missing notice is a dash with hidden "nicht gespeichert". Email and mobile are text here; the
+	missing notice is a dash with hidden "nicht gespeichert"; with the heat notices off both columns are
+	left out and the flag stands with the name. Email and mobile are text here; the
 	detail has the links. A block (Story 3.5) is a row of its own in start order: its time range as the
 	row header and "Block · Reinigung" across the other columns, not a link.
 -->
@@ -16,7 +17,7 @@
 	let { entries, labels }: { entries: AdminDayView['entries']; labels: AdminDayView['labels'] } = $props();
 
 	/** A block's text spans every column after the time. */
-	const blockSpan = $derived(Object.keys(labels.columns).length - 1);
+	const blockSpan = $derived(Object.values(labels.columns).filter((label) => label !== null).length - 1);
 </script>
 
 {#snippet state(notice: AdminNotice | null)}
@@ -39,8 +40,8 @@
 			<th scope="col">{labels.columns.name}</th>
 			<th scope="col">{labels.columns.email}</th>
 			<th scope="col">{labels.columns.mobile}</th>
-			<th scope="col">{labels.columns.notice}</th>
-			<th scope="col">{labels.columns.lastTold}</th>
+			{#if labels.columns.notice}<th scope="col">{labels.columns.notice}</th>{/if}
+			{#if labels.columns.lastTold}<th scope="col">{labels.columns.lastTold}</th>{/if}
 			<th scope="col">{labels.columns.code}</th>
 		</tr>
 	</thead>
@@ -55,17 +56,23 @@
 			{@const row = entry.row}
 			<tr>
 				<th class="time" scope="row"><a class="stretch" href={row.href}><time datetime={row.datetime}>{row.time}</time></a></th>
-				<td>{row.name}</td>
+				{#if row.flag && !labels.columns.notice}
+					<td><span class="cell">{row.name}<ChangeTag text={row.flag} /></span></td>
+				{:else}
+					<td>{row.name}</td>
+				{/if}
 				<td class="contact">{row.emailText}</td>
 				<td class="contact num">{row.mobileText}</td>
-				<td>
-					<span class="cell">
-						{@render state(row.notice)}
-						{#if row.changed}<ChangeTag text={row.changed} />{/if}
-						{#if row.flag}<ChangeTag text={row.flag} />{/if}
-					</span>
-				</td>
-				<td><span class="cell">{@render state(row.lastTold)}</span></td>
+				{#if labels.columns.notice}
+					<td>
+						<span class="cell">
+							{@render state(row.notice)}
+							{#if row.changed}<ChangeTag text={row.changed} />{/if}
+							{#if row.flag}<ChangeTag text={row.flag} />{/if}
+						</span>
+					</td>
+				{/if}
+				{#if labels.columns.lastTold}<td><span class="cell">{@render state(row.lastTold)}</span></td>{/if}
 				<td class="num">
 					{#if row.oldCode}<ChangeTag text={row.oldCode} />{:else}{row.sentCode ?? '–'}{/if}
 				</td>

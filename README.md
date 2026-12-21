@@ -560,6 +560,17 @@ The settings card order is now Saison, Betriebszeiten, Buchungsdauer, Startzeite
 
 SQLite cannot change a CHECK in place, so the migration rebuilds `booking` and `setting` (and recreates the trigger `booking_notice_at_booking_immutable`, which the rebuild drops). drizzle runs all pending migrations in one transaction, where `PRAGMA foreign_keys` is a no-op, so `applyMigrations` turns foreign keys off around the migrator and runs `foreign_key_check` before turning them back on.
 
+## Heat notices on or off (2026-12)
+
+The hot/cold-start feature is a setting, `setting.heat_notices` (migration `0013_heat_notices.sql`, **off by default**, also for an existing database), switched on the card "Kalt- / Heissstart" (`heat`) of Einstellungen. Every section above that mentions hot, cold start, notices or heat-change emails describes the feature switched **on**. While it is off:
+
+- **Guests**: a free start time reads "Frei" with its duration limit only; the booking form has no state badge and no notice; the confirmation page shows no badge but `calendar_hint` ("Schau kurz vor deinem Besuch in den Buchungskalender: …") with a link to the booked day, until the start.
+- **Emails**: the confirmation and the keybox email carry the same hint with the URL of the booked day (`calendarBlock`, `BOOKING_ORIGIN` in `src/lib/content/website.ts`) instead of the notice. No heat-change email is enqueued, and the next claim cancels the open ones.
+- **Admins**: no heat states or notice columns, no warnings on the call list, and every impact is "Kein Effekt auf andere Buchungen.". The pre-heat window stays editable, with a note that it has no effect.
+- **Data**: a booking made while it is off stores no notice (`notice_at_booking` and `last_told_notice` stay null), because the guest was told none. Stored notices are kept but not shown. The analytics record still derives the heat state.
+
+The gates sit in the queries (`currentNotice`, `toldNotice`, `getConfirmation`, `getCallFeed`, `getSendProblemRows`, `adminBookings`), in `createBooking` and `claimDueRow`, and in the day and booking-form view models (`Settings.heatNotices`). Switching it on compares every future booking with what its guest was last told, so guests who were told a notice before and whose heat state changed meanwhile get a heat-change email; bookings made while it was off learn their notice from the keybox email.
+
 ## Scaffold decisions
 
 1. **Instants are UTC ISO 8601 text** with seconds and `Z`, e.g. `2027-01-12T17:00:00Z`, everywhere, including the notice JSON. It is readable in the database and in logs, sorts correctly as text, and round-trips through Temporal without loss. Wall-clock dates in URLs stay `yyyy-mm-dd`, times `hhmm`.

@@ -4,7 +4,8 @@
 // submit token. Returns a result; never throws for an expected outcome.
 // The booking's notice (AD-24) is the offer's notice, computed in the same transaction. It is stored
 // as both the notice at booking (never updated after this insert) and the last-told notice, and
-// compared with the notice the form displayed, so the confirmation can say it just changed.
+// compared with the notice the form displayed, so the confirmation can say it just changed. While the
+// heat notices are off the guest is told none, so none is stored and nothing counts as changed.
 // The confirmation email (Story 2.1) is one outbox row, due now, inserted in the same transaction.
 // So is the keybox email (Story 2.2), due at the keybox cutoff, or now when booked past it.
 // A new booking can change the notice of the one booking right after it (Story 2.3): the heat-change
@@ -136,7 +137,7 @@ export function createBooking(
 		if (seasonId === null) return { ok: false, code: 'conflict' };
 
 		const publicId = randomId();
-		const notice = serializeNotice(offer.notice);
+		const notice = settings.heatNotices ? serializeNotice(offer.notice) : null;
 		const inserted = db
 			.insert(booking)
 			.values({
@@ -169,7 +170,7 @@ export function createBooking(
 		const end = addMinutes(input.start, input.durationMin);
 		const affected = affectedBooking({ end, bookingId: inserted.id }, bookings, settings);
 		if (affected) enqueueHeatChanges([affected.id], { now, db });
-		return { ok: true, publicId, changed: !noticeEquals(offer.notice, input.displayedNotice) };
+		return { ok: true, publicId, changed: notice !== null && !noticeEquals(offer.notice, input.displayedNotice) };
 	});
 	return run.immediate();
 }

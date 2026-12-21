@@ -53,8 +53,9 @@ export type FreeRow = {
 	/** The start instant, for `<time datetime>`. */
 	datetime: Instant;
 	durations: Duration[];
-	heat: HeatState;
-	/** "Schon heiss" / "Kaltstart" in sentence case; CSS uppercases it. */
+	/** Null while the heat notices are off. */
+	heat: HeatState | null;
+	/** "Schon heiss" / "Kaltstart" ("Frei" while the heat notices are off) in sentence case; CSS uppercases it. */
 	label: string;
 	/** "Bis 90 Min. · Ofen läuft. Komm um 18:15." or null when there is nothing to say. */
 	notice: string | null;
@@ -159,6 +160,19 @@ export function buildDayView(input: {
 			const href = bookHref(date, offer.start);
 			const book = m.row_sr_book({}, { locale });
 			const limit = durationLimit(offer.durations, settings.durations, locale);
+			if (!settings.heatNotices) {
+				return {
+					kind: 'free',
+					time,
+					href,
+					datetime: offer.start,
+					durations: offer.durations,
+					heat: null,
+					label: m.free_label({}, { locale }),
+					notice: limit,
+					srText: [m.row_sr_free({ time }, { locale }), sentence(limit), book].filter(Boolean).join(' ')
+				};
+			}
 			if (offer.heat === 'hot') {
 				const heatNotice = offerNoticeText(offer, now, locale);
 				return {

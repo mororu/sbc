@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bookingByToken, currentNotice, getConfirmation } from './booking.ts';
 import { memoryDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
 import { insertBlockRow, insertBookingRow } from '#lib/server/test/rows.ts';
+import { heatNoticesOn } from '#lib/server/test/settings.ts';
 
 let sqlite: Sqlite;
 let db: Db;
@@ -11,6 +12,7 @@ const TOKEN = 'SUBMITTOKEN00000000000';
 
 beforeEach(() => {
 	({ sqlite, db } = memoryDb());
+	heatNoticesOn(sqlite);
 	insertBookingRow(sqlite, {
 		start: '2027-01-12T13:00:00Z',
 		durationMin: 90,

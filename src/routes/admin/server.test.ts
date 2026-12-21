@@ -24,6 +24,7 @@ import { actions as bookingActions, load as loadBooking } from './(portal)/booki
 import { actions as blocksActions, load as loadBlocks } from './(portal)/blocks/+page.server.ts';
 import { actions as newBlockActions, load as loadNewBlock } from './(portal)/blocks/new/+page.server.ts';
 import { insertBlockRow, insertBookingRow } from '#lib/server/test/rows.ts';
+import { heatNoticesOn } from '#lib/server/test/settings.ts';
 
 const clock = vi.hoisted(() => ({ now: '2027-01-12T09:00:00Z', locale: 'de' as 'de' | 'en', busy: false, createInvalid: false }));
 
@@ -75,6 +76,7 @@ const PASSWORD = 'correct horse battery';
 
 beforeAll(async () => {
 	applyMigrations();
+	heatNoticesOn(getDb().$client);
 	setAdminPassword({ hash: await hashPassword(PASSWORD), reset: false });
 });
 

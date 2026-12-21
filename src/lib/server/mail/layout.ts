@@ -7,7 +7,7 @@ import { m } from '#lib/paraglide/messages.js';
 import type { Locale } from '#lib/time/index.ts';
 
 /**
- * Text, or a link: a `mailto:` or `tel:` href with the address or number as its visible text. A
+ * Text, or a link: a `mailto:`, `tel:` or `https:` href with the address, number or URL as its visible text. A
  * newline in text is a line break (`<br>` in the HTML part).
  */
 export type Inline = string | { text: string; href: string };
