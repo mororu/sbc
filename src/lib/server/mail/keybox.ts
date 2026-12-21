@@ -1,7 +1,7 @@
 // The keybox email (FR-8; Story 2.2). Pure: rendered from the frozen snapshot (the current notice
 // at claim, the keybox and lock codes and the locale), the start time, the instructions in the booking's locale and
 // the admin contact, both read at send time (there is no snapshot column for them), and the claim
-// instant. The codes come first, each named (keybox, combination lock) and as real text with spaced
+// instant. The codes come first, in the order the guest needs them (combination lock at the Badi gate, then keybox), each named and as real text with spaced
 // characters, then the date and start, the notice that counts, the instructions and the cancel line. "Past" in the notice is judged at the claim.
 import { parseNotice } from '#lib/domain/index.ts';
 import { m } from '#lib/paraglide/messages.js';
@@ -61,8 +61,8 @@ export function renderKeybox(input: KeyboxInput): RenderedEmail {
 		{
 			type: 'details',
 			items: [
-				{ term: m.mail_code_keybox({}, { locale }), value: spacedCode(code) },
-				{ term: m.mail_code_lock({}, { locale }), value: spacedCode(lock) }
+				{ term: m.mail_code_lock({}, { locale }), value: spacedCode(lock) },
+				{ term: m.mail_code_keybox({}, { locale }), value: spacedCode(code) }
 			]
 		},
 		{ type: 'details', items: whenItems(start, locale) }

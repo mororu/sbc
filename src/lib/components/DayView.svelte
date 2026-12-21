@@ -1,5 +1,5 @@
 <!--
-	Calendar day view (UX-DR13, UX-DR14, UX-DR15): optional season note, the heading row with the
+	Calendar day view (UX-DR13, UX-DR14, UX-DR15): optional helpers-only and season notes, the heading row with the
 	day arrows, the strip row ("Heute" link, then the date strip), a polite status region, the empty
 	line, and the start-time list (#times, the skip link's target).
 	Everything is a plain link, so it works without JavaScript. With JavaScript, while SvelteKit
@@ -14,6 +14,7 @@
 	import { afterNavigate, goto } from '$app/navigation';
 	import { navigating, page } from '$app/state';
 	import DateStrip from './DateStrip.svelte';
+	import HelpersOnlyNote from './HelpersOnlyNote.svelte';
 	import Icon from './Icon.svelte';
 	import InlineMessage from './InlineMessage.svelte';
 	import PageTitle from './PageTitle.svelte';
@@ -126,6 +127,8 @@
 		{#key view.error.text}<InlineMessage text={view.error.text} focus />{/key}
 	</div>
 {/if}
+
+{#if view.helpersOnly}<HelpersOnlyNote text={view.helpersOnly} />{/if}
 
 {#if view.note}
 	<p class="note">{view.note}</p>

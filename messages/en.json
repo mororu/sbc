@@ -68,6 +68,7 @@
 	"season_before_heading": "Season opens {date}.",
 	"season_before_body": "Booking opens {date}.",
 	"season_soon_note": "Season opens {date}. Here are the first days.",
+	"helpers_only_note": "Until {date}, only helpers can book the sauna. From then on, booking is open to everyone.",
 	"season_after_heading": "The season is over.",
 	"season_after_body": "Thanks for coming, see you next winter.",
 	"row_sr_book": "Book.",

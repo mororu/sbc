@@ -552,7 +552,7 @@ Six changes the operators asked for before launch, in migration `0012_operator_a
 - **No party size.** The booking form, the confirmation page and email, the admin views and `analytics_booking` drop it; the migration rebuilds `booking` without `party_size` and drops the analytics column.
 - **Durations as a setting.** `setting.durations` holds the offered durations as text (`'60,120,180'`, seeded). The card Buchungsdauer offers checkboxes for 30–240 minutes in steps of 30 (`DURATION_OPTIONS`); at least one must stay checked. The booking CHECK allows exactly those values.
 - **Start-time grid.** `setting.slot_interval_min` (15–240 in steps of 15, seeded 60; card Startzeiten): a start time every so many minutes from opening. There are no more starts right after a booking (the old second and third kind) off the grid. A start is still hot when it lies exactly one changeover after a booking ends, so with the seeded changeover 15 and an hourly grid no start is hot unless the operators set changeover 0 or an interval that meets it (for example 15).
-- **Combination lock code.** `setting.lock_code` (card Zahlenschloss-Code), required like the keybox code: without it the keybox email is held and readiness reports it. The keybox email now lists both codes under "Deine Zugangscodes"; the claim freezes it as `outbox.snapshot_lock_code`.
+- **Combination lock code.** `setting.lock_code` (card Zahlenschloss-Code), required like the keybox code: without it the keybox email is held and readiness reports it. The keybox email now lists both codes under "Deine Zugangscodes", the combination lock first; the claim freezes it as `outbox.snapshot_lock_code`.
 - **Horizon up to 180 days.** The CHECK and the card allow 1–180; the migration sets the stored horizon to 180.
 - **Editable confirmation text.** `setting.confirmation_info_de` / `_en` (card Bestätigungsmail DE / EN), seeded with the former fixed text. In the email a blank line separates paragraphs and a line starting with `#` becomes a heading (`infoBlocks` in `mail/confirmation.ts`). A blank text leaves the block out.
 
@@ -570,6 +570,10 @@ The hot/cold-start feature is a setting, `setting.heat_notices` (migration `0013
 - **Data**: a booking made while it is off stores no notice (`notice_at_booking` and `last_told_notice` stay null), because the guest was told none. Stored notices are kept but not shown. The analytics record still derives the heat state.
 
 The gates sit in the queries (`currentNotice`, `toldNotice`, `getConfirmation`, `getCallFeed`, `getSendProblemRows`, `adminBookings`), in `createBooking` and `claimDueRow`, and in the day and booking-form view models (`Settings.heatNotices`). Switching it on compares every future booking with what its guest was last told, so guests who were told a notice before and whose heat state changed meanwhile get a heat-change email; bookings made while it was off learn their notice from the keybox email.
+
+## Helpers-only note (until 25 January 2027)
+
+Until the end of 24 January 2027 (Zurich) the calendar, including the season notice, shows on top that only helpers can book and that booking is public from 25 January. It is information only: no booking is refused. The date is `PUBLIC_BOOKING_FROM` in `src/lib/server/day-view.ts`; the note goes away by itself, and the code can be removed afterwards.
 
 ## Scaffold decisions
 
