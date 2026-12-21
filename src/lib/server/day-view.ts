@@ -28,6 +28,7 @@ import {
 	compareInstants,
 	formatDateLong,
 	formatDateTitle,
+	formatDateWithYear,
 	formatDayMonth,
 	formatDayNumber,
 	formatTime,
@@ -43,6 +44,15 @@ import {
 import { now as clockNow } from './clock.ts';
 import { bookHref, dayError, dayHref, HOME_HREF } from './guest-urls.ts';
 import { durationLimit, offerNoticeText, sentence } from './notice-text.ts';
+
+/** The first day of public booking: until then the calendar says that only helpers may book. Information only, nothing is refused. */
+const PUBLIC_BOOKING_FROM: LocalDate = '2027-01-25';
+
+/** The helpers-only note while today is before `PUBLIC_BOOKING_FROM`, whichever day is shown; null from then on. */
+function helpersOnlyNote(now: Instant, locale: Locale): string | null {
+	if (compareDates(today(now), PUBLIC_BOOKING_FROM) >= 0) return null;
+	return m.helpers_only_note({ date: formatDateWithYear(PUBLIC_BOOKING_FROM, locale) }, { locale });
+}
 
 export type FreeRow = {
 	kind: 'free';
@@ -105,6 +115,8 @@ export type DayView = {
 	heading: { eyebrow: string; date: string };
 	/** A refused booking (`?error=conflict|past&time=hhmm`): shown first in `main`, focused on load. */
 	error: { text: string } | null;
+	/** "Bis zum 25. Januar 2027 kann die Sauna nur von …" before public booking starts, else null. */
+	helpersOnly: string | null;
 	/** "Die Saison beginnt am 9. Januar. Hier sind die ersten Tage." when today is in no season. */
 	note: string | null;
 	rows: DayRow[];
@@ -130,6 +142,8 @@ export type SeasonView = {
 	heading: string;
 	/** The rest, below a hairline. */
 	body: string;
+	/** As in `DayView`. */
+	helpersOnly: string | null;
 };
 
 export type DayPage = DayView | SeasonView | { kind: 'redirect'; to: string };
@@ -290,6 +304,7 @@ export function buildDayView(input: {
 			eyebrow: date === today(now) ? m.day_today({}, { locale }) : formatWeekday(date, locale),
 			date: formatDayMonth(date, locale)
 		},
+		helpersOnly: helpersOnlyNote(now, locale),
 		note: input.seasonStartsOn
 			? m.season_soon_note({ date: formatDayMonth(input.seasonStartsOn, locale) }, { locale })
 			: null,
@@ -315,22 +330,26 @@ export function buildDayView(input: {
 /** Pure: the season notice for the before and after states. */
 export function buildSeasonView(
 	state: Exclude<CalendarState, { kind: 'open' }>,
-	locale: Locale
+	locale: Locale,
+	now: Instant
 ): SeasonView {
 	const title = m.calendar_title({}, { locale });
+	const helpersOnly = helpersOnlyNote(now, locale);
 	if (state.kind === 'before') {
 		return {
 			kind: 'season',
 			title,
 			heading: m.season_before_heading({ date: formatDayMonth(state.seasonStart, locale) }, { locale }),
-			body: m.season_before_body({ date: formatDayMonth(state.bookingOpens, locale) }, { locale })
+			body: m.season_before_body({ date: formatDayMonth(state.bookingOpens, locale) }, { locale }),
+			helpersOnly
 		};
 	}
 	return {
 		kind: 'season',
 		title,
 		heading: m.season_after_heading({}, { locale }),
-		body: m.season_after_body({}, { locale })
+		body: m.season_after_body({}, { locale }),
+		helpersOnly
 	};
 }
 
@@ -356,7 +375,7 @@ export function loadDayView(
 	const seasons = getSeasons(db);
 	const state = calendarState({ seasons, settings, now });
 
-	if (state.kind !== 'open' && date === null) return buildSeasonView(state, locale);
+	if (state.kind !== 'open' && date === null) return buildSeasonView(state, locale, now);
 	const todayDate = today(now);
 	const home =
 		state.kind === 'open' && !isBookableDay(todayDate, seasons, settings, now) ? state.firstDay : todayDate;

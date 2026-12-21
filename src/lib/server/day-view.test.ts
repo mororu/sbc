@@ -356,6 +356,18 @@ describe('buildDayView', () => {
 		expect(v.rows[0]).toMatchObject({ kind: 'free', time: '16:15' });
 	});
 
+	it('says that only helpers may book until 25 January 2027, Zurich time, whichever day is shown', () => {
+		const last = '2027-01-24T22:59:59Z'; // 23:59:59 on the 24th in Zurich
+		const text = 'Bis zum 25. Januar 2027 kann die Sauna nur von Helferinnen und Helfern gebucht werden. Ab dann ist sie öffentlich buchbar.';
+		expect(view({ date: '2027-01-24', now: last }).helpersOnly).toBe(text);
+		expect(view({ date: '2027-01-30', now: last }).helpersOnly).toBe(text);
+		expect(view({ date: '2027-01-24', now: last, locale: 'en' }).helpersOnly).toBe(
+			'Until 25 January 2027, only helpers can book the sauna. From then on, booking is open to everyone.'
+		);
+		expect(view({ date: '2027-01-25', now: '2027-01-24T23:00:00Z' }).helpersOnly).toBeNull();
+		expect(buildSeasonView({ kind: 'after' }, 'de', '2027-05-01T09:00:00Z').helpersOnly).toBeNull();
+	});
+
 	it('adds the season note when today is in no season', () => {
 		const v = view({ date: '2027-01-09', now: '2026-12-28T09:00:00Z', seasonStartsOn: '2027-01-09' });
 		expect(v.note).toBe('Die Saison beginnt am 9. Januar. Hier sind die ersten Tage.');
@@ -509,24 +521,25 @@ describe('buildDayView: browsing days', () => {
 
 describe('buildSeasonView', () => {
 	it('builds the before-season notice', () => {
-		expect(buildSeasonView({ kind: 'before', seasonStart: '2027-01-09', bookingOpens: '2026-12-26' }, 'de')).toEqual({
+		expect(buildSeasonView({ kind: 'before', seasonStart: '2027-01-09', bookingOpens: '2026-12-26' }, 'de', '2026-12-20T09:00:00Z')).toEqual({
 			kind: 'season',
 			title: 'Kalender',
 			heading: 'Die Saison beginnt am 9. Januar.',
-			body: 'Buchen kannst du ab dem 26. Dezember.'
+			body: 'Buchen kannst du ab dem 26. Dezember.',
+			helpersOnly: 'Bis zum 25. Januar 2027 kann die Sauna nur von Helferinnen und Helfern gebucht werden. Ab dann ist sie öffentlich buchbar.'
 		});
-		expect(buildSeasonView({ kind: 'before', seasonStart: '2027-01-09', bookingOpens: '2026-12-26' }, 'en')).toMatchObject({
+		expect(buildSeasonView({ kind: 'before', seasonStart: '2027-01-09', bookingOpens: '2026-12-26' }, 'en', '2026-12-20T09:00:00Z')).toMatchObject({
 			heading: 'Season opens 9 January.',
 			body: 'Booking opens 26 December.'
 		});
 	});
 
 	it('builds the after-season notice', () => {
-		expect(buildSeasonView({ kind: 'after' }, 'de')).toMatchObject({
+		expect(buildSeasonView({ kind: 'after' }, 'de', '2026-12-20T09:00:00Z')).toMatchObject({
 			heading: 'Die Saison ist vorbei.',
 			body: 'Danke fürs Kommen, bis nächsten Winter.'
 		});
-		expect(buildSeasonView({ kind: 'after' }, 'en')).toMatchObject({
+		expect(buildSeasonView({ kind: 'after' }, 'en', '2026-12-20T09:00:00Z')).toMatchObject({
 			heading: 'The season is over.',
 			body: 'Thanks for coming, see you next winter.'
 		});

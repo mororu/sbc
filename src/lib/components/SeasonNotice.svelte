@@ -3,6 +3,7 @@
 	The first sentence is the h1 in date-heading type; the rest is the body under a top hairline.
 -->
 <script lang="ts">
+	import HelpersOnlyNote from './HelpersOnlyNote.svelte';
 	import PageTitle from './PageTitle.svelte';
 	import type { SeasonView } from '#lib/server/day-view.ts';
 
@@ -10,6 +11,8 @@
 </script>
 
 <PageTitle title={notice.title} />
+
+{#if notice.helpersOnly}<HelpersOnlyNote text={notice.helpersOnly} />{/if}
 
 <section class="season-notice">
 	<h1>{notice.heading}</h1>
