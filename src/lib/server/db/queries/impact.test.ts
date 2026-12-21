@@ -6,6 +6,7 @@ import { keyboxStateOf, toldNotice } from './booking.ts';
 import { deletedBookingDate, firstName, getDeletionImpact } from './impact.ts';
 import { memoryDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
 import { insertBookingRow } from '#lib/server/test/rows.ts';
+import { heatNoticesOn } from '#lib/server/test/settings.ts';
 
 const HOT = '{"heat":"hot","earliest":null,"latest":null}';
 const COLD = '{"heat":"cold","earliest":"2027-01-12T15:35:00Z","latest":"2027-01-12T15:45:00Z"}';
@@ -16,6 +17,7 @@ let db: Db;
 
 beforeEach(() => {
 	({ sqlite, db } = memoryDb());
+	heatNoticesOn(sqlite);
 });
 
 afterEach(() => sqlite.close());

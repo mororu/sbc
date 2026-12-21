@@ -8,12 +8,12 @@ import { isPastKeyboxCutoff, keyboxCutoff, parseNotice } from '#lib/domain/index
 import { m } from '#lib/paraglide/messages.js';
 import { addMinutes, formatDateShort, formatTime, localDate, type Instant, type Locale } from '#lib/time/index.ts';
 import { badgeText } from '../notice-text.ts';
-import { cancelBlock, whenItems } from './blocks.ts';
+import { calendarBlock, cancelBlock, whenItems } from './blocks.ts';
 import { renderEmail, type Block, type RenderedEmail } from './layout.ts';
 
 export type ConfirmationInput = {
 	snapshot: {
-		/** Canonical Notice JSON; null for a booking made before notices were stored. */
+		/** Canonical Notice JSON; null while the heat notices are off, or when none is stored: then the calendar hint stands in. */
 		notice: string | null;
 		locale: Locale;
 	};
@@ -83,6 +83,8 @@ export function renderConfirmation(input: ConfirmationInput): RenderedEmail {
 	if (input.snapshot.notice !== null) {
 		const notice = badgeText(parseNotice(input.snapshot.notice), start, createdAt, locale);
 		blocks.push({ type: 'paragraph', content: [`${notice} ${m.mail_notice_may_change({}, { locale })}`] });
+	} else {
+		blocks.push(calendarBlock(start, locale));
 	}
 
 	const pastCutoff = isPastKeyboxCutoff(start, createdAt) || isPastKeyboxCutoff(start, input.claimedAt);

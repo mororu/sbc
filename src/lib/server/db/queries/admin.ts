@@ -38,7 +38,7 @@ const noticeOrNull = (json: string | null): Notice | null => {
  * has not started, with its outbox rows (`getSendProblemRows`), its last-told notice and the notice
  * it has now (`bookingNotice` over its day, read once per day). No contact data, no keybox code.
  * With `bookingId`, only that booking (the mark-called command's fresh read); the entry is the same
- * as in the full feed.
+ * as in the full feed. While the heat notices are off, both notices are null.
  */
 export function getCallFeed(
 	now: Instant,
@@ -75,8 +75,8 @@ export function getCallFeed(
 		};
 		feed.set(row.id, {
 			...sendEntry,
-			lastTold: noticeOrNull(row.lastTold),
-			current: self ? bookingNotice(self, bookings, blocks, preheat) : null
+			lastTold: settings.heatNotices ? noticeOrNull(row.lastTold) : null,
+			current: self && settings.heatNotices ? bookingNotice(self, bookings, blocks, preheat) : null
 		});
 	}
 	return feed;
@@ -173,9 +173,9 @@ export type AdminBooking = {
 	name: string | null;
 	email: string | null;
 	mobile: string | null;
-	/** The notice it has now (`bookingNotice` over its day), or null when it cannot be derived. */
+	/** The notice it has now (`bookingNotice` over its day), or null when it cannot be derived or the heat notices are off. */
 	current: Notice | null;
-	/** The notice the guest was last told, or null when unknown or unreadable. */
+	/** The notice the guest was last told, or null when unknown or unreadable, or the heat notices are off. */
 	lastTold: Notice | null;
 	/** The keybox row, or null when there is none. */
 	keybox: AdminKeyboxRow | null;
@@ -236,8 +236,8 @@ function adminBookings(where: SQL | undefined, db: Db): AdminBooking[] {
 		);
 		return {
 			...row,
-			current: self ? bookingNotice(self, day.bookings, day.blocks, preheat) : null,
-			lastTold: noticeOrNull(lastTold),
+			current: self && day.settings.heatNotices ? bookingNotice(self, day.bookings, day.blocks, preheat) : null,
+			lastTold: day.settings.heatNotices ? noticeOrNull(lastTold) : null,
 			keybox: keybox
 				? {
 						state: keybox.state,

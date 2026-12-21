@@ -48,7 +48,7 @@ const context = (over: Partial<AdminRowContext> = {}): AdminRowContext => ({
 	now: NOW,
 	locale: 'de',
 	seasons: [{ startDate: '2027-01-09', endDate: '2027-03-31' }],
-	settings: { openMinute: 960, closeMinute: 1320 },
+	settings: { openMinute: 960, closeMinute: 1320, heatNotices: true },
 	keyboxCode: '4711',
 	...over
 });

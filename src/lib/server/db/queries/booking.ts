@@ -5,7 +5,7 @@ import { bookingNotice, parseNotice, serializeNotice, type Notice, type OutboxSt
 import { localDate, type Instant, type LocalDate } from '#lib/time/index.ts';
 import { getDb, type Db } from '../index.ts';
 import { booking, outbox, season } from '../schema.ts';
-import { getDayData } from './calendar.ts';
+import { getDayData, getSettings } from './calendar.ts';
 import { getAdminContact } from './setting.ts';
 
 export type Confirmation = {
@@ -13,7 +13,7 @@ export type Confirmation = {
 	durationMin: number;
 	/** When the booking was made: the badge shows the notice as it stood then. */
 	createdAt: Instant;
-	/** The notice at booking as stored (canonical JSON), or null for a row made before Story 1.8. */
+	/** The notice at booking as stored (canonical JSON), or null when none is stored or the heat notices are off. */
 	noticeAtBooking: string | null;
 	/** The admin contact address guests write to, or null when none is set. */
 	adminContact: string | null;
@@ -37,7 +37,7 @@ export function getConfirmation(publicId: string, db: Db = getDb()): Confirmatio
 		start: row.start,
 		durationMin: row.durationMin,
 		createdAt: row.createdAt,
-		noticeAtBooking: row.noticeAtBooking,
+		noticeAtBooking: getSettings(db).heatNotices ? row.noticeAtBooking : null,
 		// Read like the footer: trimmed, the one settings row, blank as none.
 		adminContact: getAdminContact(db)
 	};
@@ -71,7 +71,7 @@ export function seasonIdFor(date: LocalDate, db: Db = getDb()): number | null {
 /**
  * The notice a live booking has now (AD-24), as canonical JSON: `bookingNotice` over the day's live
  * bookings and blocks, with the recorded changeovers and the current pre-heat window. Null for an
- * unknown or deleted booking.
+ * unknown or deleted booking, and while the heat notices are off.
  */
 export function currentNotice(bookingId: number, db: Db = getDb()): string | null {
 	const row = db
@@ -81,6 +81,7 @@ export function currentNotice(bookingId: number, db: Db = getDb()): string | nul
 		.get();
 	if (!row || row.deletedAt) return null;
 	const { settings, bookings, blocks } = getDayData(localDate(row.start), db);
+	if (!settings.heatNotices) return null;
 	const self = bookings.find((b) => b.id === bookingId);
 	if (!self) return null;
 	const preheat = { minMin: settings.preheatMinMin, maxMin: settings.preheatMaxMin };
@@ -100,9 +101,11 @@ function parsedOrNull(json: string | null): Notice | null {
 /**
  * What the guest of a booking has been, or is about to be, told (Stories 2.3, 3.3): the snapshot of
  * its in-flight heat-change email, else its last-told notice. Null when that is missing or not a
- * valid notice, or for an unknown booking. The heat-change helper and the impact preview both use it.
+ * valid notice, for an unknown booking, and while the heat notices are off: then nothing counts as a
+ * heat change, so no email is enqueued and every impact is `none`. The heat-change helper and the impact preview both use it.
  */
 export function toldNotice(bookingId: number, db: Db = getDb()): Notice | null {
+	if (!getSettings(db).heatNotices) return null;
 	// An in-flight heat-change email is what the guest is about to be told: compare against it, so a
 	// change back to the last-told notice during the send still gets its own email.
 	const inFlight = db

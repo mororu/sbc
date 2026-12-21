@@ -35,6 +35,16 @@ const free = (v: DayView, time: string) =>
 	v.rows.find((r): r is FreeRow => r.kind === 'free' && r.time === time);
 
 describe('buildDayView', () => {
+	it('shows free rows without any heat label or notice while the heat notices are off', () => {
+		const off = { ...settings, heatNotices: false };
+		const v = view({ settings: off, bookings: [booking('17:00', 60)] });
+		// 18:15 would be hot, 15:45 a limited cold start.
+		expect(free(v, '18:15')).toMatchObject({ heat: null, label: 'Frei', notice: null, srText: '18:15, frei. Buchen.' });
+		expect(free(v, '15:45')).toMatchObject({ heat: null, label: 'Frei', notice: 'Nur 60 Min.', srText: '15:45, frei. Nur 60 Min. Buchen.' });
+		expect(JSON.stringify(v)).not.toMatch(/heiss|kaltstart|heiz|ofen/i);
+		expect(free(view({ settings: off, locale: 'en' }), '18:00')).toMatchObject({ label: 'Free', srText: '18:00, free. Book.' });
+	});
+
 	it('builds heading, title, a taken row, a hot row and a limited cold start (DE)', () => {
 		const v = view({ bookings: [booking('17:00', 60)] });
 		expect(v.heading).toEqual({ eyebrow: 'Heute', date: '12. Januar' });

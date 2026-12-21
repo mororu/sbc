@@ -31,6 +31,8 @@ export type Settings = {
 	/** The pre-heat window for cold starts, in minutes (AD-24). */
 	preheatMinMin: number;
 	preheatMaxMin: number;
+	/** The hot/cold-start feature. Off: no heat labels or notices, no heat-change emails or calls. */
+	heatNotices: boolean;
 };
 
 export function bookingEnd(booking: Booking): Instant {

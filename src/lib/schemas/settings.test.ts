@@ -48,6 +48,13 @@ describe('changeover', () => {
 	});
 });
 
+describe('heat', () => {
+	it('is on only for a ticked checkbox', () => {
+		expect(parseSettingsCard('heat', { notices: 'on' })).toEqual({ ok: true, value: { heatNotices: true } });
+		expect(parseSettingsCard('heat', {})).toEqual({ ok: true, value: { heatNotices: false } });
+	});
+});
+
 describe('horizon', () => {
 	it('accepts 1 to 180', () => {
 		expect(parseSettingsCard('horizon', { days: '1' })).toEqual({ ok: true, value: { horizonDays: 1 } });

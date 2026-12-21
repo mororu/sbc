@@ -7,12 +7,12 @@ import { parseNotice } from '#lib/domain/index.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { formatDateShort, formatTime, localDate, type Instant, type Locale } from '#lib/time/index.ts';
 import { badgeText } from '../notice-text.ts';
-import { cancelBlock, whenItems } from './blocks.ts';
+import { calendarBlock, cancelBlock, whenItems } from './blocks.ts';
 import { renderEmail, type Block, type RenderedEmail } from './layout.ts';
 
 export type KeyboxInput = {
 	snapshot: {
-		/** Canonical Notice JSON: the notice at claim, the one that counts. */
+		/** Canonical Notice JSON: the notice at claim, the one that counts. Null while the heat notices are off: then the calendar hint stands in. */
 		notice: string | null;
 		/** The codes frozen at claim. */
 		keyboxCode: string | null;
@@ -71,6 +71,8 @@ export function renderKeybox(input: KeyboxInput): RenderedEmail {
 		// The marker is its own line, so it never runs into the "Kaltstart:" of the notice.
 		const notice = badgeText(parseNotice(input.snapshot.notice), start, input.claimedAt, locale);
 		blocks.push({ type: 'paragraph', content: [`${m.mail_keybox_counts({}, { locale })}\n${notice}`] });
+	} else {
+		blocks.push(calendarBlock(start, locale));
 	}
 	blocks.push({ type: 'heading', text: m.mail_keybox_instructions_heading({}, { locale }) }, ...paragraphs(instructions));
 	const cancel = cancelBlock(input.booking.adminContact, locale);

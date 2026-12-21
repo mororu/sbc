@@ -1,7 +1,7 @@
 // The settings page (EXPERIENCE "Settings card", Voice and Tone "Settings"; FR-15, FR-20; Stories
 // 3.7, 3.8; operator adjustments 2026-12): one card per group, in order Saison, Betriebszeiten,
 // Buchungsdauer (a checkbox per duration, note), Startzeiten (note), Wechselzeit (note),
-// Buchungshorizont, Vorheizzeit, Schlüsselbox-Code (note), Zahlenschloss-Code (note), Anleitung
+// Buchungshorizont, Kalt-/Heissstart (a checkbox, note), Vorheizzeit (a note while the notices are off), Schlüsselbox-Code (note), Zahlenschloss-Code (note), Anleitung
 // DE / EN, Bestätigungsmail DE / EN (note), Kontaktadresse, Passwort (note), each with its fields prefilled from the setting row (the password always empty),
 // its labels, and the text of every error key. The "outside the times" flag is split by cause
 // (`outsideReason`): the season card lists the bookings in no season, the hours card those outside
@@ -315,6 +315,20 @@ export function buildSettingsView(input: SettingsInputs, locale: Locale): Settin
 				fields: [number('days', m.admin_settings_days({}, { locale }), settings.horizonDays, HORIZON_RANGE)]
 			}),
 			card({
+				card: 'heat',
+				title: m.admin_settings_heat({}, { locale }),
+				choices: true,
+				fields: [
+					{
+						name: 'notices',
+						label: m.admin_settings_heat_option({}, { locale }),
+						value: settings.heatNotices ? 'on' : '',
+						kind: 'checkbox'
+					}
+				],
+				note: m.admin_settings_heat_note({}, { locale })
+			}),
+			card({
 				card: 'preheat',
 				title: m.admin_settings_preheat({}, { locale }),
 				action: '?/preheatCheck',
@@ -322,7 +336,8 @@ export function buildSettingsView(input: SettingsInputs, locale: Locale): Settin
 				fields: [
 					number('min', m.admin_settings_preheat_min({}, { locale }), settings.preheatMinMin, PREHEAT_RANGE),
 					number('max', m.admin_settings_preheat_max({}, { locale }), settings.preheatMaxMin, PREHEAT_RANGE)
-				]
+				],
+				note: settings.heatNotices ? null : m.admin_settings_preheat_note_off({}, { locale })
 			}),
 			card({
 				card: 'keybox',

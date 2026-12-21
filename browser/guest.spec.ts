@@ -12,24 +12,24 @@ const COMPLETE_MAIL = /boundary="([^"]+)"[\s\S]*--\1--\s*$/;
 const TEXTS = {
 	de: {
 		day: 'Mittwoch, 13. Januar',
-		row: '18:00, Kaltstart. Niemand vor dir: komm zwischen 17:20 und 17:30 und heiz ein. Buchen.',
+		row: '18:00, frei. Buchen.',
 		mobile: 'Handy',
 		email: 'E-Mail',
 		submit: '18:00 buchen',
 		booked: 'Gebucht!',
-		notice: 'Kaltstart: komm zwischen 17:20 und 17:30 und heiz ein.',
+		hint: 'Schau kurz vor deinem Besuch in den Buchungskalender',
 		keybox: 'Die Zugangscodes (Schlüsselbox und Zahlenschloss) bekommst du am',
 		subject: 'Gebucht: Lueg i See Sauna',
 		lang: 'de-CH'
 	},
 	en: {
 		day: 'Wednesday, 13 January',
-		row: '18:00, cold start. Nobody before you: come between 17:20 and 17:30 and light the fire. Book.',
+		row: '18:00, free. Book.',
 		mobile: 'Mobile',
 		email: 'Email',
 		submit: 'Book 18:00',
 		booked: 'Booked!',
-		notice: 'Cold start: come between 17:20 and 17:30 and light the fire.',
+		hint: 'Check the booking calendar shortly before your visit',
 		keybox: "You'll get the access codes (keybox and combination lock) on",
 		subject: 'Booked: Lueg i See Sauna',
 		lang: 'en'
@@ -38,7 +38,7 @@ const TEXTS = {
 
 for (const locale of ['de', 'en'] as const) {
 	const text = TEXTS[locale];
-	test(`a guest books a start time and sees the confirmation with the notice (${locale})`, async ({ app, page }) => {
+	test(`a guest books a start time and sees the confirmation with the calendar hint (${locale})`, async ({ app, page }) => {
 		test.setTimeout(MAIL_TIMEOUT_MS + 60_000);
 		await page.goto('/');
 		await hydrated(page);
@@ -60,7 +60,7 @@ for (const locale of ['de', 'en'] as const) {
 		await expect(page).toHaveURL(/\/booked\/[\w-]{22}$/);
 		const main = page.getByRole('main');
 		await expect(main.getByRole('heading', { level: 1, name: text.booked })).toBeVisible();
-		await expect(main.getByText(text.notice, { exact: true })).toBeVisible();
+		await expect(main.getByText(text.hint)).toBeVisible();
 		await expect(main.getByText(text.keybox)).toBeVisible();
 		await expectNoSidewaysScroll(page);
 

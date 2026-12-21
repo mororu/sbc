@@ -1,7 +1,7 @@
 <!--
 	Booking summary (DESIGN.md booking-summary, UX-DR booking form): the back link with the short
-	date, then the chosen start time at left and the state badge at right, the notice below, over a
-	hairline. The back link's name is the full date ("Zurück zu Dienstag, 12. Januar"); "‹" is hidden.
+	date, then the chosen start time at left and, with the heat notices on, the state badge at right and the
+	notice below, over a hairline. The back link's name is the full date ("Zurück zu Dienstag, 12. Januar"); "‹" is hidden.
 -->
 <script lang="ts">
 	import type { ResolvedPathname } from '$app/types';
@@ -12,16 +12,12 @@
 		back,
 		time,
 		datetime,
-		heat,
-		label,
-		notice
+		warmth
 	}: {
 		back: { href: ResolvedPathname; text: string; name: string };
 		time: string;
 		datetime: string;
-		heat: 'hot' | 'cold';
-		label: string;
-		notice: string;
+		warmth: { heat: 'hot' | 'cold'; label: string; notice: string } | null;
 	} = $props();
 </script>
 
@@ -32,9 +28,9 @@
 	</a>
 	<div class="line">
 		<time class="time" {datetime}>{time}</time>
-		<StateBadge {heat} {label} />
+		{#if warmth}<StateBadge heat={warmth.heat} label={warmth.label} />{/if}
 	</div>
-	<p class="notice">{notice}</p>
+	{#if warmth}<p class="notice">{warmth.notice}</p>{/if}
 </div>
 
 <style>

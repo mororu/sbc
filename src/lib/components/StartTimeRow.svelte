@@ -1,6 +1,7 @@
 <!--
 	One start-time row (UX-DR15, DESIGN.md start-time-row): time · state · chevron, the notice below
-	spanning columns 2–3. Hot: solid border + flame. Cold start: dashed border + snowflake. Taken:
+	spanning columns 2–3. Hot: solid border + flame. Cold start: dashed border + snowflake.
+	Free without a heat state (the heat notices are off): solid border, no icon. Taken:
 	line border, lock, struck-through time, hatch only in the left band, no chevron.
 	A free row is one link to the booking form; its name is one sentence (srText, ending "Buchen.").
 	The visible parts are hidden from screen readers. A taken row is not interactive.
@@ -11,8 +12,8 @@
 
 	let { row }: { row: DayRow } = $props();
 
-	const icon = $derived(row.kind === 'taken' ? 'lock' : row.heat === 'hot' ? 'flame' : 'snowflake');
-	const state = $derived(row.kind === 'taken' ? 'taken' : row.heat);
+	const icon = $derived(row.kind === 'taken' ? 'lock' : row.heat === 'hot' ? 'flame' : row.heat === 'cold' ? 'snowflake' : null);
+	const state = $derived(row.kind === 'taken' ? 'taken' : (row.heat ?? 'free'));
 	const notice = $derived(row.kind === 'taken' ? row.until : row.notice);
 </script>
 
@@ -20,7 +21,7 @@
 	<span class="visually-hidden">{row.srText}</span>
 	<time class="time" datetime={row.datetime} aria-hidden="true">{row.time}</time>
 	<span class="label" aria-hidden="true">
-		<Icon name={icon} size="row" />
+		{#if icon}<Icon name={icon} size="row" />{/if}
 		<span>{row.label}</span>
 	</span>
 	{#if row.kind === 'free'}
@@ -33,7 +34,7 @@
 
 <div class="slot">
 	{#if row.kind === 'free'}
-		<a class="row {state}" href={row.href}>{@render content()}</a>
+		<a class="row {state}" class:single={!notice} href={row.href}>{@render content()}</a>
 	{:else}
 		<div class="row {state}">{@render content()}</div>
 	{/if}
@@ -70,6 +71,9 @@
 	.cold {
 		border: var(--border-cold-start);
 	}
+	.free {
+		border: 2px solid var(--line-strong);
+	}
 	.taken {
 		border: var(--border-taken);
 		/* 1 px border instead of 2: one more pixel of padding keeps the columns aligned. */
@@ -94,6 +98,10 @@
 		font-weight: var(--type-slot-time-weight);
 		line-height: var(--type-slot-time-leading);
 		font-variant-numeric: tabular-nums;
+	}
+	/* No notice line: one grid row, so the label and the chevron centre on the time. */
+	.single .time {
+		grid-row: 1;
 	}
 	.taken .time {
 		font-size: var(--type-slot-time-taken-size);

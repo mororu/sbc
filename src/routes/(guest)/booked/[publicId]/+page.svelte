@@ -1,6 +1,7 @@
 <!--
 	The confirmation (FR-7, FR-10; DESIGN.md confirmation): eyebrow date, "Gebucht!", the large state
-	badge carrying the notice at booking, the "changed" or "revisit" line, then below a hairline the
+	badge carrying the notice at booking, the "changed" or "revisit" line (with the heat notices off: the
+	hint to check the calendar before the visit), then below a hairline the
 	keybox sentence (left out once the start has come) and the details list (Wann, Personen,
 	Absagen), and the links on.
 	With JavaScript, the one-time flags `?new=1&changed=1` are dropped from the address after the
@@ -46,8 +47,8 @@
 				<p class="line">{view.revisit}</p>
 			{/if}
 		</div>
-	{:else if view.revisit}
-		<p class="line">{view.revisit}</p>
+	{:else if view.calendar}
+		<p class="line">{view.calendar.text} <a href={view.calendar.href}>{view.calendar.link}</a></p>
 	{/if}
 
 	<div class="body">

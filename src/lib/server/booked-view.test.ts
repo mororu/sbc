@@ -91,6 +91,7 @@ describe('buildBookedView', () => {
 			date: 'Dienstag, 12. Januar',
 			heading: 'Gebucht!',
 			badge: { heat: 'cold', text: 'Kaltstart: komm zwischen 17:20 und 17:30 und heiz ein.' },
+			calendar: null,
 			changed: null,
 			revisit: null,
 			keybox: 'Die Zugangscodes (Schlüsselbox und Zahlenschloss) bekommst du am Mo 11. Januar um 18:00.',
@@ -146,6 +147,17 @@ describe('buildBookedView', () => {
 		expect(v.changed).toBeNull();
 		expect(v.details.cancel).toBeNull();
 		expect(view({ noticeAtBooking: 'nonsense' }).badge).toBeNull();
+	});
+
+	it('points to the calendar instead of the badge and the revisit line, until the start', () => {
+		const calendar = {
+			text: 'Schau kurz vor deinem Besuch in den Buchungskalender: Hat direkt vor dir jemand gebucht, könnte die Sauna schon warm sein. Sonst musst du zuerst einheizen.',
+			href: '/day/2027-01-12',
+			link: 'Zum Buchungskalender'
+		};
+		expect(view({ noticeAtBooking: null })).toMatchObject({ badge: null, calendar, revisit: null });
+		expect(view({ noticeAtBooking: null }, { fresh: false })).toMatchObject({ badge: null, calendar, revisit: null });
+		expect(view({ noticeAtBooking: null }, { fresh: false, now: START })).toMatchObject({ calendar: null, revisit: null });
 	});
 
 	it('encodes the address in the mailto link, keeping the @', () => {

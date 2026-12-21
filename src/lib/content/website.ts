@@ -8,3 +8,6 @@ export const WEBSITE = {
 } as const;
 
 export type WebsitePage = keyof typeof WEBSITE;
+
+/** The booking app's own origin in production (vite.config.ts), for the links in emails. */
+export const BOOKING_ORIGIN = 'https://buchen.luegiseesauna.ch';

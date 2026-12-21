@@ -73,7 +73,8 @@ describe('applyMigrations', () => {
 				slot_interval_min: 60,
 				lock_code: null,
 				confirmation_info_de: expect.stringMatching(/^# Standort und Anreise\n/),
-				confirmation_info_en: expect.stringMatching(/^# Location and getting there\n/)
+				confirmation_info_en: expect.stringMatching(/^# Location and getting there\n/),
+				heat_notices: 0
 			}
 		]);
 		expect(sqlite.prepare('select * from season').all()).toEqual([

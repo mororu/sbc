@@ -112,13 +112,14 @@ describe('renderConfirmation', () => {
 		expect(email.text).toContain("Already hot at 18:00. If that changes, we'll let you know.");
 	});
 
-	it('leaves only the notice line out without a stored notice', () => {
+	it('points to the booking calendar instead of the notice without one (the heat notices are off)', () => {
 		const email = renderConfirmation({ ...input(), snapshot: { notice: null, locale: 'en' } });
 		expect(email.text).toBe(
 			[
 				'Booked!',
 				'Thanks for booking. Here is everything you need for your visit.',
 				'Date: Tue 12 January\nStart: 18:00\nDuration: 90 minutes, until 19:30',
+				'Check the booking calendar shortly before your visit: if someone has booked right before you, the sauna may already be warm. Otherwise you need to light the fire first.\nhttps://buchen.luegiseesauna.ch/day/2027-01-12',
 				"We'll send you the access codes for the keybox and the combination lock on Mon 11 January at 18:00.",
 				'Location and getting there',
 				'Badi Sempach, Seelandstrasse 2, 6204 Sempach\nBy car: paid parking at the lido and the campsite.\nBy public transport: stop Sempach Stadt Vogelwarte or Sempach Stadt Seesatz.',
@@ -221,13 +222,14 @@ describe('renderKeybox', () => {
 		);
 	});
 
-	it('leaves the cancel line out without an admin contact, and the notice out without a snapshot notice', () => {
+	it('leaves the cancel line out without an admin contact, and points to the calendar without a snapshot notice', () => {
 		const email = renderKeybox(keybox({ notice: null }, 'Box links.', null));
 		expect(email.text).toBe(
 			[
 				'Deine Zugangscodes',
 				'Schlüsselbox-Code: 4 7 1 1\nZahlenschloss-Code (Badi): 2 5 8 0',
 				'Datum: Di 12. Januar\nBeginn: 18:00',
+				'Schau kurz vor deinem Besuch in den Buchungskalender: Hat direkt vor dir jemand gebucht, könnte die Sauna schon warm sein. Sonst musst du zuerst einheizen.\nhttps://buchen.luegiseesauna.ch/day/2027-01-12',
 				'Schlüssel holen und zurückbringen',
 				'Box links.',
 				'Viel Spass und gut Schwitz!\nHerzlich, das Lueg i See Sauna-Team'

@@ -44,12 +44,14 @@ export type BookedView = {
 	date: string;
 	/** "Gebucht!" */
 	heading: string;
-	/** The notice at booking, or null for a booking made before notices were stored. */
+	/** The notice at booking, or null while the heat notices are off or when none is stored. */
 	badge: BookedBadge | null;
+	/** Without a badge, until the start: check the calendar before the visit, with the link to the booked day. */
+	calendar: { text: string; href: ResolvedPathname; link: string } | null;
 	/** "Das hat sich gerade geändert.": only right after a booking whose notice changed. */
 	changed: string | null;
 	/**
-	 * "So stand es bei der Buchung. …": on every visit but the one right after booking. Once the
+	 * "So stand es bei der Buchung. …": with a badge, on every visit but the one right after booking. Once the
 	 * start has come, without the promise to email changes: no more mail can come (retro A9).
 	 */
 	revisit: string | null;
@@ -130,7 +132,11 @@ export function buildBookedView(
 		heading: m.booked_heading({}, { locale }),
 		badge: notice ? { heat: notice.heat, text: badgeText(notice, start, createdAt, locale) } : null,
 		changed: fresh && input.changed && notice ? m.booked_changed({}, { locale }) : null,
-		revisit: fresh ? null : revisit,
+		calendar:
+			notice || past
+				? null
+				: { text: m.calendar_hint({}, { locale }), href: `/day/${date}` as ResolvedPathname, link: m.calendar_link({}, { locale }) },
+		revisit: fresh || !notice ? null : revisit,
 		keybox: past ? null : keyboxText(start, createdAt, now, locale),
 		details: {
 			when: {

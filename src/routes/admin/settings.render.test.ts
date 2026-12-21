@@ -48,6 +48,7 @@ describe('settings page', () => {
 			['interval', 'Startzeiten'],
 			['changeover', 'Wechselzeit'],
 			['horizon', 'Buchungshorizont'],
+			['heat', 'Kalt- / Heissstart'],
 			['preheat', 'Vorheizzeit'],
 			['keybox', 'Schlüsselbox-Code'],
 			['lock', 'Zahlenschloss-Code'],
@@ -56,7 +57,7 @@ describe('settings page', () => {
 			['contact', 'Kontaktadresse'],
 			['password', 'Passwort']
 		]);
-		expect(body.match(/<button class="secondary[^"]*" type="submit"[^>]*>Speichern<\/button>/g)).toHaveLength(13);
+		expect(body.match(/<button class="secondary[^"]*" type="submit"[^>]*>Speichern<\/button>/g)).toHaveLength(14);
 		expect(body).not.toContain('role="alert"');
 		expect(body).not.toContain('<dialog');
 	});
@@ -70,6 +71,7 @@ describe('settings page', () => {
 			'?/interval',
 			'?/changeover',
 			'?/horizon',
+			'?/heat',
 			'?/preheatCheck',
 			'?/keybox',
 			'?/lock',
@@ -119,7 +121,7 @@ describe('settings page', () => {
 		expect(section(body, 'lock')).toContain('Für das Zahlenschloss am Badi-Eingang.');
 		expect(section(body, 'confirmation')).toContain('eine Zeile mit # am Anfang wird zur Überschrift.');
 		expect(section(body, 'password')).toContain('Alle anderen Admins werden abgemeldet.');
-		expect(body.match(/<p class="note/g)).toHaveLength(7);
+		expect(body.match(/<p class="note/g)).toHaveLength(8);
 	});
 
 	it('the Buchungsdauer card: one checkbox per option, the offered ones checked, one group named by the h2', () => {
@@ -265,7 +267,7 @@ describe('settings page', () => {
 		const { body } = page(null, {}, 'en');
 		expect(body).toContain('Operating hours');
 		expect(body).toMatch(/<label for="settings-preheat-min"[^>]*>Shortest time \(minutes\)<\/label>/);
-		expect(body.match(/>Save<\/button>/g)).toHaveLength(13);
+		expect(body.match(/>Save<\/button>/g)).toHaveLength(14);
 		expect(body).toMatch(/<label for="settings-season-start"[^>]*>Start<\/label>/);
 		expect(body).toContain('Keybox code');
 	});

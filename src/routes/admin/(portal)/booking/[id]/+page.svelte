@@ -181,10 +181,12 @@
 			{/each}
 		</dl>
 
-		<div class="notices">
-			{@render notice(view.notices.now)}
-			{@render notice(view.notices.lastTold)}
-		</div>
+		{#if view.notices}
+			<div class="notices">
+				{@render notice(view.notices.now)}
+				{@render notice(view.notices.lastTold)}
+			</div>
+		{/if}
 
 		{#if view.refusals}
 			<section class="refusals" aria-labelledby="refusals-heading">

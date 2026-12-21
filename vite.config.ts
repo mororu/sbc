@@ -3,6 +3,7 @@ import { defineConfig } from 'vitest/config';
 import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { clientTimeGuard } from './scripts/client-time-guard.ts';
+import { BOOKING_ORIGIN } from './src/lib/content/website.ts';
 import { CSP_DIRECTIVES } from './src/lib/server/csp.ts';
 
 /** `vite build --mode browser`: the build the browser tests run on localhost, never deployed (see README). */
@@ -28,7 +29,7 @@ export default defineConfig(({ command, mode }) => ({
 				// the apex domain serves the static website. Only set for builds: in `vite dev` the request origin
 				// is localhost, and a fixed origin would make SvelteKit's CSRF check reject forms. The same
 				// holds for the browser-test build; every other build keeps the production origin.
-				origin: command === 'build' && mode !== BROWSER_TEST_MODE ? 'https://buchen.luegiseesauna.ch' : undefined
+				origin: command === 'build' && mode !== BROWSER_TEST_MODE ? BOOKING_ORIGIN : undefined
 			},
 			// The Content-Security-Policy of every page (Story 5.4), from src/lib/server/csp.ts. SvelteKit sends
 			// it as a header and adds the nonce of its own inline hydration script per response ('auto':

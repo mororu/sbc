@@ -70,9 +70,7 @@ describe('buildBookView', () => {
 			time: '18:00',
 			datetime: '2027-01-12T17:00:00Z',
 			back: { href: '/day/2027-01-12', text: 'Di, 12. Januar', name: 'Zurück zu Dienstag, 12. Januar' },
-			heat: 'cold',
-			label: 'Kaltstart',
-			notice: 'Niemand vor dir: komm zwischen 17:20 und 17:30 und heiz ein.',
+			warmth: { heat: 'cold', label: 'Kaltstart', notice: 'Niemand vor dir: komm zwischen 17:20 und 17:30 und heiz ein.' },
 			unavailable: '120–180 Min. nicht möglich: nächste Buchung um 20:00.',
 			duration: 60,
 			submitToken: TOKEN,
@@ -122,7 +120,7 @@ describe('buildBookView', () => {
 
 	it('has no note when every duration fits, and hot rows keep their notice', () => {
 		const v = form('12:15', { bookings: [booking('11:00', 60)] });
-		expect(v).toMatchObject({ heat: 'hot', label: 'Schon heiss', notice: 'Ofen läuft. Komm um 12:15.', unavailable: null });
+		expect(v).toMatchObject({ warmth: { heat: 'hot', label: 'Schon heiss', notice: 'Ofen läuft. Komm um 12:15.' }, unavailable: null });
 		expect(enabled(v)).toEqual([60, 90, 120, 150, 180]);
 	});
 
@@ -134,12 +132,19 @@ describe('buildBookView', () => {
 		expect(form('18:00', { d: '30' })).toMatchObject({ duration: 60 });
 	});
 
+	it('has no state badge and no heat notice while the heat notices are off', () => {
+		const offer = offeredStartTimes({ date: DAY, bookings: [], blocks: [], settings, seasons: SEED_SEASONS, now: NOW }).find((o) => o.start === at('18:00'))!;
+		const v = buildBookView({ date: DAY, offer, now: NOW, locale: 'de', settings: { ...settings, heatNotices: false }, bookings: [], blocks: [], submitToken: TOKEN });
+		expect(v.warmth).toBeNull();
+		expect(JSON.stringify({ ...v, noticeToken: '' })).not.toMatch(/heiss|kaltstart|heiz/i);
+	});
+
 	it('builds the English strings', () => {
 		const v = form('18:00', { bookings: [booking('20:00', 60)], locale: 'en' });
 		expect(v).toMatchObject({
 			title: 'Book 18:00',
 			back: { text: 'Tue, 12 January', name: 'Back to Tuesday, 12 January' },
-			label: 'Cold start',
+			warmth: { label: 'Cold start' },
 			unavailable: '120–180 min not possible: next booking at 20:00.'
 		});
 		expect(v.durations[1]).toMatchObject({ name: '90 minutes, until 19:30', note: 'minutes · until 19:30' });
@@ -197,7 +202,7 @@ describe('loadBookView', () => {
 	it('returns the form with a fresh 128-bit token each time, and no guest data', () => {
 		const a = loadBookView(DAY, '1815', 'de', { now: NOW, db });
 		const b = loadBookView(DAY, '1815', 'de', { now: NOW, db });
-		expect(a).toMatchObject({ kind: 'form', time: '18:15', heat: 'hot' });
+		expect(a).toMatchObject({ kind: 'form', time: '18:15', warmth: { heat: 'hot' } });
 		if (a.kind !== 'form' || b.kind !== 'form') return;
 		expect(a.submitToken).toMatch(/^[A-Za-z0-9_-]{22}$/);
 		expect(a.submitToken).not.toBe(b.submitToken);

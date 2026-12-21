@@ -32,7 +32,7 @@ const context = (over: Partial<AdminRowContext> = {}): AdminRowContext => ({
 	now: NOW,
 	locale: 'de',
 	seasons: SEASONS,
-	settings: { openMinute: 960, closeMinute: 1320 },
+	settings: { openMinute: 960, closeMinute: 1320, heatNotices: true },
 	keyboxCode: '4711',
 	...over
 });
@@ -192,6 +192,14 @@ describe('buildAdminDayView', () => {
 		expect(view('2027-01-12', [], [booking()]).status).toBe('Dienstag, 12. Januar: 1 Buchung');
 	});
 
+	it('has no notice columns while the heat notices are off, and the detail no notices', () => {
+		const off = context({ settings: { openMinute: 960, closeMinute: 1320, heatNotices: false } });
+		const plain = booking({ current: null, lastTold: null });
+		const v = buildAdminDayView({ date: '2027-01-12', bookings: [plain], stripDates: [], flaggedDates: new Set(), context: off, replies: buildReplies([], 0, 'de'), blocks: [] });
+		expect(v.labels.columns).toMatchObject({ notice: null, lastTold: null });
+		expect(buildAdminBookingView(plain, off)).toMatchObject({ notices: null, changed: null });
+	});
+
 	it('shows the empty line on a day without live bookings', () => {
 		const v = view('2027-01-13', ['2027-01-13']);
 		expect(v.empty).toBe('Keine Buchungen an diesem Tag.');
@@ -239,8 +247,8 @@ describe('buildAdminBookingView', () => {
 			{ term: 'Dauer', value: '60 Minuten', href: null },
 			{ term: 'Schlüsselmail', value: 'verschickt Mo 16:00 · Code 4711', href: null }
 		]);
-		expect(v.notices.now).toMatchObject({ term: 'Hinweis jetzt', notice: { heat: 'cold' } });
-		expect(v.notices.lastTold).toMatchObject({ term: 'Zuletzt gesagt', notice: { heat: 'hot', text: 'Schon heiss um 17:15.' } });
+		expect(v.notices?.now).toMatchObject({ term: 'Hinweis jetzt', notice: { heat: 'cold' } });
+		expect(v.notices?.lastTold).toMatchObject({ term: 'Zuletzt gesagt', notice: { heat: 'hot', text: 'Schon heiss um 17:15.' } });
 	});
 
 	it('lists the refused non-urgent emails with their reason', () => {
@@ -271,8 +279,8 @@ describe('buildAdminBookingView', () => {
 
 	it('shows a dash for a notice now that cannot be derived, "nicht gespeichert" only for the last-told one', () => {
 		const v = buildAdminBookingView(booking({ current: null, lastTold: null }), context());
-		expect(v.notices.now).toEqual({ term: 'Hinweis jetzt', notice: null, missing: '–' });
-		expect(v.notices.lastTold).toEqual({ term: 'Zuletzt gesagt', notice: null, missing: 'nicht gespeichert' });
+		expect(v.notices?.now).toEqual({ term: 'Hinweis jetzt', notice: null, missing: '–' });
+		expect(v.notices?.lastTold).toEqual({ term: 'Zuletzt gesagt', notice: null, missing: 'nicht gespeichert' });
 	});
 
 	it('links the mobile with only + and digits, and shows a dash without a link for blank contact data', () => {

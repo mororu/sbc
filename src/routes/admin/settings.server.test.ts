@@ -55,7 +55,7 @@ vi.mock('#lib/server/env.ts', async () => (await import('#lib/server/test/env.ts
 
 /** The seeded setting row as each test starts from it. */
 const SEED =
-	"update setting set changeover_min = 15, preheat_min_min = 30, preheat_max_min = 40, horizon_days = 14, open_minute = 600, close_minute = 1320, admin_contact = 'platzhalter@sauna-luegisee.ch', keybox_instructions_de = null, keybox_instructions_en = null, keybox_code = null";
+	"update setting set heat_notices = 1, changeover_min = 15, preheat_min_min = 30, preheat_max_min = 40, horizon_days = 14, open_minute = 600, close_minute = 1320, admin_contact = 'platzhalter@sauna-luegisee.ch', keybox_instructions_de = null, keybox_instructions_en = null, keybox_code = null";
 
 const OWN = 'AAAAAAAAAAAAAAAAAAAAAA';
 const OTHER = 'BBBBBBBBBBBBBBBBBBBBBB';
@@ -116,6 +116,7 @@ describe('load', () => {
 			'interval',
 			'changeover',
 			'horizon',
+			'heat',
 			'preheat',
 			'keybox',
 			'lock',
