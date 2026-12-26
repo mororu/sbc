@@ -8,7 +8,10 @@ import * as v from 'valibot';
  * (schemas may not import the domain). Which are offered is a setting; the command checks that.
  */
 export const BOOKING_DURATIONS = [30, 60, 90, 120, 150, 180, 210, 240] as const;
-export const NAME_MAX = 100;
+/** First name, last name, street and city: at most this many characters each. */
+export const TEXT_MAX = 100;
+/** Any country's postal code. */
+export const POSTAL_CODE_MAX = 10;
 export const EMAIL_MAX = 254;
 /** Generous for any written form of a phone number; the stored E.164 has at most 16 characters. */
 export const MOBILE_MAX = 32;
@@ -20,15 +23,27 @@ export const RANDOM_ID = /^[A-Za-z0-9_-]{22}$/;
 /** Message keys in messages/*.json. */
 export type BookingErrorKey =
 	| 'field_required'
-	| 'name_too_long'
-	| 'name_invalid'
+	| 'text_too_long'
+	| 'text_invalid'
+	| 'postal_code_invalid'
 	| 'email_invalid'
 	| 'mobile_invalid'
+	| 'consent_required'
 	| 'form_invalid';
 
-export const CONTACT_FIELDS = ['name', 'email', 'mobile'] as const;
+/** The guest's own details, in form order. Every one is required. */
+export const CONTACT_FIELDS = ['firstName', 'lastName', 'street', 'postalCode', 'city', 'email', 'mobile'] as const;
 export type ContactField = (typeof CONTACT_FIELDS)[number];
-export const BOOKING_FIELDS = [...CONTACT_FIELDS, 'duration', 'submitToken', 'notice'] as const;
+/**
+ * The checkboxes: 18 or accompanied, privacy statement read, terms accepted. All must be ticked, so
+ * every booking made through the form has them; they are not stored.
+ */
+export const CONSENT_FIELDS = ['adult', 'privacy', 'terms'] as const;
+export type ConsentField = (typeof CONSENT_FIELDS)[number];
+/** Everything the guest fills in or ticks, in form order. */
+export const GUEST_FIELDS = [...CONTACT_FIELDS, ...CONSENT_FIELDS] as const;
+export type GuestField = (typeof GUEST_FIELDS)[number];
+export const BOOKING_FIELDS = [...GUEST_FIELDS, 'duration', 'submitToken', 'notice'] as const;
 export type BookingField = (typeof BOOKING_FIELDS)[number];
 export type BookingErrors = Partial<Record<BookingField, BookingErrorKey>>;
 
@@ -68,11 +83,21 @@ export function hasNoControlCharacters(value: string): boolean {
 	return true;
 }
 
-export const nameSchema = v.pipe(
+/** One line of text: a name, the street, the city. */
+export const lineSchema = v.pipe(
 	required('field_required'),
-	v.maxLength(NAME_MAX, 'name_too_long'),
-	v.check(hasNoControlCharacters, 'name_invalid')
+	v.maxLength(TEXT_MAX, 'text_too_long'),
+	v.check(hasNoControlCharacters, 'text_invalid')
 );
+
+/** Not only Swiss ones: guests may live abroad. */
+export const postalCodeSchema = v.pipe(
+	required('field_required'),
+	v.regex(/^[a-z0-9][a-z0-9 -]{1,9}$/i, 'postal_code_invalid')
+);
+
+/** The one name a booking stores: "Lena Muster". */
+export const fullName = (firstName: string, lastName: string): string => `${firstName} ${lastName}`;
 
 export const emailSchema = v.pipe(
 	required('field_required'),
@@ -102,10 +127,20 @@ const choice = <T extends readonly number[]>(allowed: T) =>
 		v.check((n) => allowed.includes(n), 'form_invalid')
 	);
 
+/** A ticked checkbox. */
+const ticked = v.literal('on', 'consent_required');
+
 export const bookingSchema = v.object({
-	name: nameSchema,
+	firstName: lineSchema,
+	lastName: lineSchema,
+	street: lineSchema,
+	postalCode: postalCodeSchema,
+	city: lineSchema,
 	email: emailSchema,
 	mobile: mobileSchema,
+	adult: ticked,
+	privacy: ticked,
+	terms: ticked,
 	duration: choice(BOOKING_DURATIONS),
 	/** 128 bits, base64url (22 characters). */
 	submitToken: v.pipe(v.string('form_invalid'), v.regex(RANDOM_ID, 'form_invalid')),
@@ -119,13 +154,25 @@ export const bookingSchema = v.object({
 export type BookingInput = v.InferOutput<typeof bookingSchema>;
 
 export const contactSchemas: Record<ContactField, v.GenericSchema<string, string>> = {
-	name: nameSchema,
+	firstName: lineSchema,
+	lastName: lineSchema,
+	street: lineSchema,
+	postalCode: postalCodeSchema,
+	city: lineSchema,
 	email: emailSchema,
 	mobile: mobileSchema
 };
 
 function errorKey(message: string): BookingErrorKey {
-	const keys: BookingErrorKey[] = ['field_required', 'name_too_long', 'name_invalid', 'email_invalid', 'mobile_invalid'];
+	const keys: BookingErrorKey[] = [
+		'field_required',
+		'text_too_long',
+		'text_invalid',
+		'postal_code_invalid',
+		'email_invalid',
+		'mobile_invalid',
+		'consent_required'
+	];
 	return (keys as string[]).includes(message) ? (message as BookingErrorKey) : 'form_invalid';
 }
 

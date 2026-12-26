@@ -1,7 +1,7 @@
 // Guest read queries for the calendar (AD-2, AD-26). They select only what the start-time core
 // needs: never contact columns and never a block's reason.
 import { and, asc, gt, gte, isNull, lt } from 'drizzle-orm';
-import { dayItemsWindow, parseDurations, type Block, type Booking, type Season, type Settings } from '#lib/domain/index.ts';
+import { dayItemsWindow, parseDurations, parsePrices, type Block, type Booking, type Season, type Settings } from '#lib/domain/index.ts';
 import type { Instant, LocalDate } from '#lib/time/index.ts';
 import { getDb, type Db } from '../index.ts';
 import { block, booking, season, setting } from '../schema.ts';
@@ -17,13 +17,14 @@ export function getSettings(db: Db = getDb()): Settings {
 			preheatMinMin: setting.preheatMinMin,
 			preheatMaxMin: setting.preheatMaxMin,
 			durations: setting.durations,
+			prices: setting.durationPrices,
 			slotIntervalMin: setting.slotIntervalMin,
 			heatNotices: setting.heatNotices
 		})
 		.from(setting)
 		.get();
 	if (!row) throw new Error('No setting row. Did the migrations run?');
-	return { ...row, durations: parseDurations(row.durations) };
+	return { ...row, durations: parseDurations(row.durations), prices: parsePrices(row.prices) };
 }
 
 /** Every season, earliest first. */

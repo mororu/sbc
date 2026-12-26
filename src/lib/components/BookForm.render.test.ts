@@ -40,7 +40,7 @@ describe('BookForm (server render)', () => {
 	});
 
 	it('shows a notice error as the form-level message, with no field marked invalid', () => {
-		const values = { name: 'Lena', email: 'lena@example.ch', mobile: '079 123 45 67', duration: '90' };
+		const values = { firstName: 'Lena', lastName: 'Muster', street: 'Seestrasse 1', postalCode: '6204', city: 'Sempach', email: 'lena@example.ch', mobile: '079 123 45 67', adult: 'on', privacy: 'on', terms: 'on', duration: '90' };
 		const { body } = render(BookForm, {
 			props: { view: view(), failure: { errors: { notice: 'form_invalid' }, values } }
 		});
@@ -53,16 +53,30 @@ describe('BookForm (server render)', () => {
 	});
 
 	it('ties the purpose line, and an error before it, to a guest field (TextField aria-describedby)', () => {
-		const input = (body: string) => body.match(/<input[^>]*id="book-name"[^>]*>/)?.[0] ?? '';
+		const input = (body: string) => body.match(/<input[^>]*id="book-lastName"[^>]*>/)?.[0] ?? '';
 		const plain = render(BookForm, { props: { view: view(), failure: null } }).body;
-		expect(input(plain)).toContain('aria-describedby="book-name-purpose"');
-		expect(plain).toContain('id="book-name-purpose"');
-		expect(plain).not.toContain('id="book-name-error"');
+		expect(input(plain)).toContain('aria-describedby="book-lastName-purpose"');
+		expect(plain).toContain('id="book-lastName-purpose"');
+		expect(plain).not.toContain('id="book-lastName-error"');
 
-		const values = { name: '', email: 'lena@example.ch', mobile: '079 123 45 67', duration: '90' };
-		const failed = render(BookForm, { props: { view: view(), failure: { errors: { name: 'field_required' }, values } } }).body;
-		expect(input(failed)).toContain('aria-describedby="book-name-error book-name-purpose"');
-		expect(failed).toContain('id="book-name-error"');
-		expect(failed).toContain('id="book-name-purpose"');
+		const values = { firstName: 'Lena', lastName: '', street: 'Seestrasse 1', postalCode: '6204', city: 'Sempach', email: 'lena@example.ch', mobile: '079 123 45 67', adult: '', privacy: 'on', terms: 'on', duration: '90' };
+		const failed = render(BookForm, { props: { view: view(), failure: { errors: { lastName: 'field_required', adult: 'consent_required' }, values } } }).body;
+		expect(input(failed)).toContain('aria-describedby="book-lastName-error book-lastName-purpose"');
+		expect(failed).toContain('id="book-lastName-error"');
+		expect(failed).toContain('id="book-lastName-purpose"');
+
+		// The boxes: the unticked one has its error, the ticked ones stay ticked.
+		const box = (name: string) => failed.match(new RegExp(`<input[^>]*id="book-${name}"[^>]*>`))?.[0] ?? '';
+		expect(box('adult')).toContain('aria-describedby="book-adult-error"');
+		expect(box('adult')).not.toContain(' checked');
+		expect(box('terms')).toContain(' checked');
+	});
+
+	it('links the privacy statement and the terms in a new tab, and says what is booked at what price', () => {
+		const { body } = render(BookForm, { props: { view: view(), failure: null } });
+		for (const page of ['datenschutz', 'agb']) {
+			expect(body).toContain(`<a href="https://luegiseesauna.ch/${page}.html" target="_blank" rel="noopener"`);
+		}
+		expect(body).toContain('Ich buche verbindlich für 18:00 Uhr zum Preis von 35 CHF.');
 	});
 });

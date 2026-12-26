@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { Page, Response } from '@playwright/test';
 import { expect, hydrated, signIn, test } from './test.ts';
+import { fillGuest } from './guest-form.ts';
 
 /** The hash of the theme script as it is in app.html now: the header must allow exactly this one. */
 const THEME_HASH = (() => {
@@ -116,9 +117,7 @@ for (const [theme, device] of [
 		// The guest: day view, booking form, booking, confirmation.
 		await loadInTheme(page, '/day/2027-01-13', theme);
 		await loadInTheme(page, '/book/2027-01-13/1800', theme);
-		await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Lena Muster');
-		await page.getByRole('textbox', { name: 'E-Mail', exact: true }).fill('lena@example.ch');
-		await page.getByRole('textbox', { name: 'Handy', exact: true }).fill('079 123 45 67');
+		await fillGuest(page, 'lena@example.ch');
 		await page.getByRole('button', { name: '18:00 buchen' }).click();
 		await expect(page).toHaveURL(/\/booked\/[\w-]{22}$/);
 		await expect(page.getByRole('heading', { level: 1, name: 'Gebucht!' })).toBeVisible();

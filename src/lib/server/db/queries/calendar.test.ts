@@ -31,6 +31,7 @@ describe('getSettings and getSeasons', () => {
 			preheatMinMin: 30,
 			preheatMaxMin: 40,
 			durations: [60, 90, 120, 150, 180],
+			prices: { 60: 35, 120: 65, 180: 90 },
 			slotIntervalMin: 30,
 			heatNotices: true
 		});

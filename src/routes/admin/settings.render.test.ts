@@ -124,7 +124,7 @@ describe('settings page', () => {
 		expect(body.match(/<p class="note/g)).toHaveLength(8);
 	});
 
-	it('the Buchungsdauer card: one checkbox per option, the offered ones checked, one group named by the h2', () => {
+	it('the Buchungsdauer card: one checkbox and price per option, the offered ones checked, one group named by the h2', () => {
 		const durations = section(page().body, 'durations');
 		expect(durations).toMatch(/role="group"[^>]*aria-labelledby="settings-durations-title"/);
 		const boxes = [...durations.matchAll(/<input[^>]*type="checkbox"[^>]*>/g)].map((b) => b[0]);
@@ -132,6 +132,9 @@ describe('settings page', () => {
 		expect(boxes.every((b) => /value="on"/.test(b))).toBe(true);
 		expect(boxes.filter((b) => /checked/.test(b)).map((b) => b.match(/name="(d\d+)"/)?.[1])).toEqual(['d60', 'd90', 'd120', 'd150', 'd180']);
 		expect(durations).toMatch(/<label[^>]*for="settings-durations-d90"[^>]*>.*?<span>90 Minuten<\/span><\/label>/s);
+		expect(input(durations, 'settings-durations-p60')).toMatch(/value="35"/);
+		expect(input(durations, 'settings-durations-p60')).toContain('aria-label="Preis in CHF für 60 Minuten"');
+		expect(input(durations, 'settings-durations-p90')).not.toMatch(/value="\d/);
 	});
 
 	it('the Startzeiten, Zahlenschloss-Code and Bestätigungsmail cards: prefilled', () => {

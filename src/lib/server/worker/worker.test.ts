@@ -47,6 +47,7 @@ const book = (start = '2027-01-12T17:00:00Z', now = NOW, durationMin = 90, local
 			start,
 			durationMin,
 			name: 'Lena Muster',
+			street: 'Seestrasse 1', postalCode: '6204', city: 'Sempach',
 			email: 'lena@example.ch',
 			mobile: '+41791234567',
 			locale,

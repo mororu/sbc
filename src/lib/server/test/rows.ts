@@ -12,6 +12,9 @@ export type BookingRow = {
 	name?: string | null;
 	email?: string | null;
 	mobile?: string | null;
+	street?: string | null;
+	postalCode?: string | null;
+	city?: string | null;
 	publicId?: string;
 	submitToken?: string;
 	deletedAt?: string | null;
@@ -30,8 +33,8 @@ export function insertBookingRow(sqlite: Sqlite, row: BookingRow): number {
 	const result = sqlite
 		.prepare(
 			`insert into booking (start_at, duration_min, changeover_min, created_at, season_id, locale,
-			   name, email, mobile, public_id, submit_token, deleted_at, reply_done_at, notice_at_booking, last_told_notice)
-			 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+			   name, email, mobile, street, postal_code, city, public_id, submit_token, deleted_at, reply_done_at, notice_at_booking, last_told_notice)
+			 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 		)
 		.run(
 			row.start,
@@ -43,6 +46,9 @@ export function insertBookingRow(sqlite: Sqlite, row: BookingRow): number {
 			row.name ?? null,
 			row.email ?? null,
 			row.mobile ?? null,
+			row.street ?? null,
+			row.postalCode ?? null,
+			row.city ?? null,
 			row.publicId ?? randomId(),
 			row.submitToken ?? randomId(),
 			row.deletedAt ?? null,

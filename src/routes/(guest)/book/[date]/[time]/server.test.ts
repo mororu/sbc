@@ -70,9 +70,10 @@ const submit = (date: string, time: string, fields: Record<string, string>) => {
 };
 const HOT_JSON = '{"heat":"hot","earliest":null,"latest":null}';
 const lena = (over: Record<string, string> = {}) => ({
-	name: 'Lena',
+	firstName: 'Lena', lastName: 'Muster', street: 'Seestrasse 1', postalCode: '6204', city: 'Sempach',
 	email: 'lena@example.ch ',
 	mobile: '079 123 45 67',
+	adult: 'on', privacy: 'on', terms: 'on',
 	duration: '90',
 	submitToken: token(),
 	notice: HOT_JSON,
@@ -94,7 +95,7 @@ const openBooked = (location: string) => {
 	const publicId = url.pathname.split('/').pop();
 	return run(() => (loadBooked as (e: unknown) => unknown)({ params: { publicId }, url, ...headers }));
 };
-const GUEST_DATA = /Lena|lena|example|079|\+41|123/;
+const GUEST_DATA = /Lena|lena|Muster|Seestrasse|6204|Sempach|example|079|\+41|123/;
 
 describe('book flow', () => {
 	it('opens the form, books, and lands on the confirmation with the notice at booking', async () => {
@@ -255,7 +256,7 @@ describe('book flow', () => {
 				status: 400,
 				data: {
 					errors: { notice: 'form_invalid' },
-					values: { name: 'Lena', email: 'lena@example.ch ', mobile: '079 123 45 67', duration: '90' }
+					values: { firstName: 'Lena', lastName: 'Muster', street: 'Seestrasse 1', postalCode: '6204', city: 'Sempach', email: 'lena@example.ch ', mobile: '079 123 45 67', adult: 'on', privacy: 'on', terms: 'on', duration: '90' }
 				}
 			}
 		});
@@ -318,7 +319,7 @@ describe('book flow', () => {
 				status: 400,
 				data: {
 					errors: { email: 'email_invalid', mobile: 'mobile_invalid' },
-					values: { name: 'Lena', email: 'lena@', mobile: '12', duration: '90' }
+					values: { firstName: 'Lena', lastName: 'Muster', street: 'Seestrasse 1', postalCode: '6204', city: 'Sempach', email: 'lena@', mobile: '12', adult: 'on', privacy: 'on', terms: 'on', duration: '90' }
 				}
 			}
 		});

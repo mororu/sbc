@@ -539,7 +539,7 @@ async function checkCompose(config: Config, context: string): Promise<void> {
 	check('Rate limit', 'B is not limited', other.status === 303, `${other.status}`);
 
 	// Logs
-	const contact = { name: 'Zacharias Pruefling', email: 'zacharias.pruefling@deploy-check.invalid', mobile: '+41791112233' };
+	const contact = { firstName: 'Zacharias', lastName: 'Pruefling', street: 'Prueflingsweg 1', postalCode: '6204', city: 'Sempach', email: 'zacharias.pruefling@deploy-check.invalid', mobile: '+41791112233' };
 	const keyboxCode = `KB${randomBytes(4).toString('hex')}`;
 	private_.push(...Object.values(contact), 'Zacharias', '791112233', keyboxCode);
 	const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);

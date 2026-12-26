@@ -77,8 +77,19 @@ describe('buildBookView', () => {
 			noticeToken: '{"heat":"cold","earliest":"2027-01-12T16:20:00Z","latest":"2027-01-12T16:30:00Z"}'
 		});
 		expect(enabled(v)).toEqual([60, 90]);
-		expect(v.durations[1]).toEqual({ value: 90, name: '90 Minuten, bis 19:30', note: 'Minuten · bis 19:30', enabled: true });
-		expect(v.durations[2]).toMatchObject({ value: 120, name: '120 Minuten, bis 20:00', enabled: false });
+		expect(v.durations[1]).toEqual({ value: 90, name: '90 Minuten, bis 19:30', note: 'Minuten · bis 19:30', binding: 'Ich buche verbindlich für 18:00 Uhr.', enabled: true });
+		expect(v.durations[2]).toMatchObject({ value: 120, name: '120 Minuten, bis 20:00, CHF\u00a065', enabled: false });
+	});
+
+	it('shows the price set for a duration, and none where none is set', () => {
+		const notes = form('18:00').durations.map((d) => [d.value, d.note]);
+		expect(notes).toEqual([
+			[60, 'Minuten · bis 19:00 · CHF\u00a035'],
+			[90, 'Minuten · bis 19:30'],
+			[120, 'Minuten · bis 20:00 · CHF\u00a065'],
+			[150, 'Minuten · bis 20:30'],
+			[180, 'Minuten · bis 21:00 · CHF\u00a090']
+		]);
 	});
 
 	it('preselects the only duration that fits before the next booking', () => {

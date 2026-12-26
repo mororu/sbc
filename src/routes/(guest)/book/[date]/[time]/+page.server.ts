@@ -6,14 +6,14 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import { parseNotice, type Notice } from '#lib/domain/index.ts';
-import { BOOKING_FIELDS, parseBooking, type BookingErrors } from '#lib/schemas/index.ts';
+import { BOOKING_FIELDS, GUEST_FIELDS, fullName, parseBooking, type BookingErrors, type GuestField } from '#lib/schemas/index.ts';
 import { invalidUrlTarget, loadBookView, parseStart } from '#lib/server/book-view.ts';
 import { bookedHref, dayErrorHref } from '#lib/server/guest-urls.ts';
 import { createBooking, isLockTimeout, type CreateBookingResult } from '#lib/server/commands/index.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 /** What the form sends back after fail(400): the error keys and every typed value. */
-export type BookFormValues = { name: string; email: string; mobile: string; duration: string };
+export type BookFormValues = Record<GuestField | 'duration', string>;
 export type BookFormFailure = { errors: BookingErrors; values: BookFormValues };
 
 export const load: PageServerLoad = ({ params, url, setHeaders }) => {
@@ -33,12 +33,7 @@ export const actions: Actions = {
 
 		const data = await request.formData();
 		const raw = Object.fromEntries(BOOKING_FIELDS.map((f) => [f, String(data.get(f) ?? '')]));
-		const values: BookFormValues = {
-			name: raw.name,
-			email: raw.email,
-			mobile: raw.mobile,
-			duration: raw.duration
-		};
+		const values = Object.fromEntries([...GUEST_FIELDS, 'duration'].map((f) => [f, raw[f]])) as BookFormValues;
 		const parsed = parseBooking(raw);
 		if (!parsed.ok) return fail(400, { errors: parsed.errors, values } satisfies BookFormFailure);
 
@@ -54,7 +49,10 @@ export const actions: Actions = {
 			result = createBooking({
 				start,
 				durationMin: value.duration,
-				name: value.name,
+				name: fullName(value.firstName, value.lastName),
+				street: value.street,
+				postalCode: value.postalCode,
+				city: value.city,
 				email: value.email,
 				mobile: value.mobile,
 				locale: getLocale(),

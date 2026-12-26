@@ -70,6 +70,7 @@ describe('applyMigrations', () => {
 				admin_password_hash: null,
 				hours_confirmed_at: null,
 				durations: '60,120,180',
+				duration_prices: '60:35,120:65,180:90',
 				slot_interval_min: 60,
 				lock_code: null,
 				confirmation_info_de: expect.stringMatching(/^# Standort und Anreise\n/),

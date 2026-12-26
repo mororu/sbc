@@ -56,6 +56,8 @@ export const setting = sqliteTable(
 		hoursConfirmedAt: text(),
 		/** The durations guests may book, in minutes, ascending, comma separated: "60,120,180". Each is a multiple of 30 from 30 to 240. */
 		durations: text().notNull().default('60,120,180'),
+		/** The price of the whole sauna per duration, "minutes:CHF", whole francs: "60:35,120:65,180:90". Durations not offered may keep one. */
+		durationPrices: text().notNull().default('60:35,120:65,180:90'),
 		/** The grid of offered start times: every this many minutes from the opening time. */
 		slotIntervalMin: integer().notNull().default(60),
 		/** The combination lock code for the Badi gate, sent with the keybox code. NULL or blank: unset, and keybox rows are held. */
@@ -96,10 +98,15 @@ export const booking = sqliteTable(
 		/** The language active at submit; every guest email goes out in it (FR-27). */
 		locale: text({ enum: LOCALES }).notNull(),
 		/** Contact data, normalised. Nullable so it can be erased after the retention period. */
+		/** First and last name together: "Lena Muster". */
 		name: text(),
 		email: text(),
 		/** E.164, e.g. +41791234567. */
 		mobile: text(),
+		/** Street and house number. Like the postal code and city: NULL for bookings made before the form asked. */
+		street: text(),
+		postalCode: text(),
+		city: text(),
 		/** The confirmation URL's id: random, URL-safe, 128 bits (AD-13). */
 		publicId: text().notNull(),
 		/** The form's one-time token: a resubmit returns the same booking (idempotent submit). */

@@ -73,7 +73,7 @@ const hidden = (html: string, name: string): string => {
 	return unescape(value);
 };
 
-export type Contact = { name: string; email: string; mobile: string };
+export type Contact = { firstName: string; lastName: string; street: string; postalCode: string; city: string; email: string; mobile: string };
 
 /** Books the first start time offered from today on, as a guest's browser would. Returns the confirmation's path. */
 export async function book(send: Send, contact: Contact, adapt: (request: Request) => Request = (r) => r): Promise<string> {
@@ -96,7 +96,7 @@ export async function book(send: Send, contact: Contact, adapt: (request: Reques
 	const [answer] = await send([
 		adapt({
 			url: `${ORIGIN}${form}`,
-			form: { ...contact, duration: '60', submitToken: hidden(html, 'submitToken'), notice: hidden(html, 'notice') },
+			form: { ...contact, adult: 'on', privacy: 'on', terms: 'on', duration: '60', submitToken: hidden(html, 'submitToken'), notice: hidden(html, 'notice') },
 			headers: { origin: ORIGIN }
 		})
 	]);

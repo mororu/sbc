@@ -25,7 +25,7 @@
 // Neither season nor keybox touches a booking (`season_id` included) or writes an outbox row.
 // Never throws for an expected outcome.
 import { eq } from 'drizzle-orm';
-import { DURATION_OPTIONS, formatDurations } from '#lib/domain/index.ts';
+import { DURATION_OPTIONS, formatDurations, formatPrices, type Prices } from '#lib/domain/index.ts';
 import { parseSettingsCard } from '#lib/schemas/index.ts';
 import { compareDates, today, type Instant, type LocalDate } from '#lib/time/index.ts';
 import { now as clockNow } from '../clock.ts';
@@ -39,7 +39,7 @@ export type ChangeSettingsInput =
 	| { card: 'keybox'; code: string }
 	| { card: 'lock'; code: string }
 	| { card: 'hours'; openMinute: number; closeMinute: number }
-	| { card: 'durations'; durations: number[] }
+	| { card: 'durations'; durations: number[]; prices: Prices }
 	| { card: 'interval'; slotIntervalMin: number }
 	| { card: 'changeover'; changeoverMin: number }
 	| { card: 'horizon'; horizonDays: number }
@@ -83,10 +83,15 @@ function columnsOf(input: ChangeSettingsInput): Partial<typeof setting.$inferIns
 			return parsed.ok ? { lockCode: parsed.value.code } : null;
 		}
 		case 'durations': {
-			const { durations } = input;
-			if (!Array.isArray(durations) || durations.length === 0) return null;
-			if (!durations.every((d) => (DURATION_OPTIONS as readonly number[]).includes(d))) return null;
-			return { durations: formatDurations(durations) };
+			const { durations, prices } = input;
+			if (!Array.isArray(durations) || !prices || typeof prices !== 'object') return null;
+			if (![...durations, ...Object.keys(prices).map(Number)].every((d) => (DURATION_OPTIONS as readonly number[]).includes(d))) return null;
+			const parsed = parseSettingsCard('durations', {
+				...Object.fromEntries(durations.map((d) => [`d${d}`, 'on'])),
+				...Object.fromEntries(Object.entries(prices).map(([d, price]) => [`p${d}`, String(price)]))
+			});
+			if (!parsed.ok) return null;
+			return { durations: formatDurations(parsed.value.durations), durationPrices: formatPrices(parsed.value.prices) };
 		}
 		case 'interval':
 			return onStep(input.slotIntervalMin, 15, 240, 15) ? { slotIntervalMin: input.slotIntervalMin } : null;

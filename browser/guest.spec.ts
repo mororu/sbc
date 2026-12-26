@@ -2,6 +2,7 @@
 // "Header" and "Font missing", on guest and admin pages.
 import type { CDPSession, Page } from '@playwright/test';
 import { expect, expectNoSidewaysScroll, hydrated, signIn, test } from './test.ts';
+import { fillGuest } from './guest-form.ts';
 
 /** The worker looks for due mail about once a minute. */
 const MAIL_TIMEOUT_MS = 80_000;
@@ -13,8 +14,6 @@ const TEXTS = {
 	de: {
 		day: 'Mittwoch, 13. Januar',
 		row: '18:00, frei. Buchen.',
-		mobile: 'Handy',
-		email: 'E-Mail',
 		submit: '18:00 buchen',
 		booked: 'Gebucht!',
 		hint: 'Schau kurz vor deinem Besuch in den Buchungskalender',
@@ -25,8 +24,6 @@ const TEXTS = {
 	en: {
 		day: 'Wednesday, 13 January',
 		row: '18:00, free. Book.',
-		mobile: 'Mobile',
-		email: 'Email',
 		submit: 'Book 18:00',
 		booked: 'Booked!',
 		hint: 'Check the booking calendar shortly before your visit',
@@ -52,9 +49,7 @@ for (const locale of ['de', 'en'] as const) {
 		await page.getByRole('link', { name: text.row, exact: true }).click();
 		await expect(page).toHaveURL(/\/book\/2027-01-13\/1800/);
 		await expectNoSidewaysScroll(page);
-		await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Lena Muster');
-		await page.getByRole('textbox', { name: text.email, exact: true }).fill(`lena.${locale}@example.ch`);
-		await page.getByRole('textbox', { name: text.mobile, exact: true }).fill('079 123 45 67');
+		await fillGuest(page, `lena.${locale}@example.ch`, locale);
 		await page.getByRole('button', { name: text.submit }).click();
 
 		await expect(page).toHaveURL(/\/booked\/[\w-]{22}$/);
@@ -83,9 +78,7 @@ for (const locale of ['de', 'en'] as const) {
 test('a guest whose start time was taken meanwhile gets the conflict message, focused', async ({ app, page }) => {
 	await page.goto('/book/2027-01-13/1800');
 	await hydrated(page);
-	await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Lena Muster');
-	await page.getByRole('textbox', { name: 'E-Mail', exact: true }).fill('lena@example.ch');
-	await page.getByRole('textbox', { name: 'Handy', exact: true }).fill('079 123 45 67');
+	await fillGuest(page, 'lena@example.ch');
 	app.addBooking({ start: '2027-01-13T17:00:00Z', name: 'Tom Brunner' });
 	await page.getByRole('button', { name: '18:00 buchen' }).click();
 

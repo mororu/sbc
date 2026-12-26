@@ -210,7 +210,7 @@ DEV_NOW=2027-05-01T09:00:00Z npm run dev   # after the season
 
 ### Flow
 
-1. A free row links to `/book/{yyyy-mm-dd}/{hhmm}`. The form (`src/lib/server/book-view.ts`, `BookForm.svelte`) shows the booking summary (back link, start time, state badge, the row's notice), duration (the durations the operators offer, each option named "90 Minuten, bis 19:30"; unavailable ones are disabled radios with one note why), name, email and mobile with their purpose lines, the privacy link, and "18:00 buchen" last. Duration preselection: `?d=` when offered, else 60 when offered, else the shortest offered.
+1. A free row links to `/book/{yyyy-mm-dd}/{hhmm}`. The form (`src/lib/server/book-view.ts`, `BookForm.svelte`) shows the booking summary (back link, start time, state badge, the row's notice), duration (the durations the operators offer, each option named "90 Minuten, bis 19:30"; unavailable ones are disabled radios with one note why), the price of the chosen duration, the contact details (first name, last name, address, postal code and place side by side, email, mobile; all required), three required checkboxes (18 or accompanied, privacy statement read, terms accepted; the links open the website in a new tab), the line "Ich buche verbindlich für 18:00 Uhr zum Preis von 35 CHF.", and "18:00 buchen" last. The prices are a setting (card Buchungsdauer); a duration without one shows none. Duration preselection: `?d=` when offered, else 60 when offered, else the shortest offered.
 2. A stale form (the time is taken or has begun when the form loads) redirects straight to the day with the matching message. A URL that names no real time (bad `hhmm`, a time skipped by the spring clock change) goes to the day, a bad date to `/`; the action does the same for a post to such a URL.
 3. The form posts to its own `default` action. `src/lib/schemas/booking.ts` (Valibot) validates it, the same schema the client runs. Invalid fields → `fail(400, { errors, values })`: error keys plus the typed values, a summary at the top ("2 Angaben fehlen oder stimmen nicht."), focus on the first invalid field (`autofocus` without JavaScript).
 4. `createBooking` (`src/lib/server/commands/create-booking.ts`) runs in one `BEGIN IMMEDIATE` transaction on the raw connection (`db.$client.transaction(…).immediate()`). Inside it, it looks up the submit token first (a resubmit returns the existing public id), then refuses `past` when the start has begun, reads settings, seasons, bookings and blocks fresh, and accepts only a start and duration that `offeredStartTimes` offers (`conflict` otherwise). It records the current changeover, `created_at`, `season_id`, the locale at submit, the normalised contact data, a fresh public id and the submit token. Malformed input → `invalid`. It never throws for these outcomes. A token whose booking an admin has since deleted gets `conflict`, never the deleted booking's id. A lock-wait timeout (`SQLITE_BUSY` after the busy timeout) is the one error the action catches: it answers `fail(503)` so the form shows "Das hat nicht geklappt …" with the input kept; any other error stays a 500.
@@ -220,14 +220,19 @@ DEV_NOW=2027-05-01T09:00:00Z npm run dev   # after the season
 ### Ids, guest data and privacy
 
 - Public ids and submit tokens are `crypto.randomBytes(16)` as base64url (22 characters, `src/lib/server/ids.ts`), unique in the database. The schema and the command share one pattern for them (`RANDOM_ID`). Every form load makes a fresh token. Row ids never reach a guest page.
-- Name, email and mobile never go into a URL, cookie, redirect or log. The only query parameters in the flow are `d`, `p`, `error`, `time`, `new` and `changed`. The form and the confirmation are sent with `cache-control: private, no-store`; the confirmation and the error page carry `noindex`.
-- With JavaScript, name, email and mobile (only those) are kept in `sessionStorage` under `sauna-booking.contact`, written on input and on submit and read to prefill empty fields, so a conflict or a language switch does not re-ask. They are removed once a booking succeeds. The only other entry is the pending submit token (both described under Story 1.10).
+- Name, address, email and mobile never go into a URL, cookie, redirect or log. The only query parameters in the flow are `d`, `p`, `error`, `time`, `new` and `changed`. The form and the confirmation are sent with `cache-control: private, no-store`; the confirmation and the error page carry `noindex`.
+- With JavaScript, the contact details (only those, never the checkboxes) are kept in `sessionStorage` under `sauna-booking.contact`, written on input and on submit and read to prefill empty fields, so a conflict or a language switch does not re-ask. They are removed once a booking succeeds. The only other entry is the pending submit token (both described under Story 1.10).
 
 ### Validation (AD-16)
 
-- Name: trimmed, 1–100 characters, no control characters (U+0000–U+001F, U+007F). Email: trimmed, checked as an email, at most 254 characters. The inputs carry matching `maxlength` (100, 254, and 32 for the mobile). Mobile: at most 32 characters as typed; separators (spaces, hyphens, dots, slashes) are dropped, then `079 123 45 67`, `+41 79 …`, `0041 79 …` and `+41 079 …` become `+41791234567`; another `+`/`00` international number is accepted as 8–15 digits and stored as `+…`. Duration and the token outside their allowed values are `form_invalid` (crafted input).
-- Errors are message keys (`field_required`, `name_too_long`, `email_invalid`, `mobile_invalid`, `form_invalid`). The server result is authoritative.
+- First name, last name, street and place: trimmed, 1–100 characters each, no control characters (U+0000–U+001F, U+007F). First and last name are stored together in `booking.name`. Postal code: 2–10 letters, digits, spaces and hyphens, so foreign ones pass. Checkboxes: must be `on`; they are not stored, as no booking is made without them. Email: trimmed, checked as an email, at most 254 characters. The inputs carry matching `maxlength` (100, 254, and 32 for the mobile). Mobile: at most 32 characters as typed; separators (spaces, hyphens, dots, slashes) are dropped, then `079 123 45 67`, `+41 79 …`, `0041 79 …` and `+41 079 …` become `+41791234567`; another `+`/`00` international number is accepted as 8–15 digits and stored as `+…`. Duration and the token outside their allowed values are `form_invalid` (crafted input).
+- Errors are message keys (`field_required`, `text_too_long`, `text_invalid`, `postal_code_invalid`, `email_invalid`, `mobile_invalid`, `consent_required`, `form_invalid`). The server result is authoritative.
 - On the client, a field with content is checked on blur; an error clears as soon as the field is right again. Field errors are not announced live; they are tied to the input with `aria-describedby` and `aria-invalid`. Pressing the button skips the blur check, so an error line appearing under the last field cannot move the button away and swallow the tap; the submit checks everything anyway.
+
+### Place from the postal code
+
+- `GET /places/{postalCode}` answers `{ places }` for a Swiss (or Liechtenstein) postal code, from swisstopo's public search service (`api3.geo.admin.ch`, no key; `src/lib/server/postal-places.ts`). The server asks, not the browser: the CSP stays at the own origin and swisstopo sees only the four digits. Answers are kept in memory; the request times out after 3 s.
+- One place is filled in, several are offered as suggestions. A place the guest typed is never replaced. On any failure the answer is empty and the guest types the place.
 
 ### Submitting with JavaScript
 
@@ -239,6 +244,8 @@ DEV_NOW=2027-05-01T09:00:00Z npm run dev   # after the season
 ### Schema
 
 Migration `0002_booking_contact.sql` adds `party_size` (1–6), `locale` (`de`/`en`), nullable `name`, `email` and `mobile`, and unique `public_id` and `submit_token` to `booking`. drizzle-kit rebuilds the table; the copy statement was edited by hand so rows from before the migration (development data only) get party size 1, locale `de`, no contact data and random 128-bit hex ids. Keep that edit if the migration is ever regenerated.
+
+Migration `0014_booking_address.sql` adds nullable `street`, `postal_code` and `city`. Bookings from before it have none; the admin detail shows a dash.
 
 ## Confirmation with the notice at booking (Story 1.8)
 
@@ -526,7 +533,7 @@ On every tick, after the outbox drain, the worker runs `snapshotAnalytics` (`src
 
 ## Contact data purge (Story 4.2)
 
-On every tick, after the analytics snapshot, the worker runs `purgeContacts` (`src/lib/server/commands/purge-contacts.ts`, FR-28, AD-25): every booking, deleted ones included, whose purge date has come gets `name`, `email` and `mobile` set to NULL; nothing else changes.
+On every tick, after the analytics snapshot, the worker runs `purgeContacts` (`src/lib/server/commands/purge-contacts.ts`, FR-28, AD-25): every booking, deleted ones included, whose purge date has come gets `name`, `email`, `mobile`, `street`, `postal_code` and `city` set to NULL; nothing else changes.
 
 - **Rule** (`src/lib/domain/retention.ts`): the later of the booking's Zurich day and its season's current end, plus 30 days, due from local midnight. A season ending 31 March is purged from 30 April. Extending a season moves the date; a booking behind a shortened season counts from its own day.
 - **Catch-up**: overdue bookings are purged on the first tick after downtime; purged ones are skipped. The purge runs even when the snapshot failed. The log holds the count only (`[worker] purge bookings=3`), an error its code.
@@ -550,7 +557,7 @@ Before the site opens to guests (and before every later season opening), nothing
 Six changes the operators asked for before launch, in migration `0012_operator_adjustments.sql`:
 
 - **No party size.** The booking form, the confirmation page and email, the admin views and `analytics_booking` drop it; the migration rebuilds `booking` without `party_size` and drops the analytics column.
-- **Durations as a setting.** `setting.durations` holds the offered durations as text (`'60,120,180'`, seeded). The card Buchungsdauer offers checkboxes for 30–240 minutes in steps of 30 (`DURATION_OPTIONS`); at least one must stay checked. The booking CHECK allows exactly those values.
+- **Durations as a setting.** `setting.durations` holds the offered durations as text (`'60,120,180'`, seeded). The card Buchungsdauer offers checkboxes for 30–240 minutes in steps of 30 (`DURATION_OPTIONS`); at least one must stay checked. The booking CHECK allows exactly those values. Each has a price beside it in whole CHF (1–9999), required for a checked duration and kept for an unchecked one: `setting.duration_prices` (`'60:35,120:65,180:90'`, set by migration 0015). A booking does not record its price. The website shows its own copy of the prices.
 - **Start-time grid.** `setting.slot_interval_min` (15–240 in steps of 15, seeded 60; card Startzeiten): a start time every so many minutes from opening. There are no more starts right after a booking (the old second and third kind) off the grid. A start is still hot when it lies exactly one changeover after a booking ends, so with the seeded changeover 15 and an hourly grid no start is hot unless the operators set changeover 0 or an interval that meets it (for example 15).
 - **Combination lock code.** `setting.lock_code` (card Zahlenschloss-Code), required like the keybox code: without it the keybox email is held and readiness reports it. The keybox email now lists both codes under "Deine Zugangscodes", the combination lock first; the claim freezes it as `outbox.snapshot_lock_code`.
 - **Horizon up to 180 days.** The CHECK and the card allow 1–180; the migration sets the stored horizon to 180.

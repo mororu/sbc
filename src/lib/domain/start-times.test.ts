@@ -10,8 +10,10 @@ import {
 	freeHeat,
 	isBookableDay,
 	formatDurations,
+	formatPrices,
 	offeredStartTimes,
 	parseDurations,
+	parsePrices,
 	type Block,
 	type Booking,
 	type Settings
@@ -377,6 +379,17 @@ describe('parseDurations and formatDurations', () => {
 
 	it('writes ascending, comma separated, once each', () => {
 		expect(formatDurations([120, 60, 120, 180])).toBe('60,120,180');
+	});
+});
+
+describe('parsePrices and formatPrices', () => {
+	it('reads the stored prices and drops what is not one', () => {
+		expect(parsePrices('60:35, 120:65,45:10,90:,x,180:9.5')).toEqual({ 60: 35, 120: 65 });
+		expect(parsePrices('')).toEqual({});
+	});
+
+	it('writes by ascending duration', () => {
+		expect(formatPrices({ 180: 90, 60: 35 })).toBe('60:35,180:90');
 	});
 });
 

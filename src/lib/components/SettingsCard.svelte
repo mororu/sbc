@@ -3,7 +3,7 @@
 	block with a 1 px line, the section-label `h2`, the card's own form with an optional read-only line
 	("Letzte Saison (vorbei)" and the dates), its fields (paired fields in two columns; date inputs
 	shrink to fit at 320 px; textareas at least 132 px, resizable vertically) and hidden fields (the
-	season `id`; the durations card: a group of checkboxes, its one error under the group), the note, the flag (the bookings outside the season or the hours, each linked), the
+	season `id`; the durations card: a group of checkboxes, each with its price beside it; the group's one error under the group, a price's under its row), the note, the flag (the bookings outside the season or the hours, each linked), the
 	keybox card's old-code groups (an `h3` above two or more, then per code the count line and a link
 	per booking), the inline message and the secondary button with the card's label ("Speichern" or
 	"Nächste Saison anlegen"; `aria-disabled` while its request runs).
@@ -79,16 +79,21 @@
 			<input type="hidden" name={field.name} value={field.value} />
 		{/each}
 		{#if view.choices}
-			{@const error = view.fields.map((f) => errorText(f.name)).find(Boolean) ?? null}
+			{@const boxes = view.fields.filter((f) => f.kind === 'checkbox')}
+			{@const error = boxes.map((f) => errorText(f.name)).find(Boolean) ?? null}
 			{@const errorId = `settings-${view.card}-error`}
 			<div
 				class="choices"
+				class:priced={view.fields.length > boxes.length}
 				class:invalid={!!error}
 				role="group"
 				aria-labelledby="settings-{view.card}-title"
 				aria-describedby={error ? errorId : undefined}
 			>
-				{#each view.fields as field, i (field.name)}
+				{#each boxes as field (field.name)}
+					{@const extra = view.fields.find((f) => f.of === field.name)}
+					{@const extraError = extra ? errorText(extra.name) : null}
+					<div class="row">
 					<label class="choice" for={fieldId(field.name)}>
 						<!-- svelte-ignore a11y_autofocus -->
 						<input
@@ -99,10 +104,33 @@
 							checked={values[field.name] === 'on'}
 							onchange={(event) => (values[field.name] = event.currentTarget.checked ? 'on' : '')}
 							aria-invalid={error ? 'true' : undefined}
-							autofocus={i === 0 && autofocusField !== undefined}
+							autofocus={autofocusField === field.name}
 						/>
 						<span>{field.label}</span>
 					</label>
+					{#if extra}
+						<span class="price" class:invalid={!!extraError}>
+							<span aria-hidden="true">CHF</span>
+							<!-- svelte-ignore a11y_autofocus -->
+							<input
+								type="text"
+								inputmode="numeric"
+								id={fieldId(extra.name)}
+								name={extra.name}
+								maxlength="4"
+								autocomplete="off"
+								aria-label={extra.label}
+								bind:value={values[extra.name]}
+								aria-invalid={extraError ? 'true' : undefined}
+								aria-describedby={extraError ? `${fieldId(extra.name)}-error` : undefined}
+								autofocus={autofocusField === extra.name}
+							/>
+						</span>
+						{#if extraError}
+							<p class="error" id="{fieldId(extra.name)}-error"><Icon name="error" /><span>{extraError}</span></p>
+						{/if}
+					{/if}
+					</div>
 				{/each}
 			</div>
 			{#if error}
@@ -255,6 +283,56 @@
 		height: 20px;
 		margin: 0;
 		accent-color: var(--text);
+	}
+	/* A duration and its price on one line, one duration per line. */
+	.choices.priced {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.priced .row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		column-gap: var(--space-4);
+	}
+	.priced .error {
+		flex-basis: 100%;
+		margin-top: 0;
+	}
+	.price {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		color: var(--muted);
+	}
+	.price input {
+		width: 4.5rem;
+		min-height: var(--target-min);
+		padding: var(--space-1) 0;
+		border: 0;
+		border-bottom: 1px solid var(--line-strong);
+		border-radius: var(--radius-none);
+		background: transparent;
+		color: var(--text);
+		font: inherit;
+		font-size: var(--type-field-size);
+		font-weight: var(--type-field-weight);
+		font-variant-numeric: tabular-nums;
+		text-align: end;
+	}
+	.price input:focus {
+		outline: none;
+		border-bottom: var(--border-field-focus);
+		margin-bottom: -1px;
+	}
+	.price.invalid input:not(:focus) {
+		border-bottom: 2px solid var(--error);
+		margin-bottom: -1px;
+	}
+	@media (forced-colors: active) {
+		.price input:focus {
+			outline: 2px solid Highlight;
+		}
 	}
 	.read-only {
 		font-size: var(--type-body-sm-size);

@@ -146,6 +146,13 @@ const blankToNull = (value: string | null): string | null => (value && value.tri
 const contactText = (value: string | null, locale: Locale): string =>
 	value === null ? m.admin_contact_erased({}, { locale }) : (blankToNull(value) ?? '–');
 
+/** "Seestrasse 1, 6204 Sempach"; "gelöscht" once erased, a dash when the booking never had an address. */
+function addressText(booking: AdminBooking, locale: Locale): string {
+	const place = [booking.postalCode, booking.city].filter(Boolean).join(' ');
+	const address = [booking.street, place].filter(Boolean).join(', ');
+	return address || contactText(booking.name === null ? null : '', locale);
+}
+
 /** `tel:` href for a stored mobile: only `+` and digits. */
 export const telHref = (mobile: string) => `tel:${mobile.replace(/[^+0-9]/g, '')}`;
 
@@ -576,6 +583,7 @@ export function buildAdminBookingView(
 		started: started ? m.admin_started({}, { locale }) : null,
 		details: [
 			{ term: m.admin_term_name({}, { locale }), value: row.name, href: null },
+			{ term: m.admin_term_address({}, { locale }), value: addressText(booking, locale), href: null },
 			{
 				term: m.admin_term_email({}, { locale }),
 				value: row.emailText,

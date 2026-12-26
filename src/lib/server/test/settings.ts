@@ -8,6 +8,7 @@ export const SEED_SETTINGS: Settings = Object.freeze({
 	closeMinute: 1320,
 	horizonDays: 180,
 	durations: [60, 120, 180],
+	prices: { 60: 35, 120: 65, 180: 90 },
 	slotIntervalMin: 60,
 	preheatMinMin: 30,
 	preheatMaxMin: 40,

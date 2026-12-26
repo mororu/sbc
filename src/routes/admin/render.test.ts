@@ -189,6 +189,9 @@ const booking = (over: Partial<AdminBooking> = {}): AdminBooking => ({
 	name: 'Tom Brunner',
 	email: 'tom@example.ch',
 	mobile: '+41791234567',
+	street: 'Seestrasse 1',
+	postalCode: '6204',
+	city: 'Sempach',
 	current: COLD,
 	lastTold: { heat: 'hot', earliest: null, latest: null },
 	keybox: { state: 'accepted', dueAt: '2027-01-11T16:15:00Z', outcomeAt: '2027-01-11T15:00:00Z', reason: null, snapshotKeyboxCode: '4711' },
@@ -516,13 +519,13 @@ describe('admin day view', () => {
 	});
 
 	it('shows "gelöscht" in the row, the table cells and the detail for a purged booking, without links (Story 4.2)', () => {
-		const purged = booking({ name: null, email: null, mobile: null });
+		const purged = booking({ name: null, email: null, mobile: null, street: null, postalCode: null, city: null });
 		const { body } = page([purged]);
 		expect(body).toMatch(/<span class="who[^"]*"><span>gelöscht<\/span>/);
 		const cells = [...body.matchAll(/<td[^>]*>(.*?)<\/td>/gs)].map((c) => c[1].trim());
 		expect(cells.filter((c) => c === 'gelöscht')).toHaveLength(3);
 		const detail = render(BookingPage, { props: { data: { view: buildAdminBookingView(purged, context) } } as never }).body;
-		expect(detail.match(/gelöscht/g)).toHaveLength(3);
+		expect(detail.match(/gelöscht/g)).toHaveLength(4);
 		for (const html of [body, detail]) expect(html).not.toMatch(/href="(mailto|tel):/);
 	});
 
@@ -617,7 +620,7 @@ describe('booking detail', () => {
 			const view = buildAdminBookingView(booking({ start: '2027-01-12T20:30:00Z', durationMin: 90 }), { ...context, locale: 'en' });
 			const { head, body } = render(BookingPage, { props: { data: { view } } as never });
 			expect(head).toContain('<title>Booking Tue, 12 January, 21:30–23:00 · Lueg i See Sauna</title>');
-			expect([...body.matchAll(/<dt[^>]*>(.*?)<\/dt>/g)].map((t) => t[1])).toEqual(['Name', 'Email', 'Mobile', 'Duration', 'Keybox email']);
+			expect([...body.matchAll(/<dt[^>]*>(.*?)<\/dt>/g)].map((t) => t[1])).toEqual(['Name', 'Address', 'Email', 'Mobile', 'Duration', 'Keybox email']);
 			expect(body).toContain('sent Mon 16:00 · code 4711');
 			expect(body).toContain('Notice now');
 			expect(body).toContain('Last told');
@@ -635,7 +638,7 @@ describe('booking detail', () => {
 		expect(body).toMatch(/<a class="back[^"]*" href="\/admin\/day\/2027-01-12">.*Di, 12. Januar<\/a>/s);
 		expect(body).toMatch(/<h1[^>]*>.*17:15–18:15.*<\/h1>/s);
 		const terms = [...body.matchAll(/<dt[^>]*>(.*?)<\/dt>/g)].map((t) => t[1]);
-		expect(terms).toEqual(['Name', 'E-Mail', 'Handy', 'Dauer', 'Schlüsselmail']);
+		expect(terms).toEqual(['Name', 'Adresse', 'E-Mail', 'Handy', 'Dauer', 'Schlüsselmail']);
 		expect(body).toMatch(/<a href="mailto:tom@example.ch"[^>]*>tom@example.ch<\/a>/);
 		expect(body).toMatch(/<a href="tel:\+41791234567"[^>]*>\+41791234567<\/a>/);
 		expect(body).toContain('verschickt Mo 16:00 · Code 4711');

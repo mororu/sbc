@@ -141,13 +141,13 @@ describe('plain cards', () => {
 	});
 
 	it('save the durations, the start interval, the lock code and the confirmation text; no outbox row', async () => {
-		expect(await post('durations', { d30: 'on', d90: 'on', d240: 'on' })).toEqual({ data: { card: 'durations', saved: true } });
+		expect(await post('durations', { d30: 'on', p30: '20', d90: 'on', p90: '50', d240: 'on', p240: '110', p60: '35' })).toEqual({ data: { card: 'durations', saved: true } });
 		expect(await post('interval', { minutes: '45' })).toEqual({ data: { card: 'interval', saved: true } });
 		expect(await post('lock', { code: ' 2580 ' })).toEqual({ data: { card: 'lock', saved: true } });
 		expect(await post('confirmation', { de: '# Anreise\nBus 61', en: '# Getting there\nBus 61' })).toEqual({
 			data: { card: 'confirmation', saved: true }
 		});
-		expect(getSettings()).toMatchObject({ durations: [30, 90, 240], slotIntervalMin: 45 });
+		expect(getSettings()).toMatchObject({ durations: [30, 90, 240], prices: { 30: 20, 60: 35, 90: 50, 240: 110 }, slotIntervalMin: 45 });
 		expect(sqlite().prepare('select lock_code, confirmation_info_de, confirmation_info_en from setting').get()).toEqual({
 			lock_code: '2580',
 			confirmation_info_de: '# Anreise\nBus 61',
@@ -160,6 +160,9 @@ describe('plain cards', () => {
 		const before = JSON.stringify(sqlite().prepare('select * from setting').get());
 		expect(await post('durations', {})).toMatchObject({
 			failure: { status: 400, data: { card: 'durations', errors: { d30: 'settings_durations_none' } } }
+		});
+		expect(await post('durations', { d60: 'on' })).toMatchObject({
+			failure: { status: 400, data: { card: 'durations', errors: { p60: 'field_required' } } }
 		});
 		expect(await post('interval', { minutes: '20' })).toEqual({
 			failure: { status: 400, data: { card: 'interval', errors: { minutes: 'settings_interval_range' }, values: { minutes: '20' } } }

@@ -1,6 +1,6 @@
 // The settings page (EXPERIENCE "Settings card", Voice and Tone "Settings"; FR-15, FR-20; Stories
 // 3.7, 3.8; operator adjustments 2026-12): one card per group, in order Saison, Betriebszeiten,
-// Buchungsdauer (a checkbox per duration, note), Startzeiten (note), Wechselzeit (note),
+// Buchungsdauer (a checkbox and a price per duration, note), Startzeiten (note), Wechselzeit (note),
 // Buchungshorizont, Kalt-/Heissstart (a checkbox, note), Vorheizzeit (a note while the notices are off), Schlüsselbox-Code (note), Zahlenschloss-Code (note), Anleitung
 // DE / EN, Bestätigungsmail DE / EN (note), Kontaktadresse, Passwort (note), each with its fields prefilled from the setting row (the password always empty),
 // its labels, and the text of every error key. The "outside the times" flag is split by cause
@@ -24,6 +24,7 @@ import {
 	INSTRUCTIONS_MAX,
 	KEYBOX_CODE_MAX,
 	PREHEAT_RANGE,
+	PRICE_RANGE,
 	SETTINGS_ERROR_KEYS,
 	type SettingsCard,
 	type SettingsErrorKey
@@ -63,6 +64,8 @@ export type SettingsFieldView = {
 	maxlength?: number;
 	/** Shown and posted but not editable: the Beginn of a season that has started. */
 	readOnly?: boolean;
+	/** In a card of checkboxes: the name of the checkbox this field belongs to (a duration's price). */
+	of?: string;
 	/** The language of the field's content (the instructions). */
 	lang?: Locale;
 	autocomplete?: string;
@@ -192,6 +195,7 @@ const ERROR_TEXT: Record<SettingsErrorKey, (locale: Locale) => string> = {
 	settings_hours_order: (locale) => m.settings_hours_order({}, { locale }),
 	settings_changeover_range: (locale) => m.settings_changeover_range({}, { locale }),
 	settings_durations_none: (locale) => m.settings_durations_none({}, { locale }),
+	settings_price_range: (locale) => m.settings_price_range({}, { locale }),
 	settings_interval_range: (locale) => m.settings_interval_range({}, { locale }),
 	settings_horizon_range: (locale) => m.settings_horizon_range({}, { locale }),
 	settings_preheat_range: (locale) => m.settings_preheat_range({}, { locale }),
@@ -289,12 +293,22 @@ export function buildSettingsView(input: SettingsInputs, locale: Locale): Settin
 				card: 'durations',
 				title: m.admin_settings_durations({}, { locale }),
 				choices: true,
-				fields: DURATION_CHOICES.map((minutes) => ({
-					name: `d${minutes}`,
-					label: m.admin_settings_durations_option({ minutes }, { locale }),
-					value: settings.durations.includes(minutes) ? 'on' : '',
-					kind: 'checkbox' as const
-				})),
+				fields: DURATION_CHOICES.flatMap((minutes): SettingsFieldView[] => [
+					{
+						name: `d${minutes}`,
+						label: m.admin_settings_durations_option({ minutes }, { locale }),
+						value: settings.durations.includes(minutes) ? 'on' : '',
+						kind: 'checkbox'
+					},
+					{
+						name: `p${minutes}`,
+						label: m.admin_settings_durations_price({ minutes }, { locale }),
+						value: String(settings.prices[minutes] ?? ''),
+						kind: 'number',
+						...PRICE_RANGE,
+						of: `d${minutes}`
+					}
+				]),
 				note: m.admin_settings_durations_note({}, { locale })
 			}),
 			card({

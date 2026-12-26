@@ -1,0 +1,1 @@
+ALTER TABLE `setting` ADD `duration_prices` text DEFAULT '60:35,120:65,180:90' NOT NULL;
