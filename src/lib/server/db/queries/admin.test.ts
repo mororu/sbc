@@ -245,7 +245,7 @@ describe('getAdminBookings', () => {
 		const early = insertBooking({ start: '2027-01-12T17:00:00Z' });
 		insertBooking({ start: '2027-01-12T18:00:00Z', deletedAt: '2027-01-10T08:00:00Z' });
 		insertBooking({ start: '2027-01-13T17:00:00Z' });
-		sqlite.prepare("update booking set name = 'Tom Brunner', mobile = '+41791234567' where id = ?").run(early);
+		sqlite.prepare("update booking set name = 'Tom Brunner', mobile = '+41791234567', street = 'Seestrasse 1', postal_code = '6204', city = 'Sempach' where id = ?").run(early);
 		const list = getAdminBookings(DAY_FROM, DAY_TO, db);
 		expect(list.map((b) => b.id)).toEqual([early, late]);
 		expect(list[0]).toEqual({
@@ -256,6 +256,9 @@ describe('getAdminBookings', () => {
 			name: 'Tom Brunner',
 			email: 'lena@example.ch',
 			mobile: '+41791234567',
+			street: 'Seestrasse 1',
+			postalCode: '6204',
+			city: 'Sempach',
 			current: { heat: 'cold', earliest: '2027-01-12T16:20:00Z', latest: '2027-01-12T16:30:00Z' },
 			lastTold: { heat: 'cold', earliest: '2027-01-12T16:20:00Z', latest: '2027-01-12T16:30:00Z' },
 			keybox: null,

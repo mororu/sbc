@@ -42,6 +42,7 @@ const book = (over: Partial<CreateBookingInput> = {}, now = NOW): number => {
 			start: at('18:00'),
 			durationMin: 90,
 			name: 'Lena',
+			street: 'Seestrasse 1', postalCode: '6204', city: 'Sempach',
 			email: 'lena@example.ch',
 			mobile: '+41791234567',
 			locale: 'de',

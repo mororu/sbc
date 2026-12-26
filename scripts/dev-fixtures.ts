@@ -85,8 +85,8 @@ const changeover = setting.changeover_min;
 
 const insertBookingRow = db.prepare(
 	`insert into booking (start_at, duration_min, changeover_min, created_at, season_id,
-	   locale, name, email, mobile, public_id, submit_token, notice_at_booking, last_told_notice)
-	 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	   locale, name, email, mobile, street, postal_code, city, public_id, submit_token, notice_at_booking, last_told_notice)
+	 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 );
 const insertBlock = db.prepare('insert into block (start_at, end_at, reason) values (?, ?, ?)');
 /** Public id and submit token as the app makes them: 128 random bits, base64url. */
@@ -144,6 +144,9 @@ db.transaction(() => {
 			`testgast${guest}@example.ch`,
 			// +41 79 and seven digits: a valid Swiss mobile for any guest count up to 9 999 999.
 			`+4179${String(guest).padStart(7, '0')}`,
+			`Seestrasse ${guest}`,
+			'6204',
+			'Sempach',
 			randomId(),
 			randomId(),
 			notice,

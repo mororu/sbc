@@ -173,6 +173,10 @@ export type AdminBooking = {
 	name: string | null;
 	email: string | null;
 	mobile: string | null;
+	/** Also null for a booking made before the form asked for the address. */
+	street: string | null;
+	postalCode: string | null;
+	city: string | null;
 	/** The notice it has now (`bookingNotice` over its day), or null when it cannot be derived or the heat notices are off. */
 	current: Notice | null;
 	/** The notice the guest was last told, or null when unknown or unreadable, or the heat notices are off. */
@@ -194,6 +198,9 @@ function adminBookings(where: SQL | undefined, db: Db): AdminBooking[] {
 			name: booking.name,
 			email: booking.email,
 			mobile: booking.mobile,
+			street: booking.street,
+			postalCode: booking.postalCode,
+			city: booking.city,
 			lastTold: booking.lastToldNotice
 		})
 		.from(booking)

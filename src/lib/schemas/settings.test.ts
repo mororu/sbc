@@ -68,9 +68,29 @@ describe('horizon', () => {
 });
 
 describe('durations', () => {
-	it('takes the ticked checkboxes, ascending', () => {
-		expect(parseSettingsCard('durations', { d180: 'on', d60: 'on', d120: 'on' })).toEqual({ ok: true, value: { durations: [60, 120, 180] } });
-		expect(parseSettingsCard('durations', { d30: 'on', d240: 'on', d90: '' })).toEqual({ ok: true, value: { durations: [30, 240] } });
+	it('takes the ticked checkboxes, ascending, with their prices', () => {
+		expect(parseSettingsCard('durations', { d180: 'on', d60: 'on', p60: ' 35 ', p180: '90' })).toEqual({
+			ok: true,
+			value: { durations: [60, 180], prices: { 60: 35, 180: 90 } }
+		});
+	});
+
+	it('keeps the price of an unticked duration', () => {
+		expect(parseSettingsCard('durations', { d30: 'on', p30: '20', d90: '', p90: '50' })).toEqual({
+			ok: true,
+			value: { durations: [30], prices: { 30: 20, 90: 50 } }
+		});
+	});
+
+	it('requires a price for each ticked duration', () => {
+		expect(parseSettingsCard('durations', { d60: 'on', d90: 'on', p60: '35' })).toEqual({ ok: false, errors: { p90: 'field_required' } });
+	});
+
+	it.each(['0', '-5', '35.50', '35 CHF', '10000'])('refuses the price %s, ticked or not', (price) => {
+		expect(parseSettingsCard('durations', { d60: 'on', p60: price, p90: price })).toEqual({
+			ok: false,
+			errors: { p60: 'settings_price_range', p90: 'settings_price_range' }
+		});
 	});
 
 	it('refuses none ticked, on the first box', () => {

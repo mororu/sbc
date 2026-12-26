@@ -25,14 +25,15 @@ beforeEach(() => {
 });
 
 const fields = {
-	name: 'Lena',
+	firstName: 'Lena', lastName: 'Muster', street: 'Seestrasse 1', postalCode: '6204', city: 'Sempach',
 	email: 'lena@example.ch',
 	mobile: '079 123 45 67',
+	adult: 'on', privacy: 'on', terms: 'on',
 	duration: '90',
 	submitToken: 'AAAAAAAAAAAAAAAAAAAAAA',
 	notice: '{"heat":"hot","earliest":null,"latest":null}'
 };
-const values = { name: 'Lena', email: 'lena@example.ch', mobile: '079 123 45 67', duration: '90' };
+const values = { firstName: 'Lena', lastName: 'Muster', street: 'Seestrasse 1', postalCode: '6204', city: 'Sempach', email: 'lena@example.ch', mobile: '079 123 45 67', adult: 'on', privacy: 'on', terms: 'on', duration: '90' };
 
 async function submit() {
 	const request = new Request('http://x/book/2027-01-14/1800', { method: 'POST', body: new URLSearchParams(fields) });

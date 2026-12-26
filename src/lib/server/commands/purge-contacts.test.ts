@@ -35,6 +35,9 @@ const insert = (start = START, deletedAt: string | null = null) =>
 		name: 'Lena Muster',
 		email: 'lena@example.ch',
 		mobile: '+41791234567',
+		street: 'Seestrasse 1',
+		postalCode: '6204',
+		city: 'Sempach',
 		noticeAtBooking: '{}',
 		lastTold: '{}'
 	});
@@ -43,13 +46,13 @@ const dump = (table: string) => sqlite.prepare(`select * from ${table}`).all();
 const run = (now: string) => purgeContacts({ now, db }).purged;
 
 describe('purgeContacts', () => {
-	it('erases name, email and mobile on the purge date and changes nothing else', () => {
+	it('erases name, email, mobile and address on the purge date and changes nothing else', () => {
 		const id = insert();
 		const before = row(id);
 		expect(run(BEFORE)).toBe(0);
 		expect(row(id)).toEqual(before);
 		expect(run(DUE)).toBe(1);
-		expect(row(id)).toEqual({ ...before, name: null, email: null, mobile: null });
+		expect(row(id)).toEqual({ ...before, name: null, email: null, mobile: null, street: null, postal_code: null, city: null });
 	});
 
 	it('purges deleted bookings too, and their reply reminder goes', () => {

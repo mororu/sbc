@@ -45,6 +45,7 @@ const book = (start: string, over: Partial<CreateBookingInput> = {}, now = BOOK_
 			start,
 			durationMin: 60,
 			name: 'Gast Test',
+			street: 'Seestrasse 1', postalCode: '6204', city: 'Sempach',
 			email: 'gast@example.ch',
 			mobile: '+41791234567',
 			locale: 'de',

@@ -11,7 +11,8 @@
 // `yyyy-mm-dd` dates, end after start, the order error on `end`; an optional hidden `id`, a positive
 // integer of at most 9 digits) and keybox (`code`: trimmed, required, at most 32 characters, no line
 // break). The operator adjustments (2026-12) add durations (`d30` … `d240`: a checkbox per offered
-// duration, "on" when ticked, at least one), interval (`minutes`: 15–240 in steps of 15), lock
+// duration, "on" when ticked, at least one; `p30` … `p240`: its price in whole CHF, required when
+// ticked, else optional and kept), interval (`minutes`: 15–240 in steps of 15), lock
 // (`code`: the combination lock code, the keybox code's rules) and confirmation (`de`, `en`: the
 // visit information in the confirmation email, the instructions' rules); heat (`notices`: a checkbox)
 // switches the hot/cold-start notices; the horizon goes up to 180
@@ -44,7 +45,10 @@ export type SettingsCard = (typeof SETTINGS_CARDS)[number];
 export const SETTINGS_FIELDS = {
 	season: ['start', 'end', 'id'],
 	hours: ['open', 'close'],
-	durations: ['d30', 'd60', 'd90', 'd120', 'd150', 'd180', 'd210', 'd240'],
+	durations: [
+		'd30', 'p30', 'd60', 'p60', 'd90', 'p90', 'd120', 'p120',
+		'd150', 'p150', 'd180', 'p180', 'd210', 'p210', 'd240', 'p240'
+	],
 	interval: ['minutes'],
 	changeover: ['minutes'],
 	horizon: ['days'],
@@ -66,6 +70,8 @@ export const HORIZON_RANGE = { min: 1, max: 180, step: 1 } as const;
 export const INTERVAL_RANGE = { min: 15, max: 240, step: 15 } as const;
 /** The durations the durations card offers as checkboxes. */
 export const DURATION_CHOICES = BOOKING_DURATIONS;
+/** The price of a duration, in whole CHF. */
+export const PRICE_RANGE = { min: 1, max: 9999, step: 1 } as const;
 export const PREHEAT_RANGE = { min: 15, max: 90, step: 5 } as const;
 /** Operating hours are `HH:MM` on this step. */
 export const HOURS_STEP_MIN = 5;
@@ -87,6 +93,7 @@ export type SettingsErrorKey =
 	| 'settings_hours_order'
 	| 'settings_changeover_range'
 	| 'settings_durations_none'
+	| 'settings_price_range'
 	| 'settings_interval_range'
 	| 'settings_horizon_range'
 	| 'settings_preheat_range'
@@ -108,6 +115,7 @@ export const SETTINGS_ERROR_KEYS: readonly SettingsErrorKey[] = [
 	'settings_hours_order',
 	'settings_changeover_range',
 	'settings_durations_none',
+	'settings_price_range',
 	'settings_interval_range',
 	'settings_horizon_range',
 	'settings_preheat_range',
@@ -127,8 +135,8 @@ export type SettingsInput = {
 	/** `id` null: create the next season. Dates `yyyy-mm-dd`, end after start. */
 	season: { id: number | null; startDate: string; endDate: string };
 	hours: { openMinute: number; closeMinute: number };
-	/** Ascending. */
-	durations: { durations: number[] };
+	/** Durations ascending; `prices` in whole CHF by duration, one for every offered duration at least. */
+	durations: { durations: number[]; prices: Partial<Record<number, number>> };
 	interval: { slotIntervalMin: number };
 	changeover: { changeoverMin: number };
 	horizon: { horizonDays: number };
@@ -230,8 +238,25 @@ const schemas = {
 	),
 	durations: v.pipe(
 		v.record(v.string(), v.string()),
-		v.transform((value) => ({ durations: DURATION_CHOICES.filter((d) => value[`d${d}`] === 'on') as number[] })),
-		v.check((value) => value.durations.length > 0, 'settings_durations_none')
+		v.rawTransform(({ dataset, addIssue, NEVER }) => {
+			const input = dataset.value;
+			const durations: number[] = DURATION_CHOICES.filter((d) => input[`d${d}`] === 'on');
+			const prices: Partial<Record<number, number>> = {};
+			let ok = true;
+			const refuse = (key: string, message: SettingsErrorKey) => {
+				addIssue({ message, path: [{ type: 'object', origin: 'value', input, key, value: input[key] }] });
+				ok = false;
+			};
+			if (durations.length === 0) refuse('d30', 'settings_durations_none');
+			for (const d of DURATION_CHOICES) {
+				const price = (input[`p${d}`] ?? '').trim();
+				if (price === '') {
+					if (durations.includes(d)) refuse(`p${d}`, 'field_required');
+				} else if (!/^\d{1,4}$/.test(price) || Number(price) < PRICE_RANGE.min) refuse(`p${d}`, 'settings_price_range');
+				else prices[d] = Number(price);
+			}
+			return ok ? { durations, prices } : NEVER;
+		})
 	),
 	interval: v.pipe(
 		v.object({ minutes: wholeNumber(INTERVAL_RANGE, 'settings_interval_range') }),

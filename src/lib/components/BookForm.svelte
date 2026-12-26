@@ -6,12 +6,14 @@
 	- one tap submits: the button reads "Wird gebucht …" with aria-disabled, further taps are ignored,
 	  a polite status says the same, and after 15 s the "dauert gerade länger" line;
 	- a network or server failure shows the error at the top, focused, with "Fehler: " in the title;
-	- name, email and mobile are kept in sessionStorage (never in a URL or cookie), so a conflict
+	- the contact details are kept in sessionStorage (never in a URL or cookie), so a conflict
 	  does not re-ask; they are removed once a booking succeeds, so a shared device does not prefill
 	  the next guest's form;
 	- the submit token it sends is kept in sessionStorage with the form's path (pending). A reload of
 	  this form reuses it, and after a lost response the day page looks it up and goes on to the
 	  confirmation (see day-nav.ts). Cleared once the server answers the submit with a redirect;
+	- a Swiss postal code fills in its place (`/places/{postalCode}`), or suggests several; it never
+	  replaces a place the guest typed, and without an answer the guest types it;
 	- the duration is mirrored into `?d=` (shallow, replacing the entry), so the language switch
 	  keeps it.
 -->
@@ -33,19 +35,25 @@
 	} from '#lib/day-nav.ts';
 	import {
 		BOOKING_FIELDS,
+		CONSENT_FIELDS,
 		CONTACT_FIELDS,
 		EMAIL_MAX,
+		GUEST_FIELDS,
 		MOBILE_MAX,
-		NAME_MAX,
+		POSTAL_CODE_MAX,
+		TEXT_MAX,
 		errorFields,
 		parseBooking,
 		validateContactField,
 		type BookingErrorKey,
 		type BookingErrors,
-		type ContactField
+		type ConsentField,
+		type ContactField,
+		type GuestField
 	} from '#lib/schemas/index.ts';
 	import type { BookView } from '#lib/server/book-view.ts';
 	import BookingSummary from './BookingSummary.svelte';
+	import CheckboxField from './CheckboxField.svelte';
 	import InlineMessage from './InlineMessage.svelte';
 	import PageTitle from './PageTitle.svelte';
 	import PrimaryButton from './PrimaryButton.svelte';
@@ -54,7 +62,7 @@
 
 	type Failure = {
 		errors: BookingErrors;
-		values: { name: string; email: string; mobile: string; duration: string };
+		values: Record<GuestField | 'duration', string>;
 	};
 
 	let { view, failure }: { view: BookView; failure: Failure | null } = $props();
@@ -63,10 +71,12 @@
 
 	const messages: Record<BookingErrorKey, () => string> = {
 		field_required: () => m.field_required(),
-		name_too_long: () => m.name_too_long(),
-		name_invalid: () => m.name_invalid(),
+		text_too_long: () => m.text_too_long(),
+		text_invalid: () => m.text_invalid(),
+		postal_code_invalid: () => m.postal_code_invalid(),
 		email_invalid: () => m.email_invalid(),
 		mobile_invalid: () => m.mobile_invalid(),
+		consent_required: () => m.consent_required(),
 		form_invalid: () => m.submit_failed()
 	};
 
@@ -76,7 +86,8 @@
 		const enabled = view.durations.filter((d) => d.enabled).map((d) => d.value as number);
 		const duration = Number(v?.duration);
 		return {
-			contact: { name: v?.name ?? '', email: v?.email ?? '', mobile: v?.mobile ?? '' },
+			contact: Object.fromEntries(CONTACT_FIELDS.map((f) => [f, v?.[f] ?? ''])) as Record<ContactField, string>,
+			consent: Object.fromEntries(CONSENT_FIELDS.map((f) => [f, v?.[f] === 'on'])) as Record<ConsentField, boolean>,
 			duration: enabled.includes(duration) ? duration : view.duration,
 			errors: failure?.errors ?? {}
 		};
@@ -84,9 +95,11 @@
 	const start = initial();
 
 	let contact = $state(start.contact);
+	/** Never kept: the guest confirms anew for every booking. */
+	let consent = $state(start.consent);
 	let duration = $state(start.duration);
 	let errors: BookingErrors = $state(start.errors);
-	/** Set by a submit with errors; the summary counts the contact fields. */
+	/** Set by a submit with errors; the summary counts the fields the guest fills in or ticks. */
 	let summary = $state(Object.keys(start.errors).length > 0);
 	/** The pending submit read on mount: its token replaces the fresh one on the same form path. */
 	let pending = $state<Pending | null>(null);
@@ -98,18 +111,19 @@
 	/** Counts shown failures: keyed into the messages, so a repeat is shown, focused and announced anew. */
 	let attempt = $state(0);
 
-	const invalidContact = $derived(CONTACT_FIELDS.filter((f) => errors[f]));
+	const invalidFields = $derived(GUEST_FIELDS.filter((f) => errors[f]));
 	/** A form-level problem (a crafted or stale field, or the command said invalid). */
 	const formInvalid = $derived(
-		summary && invalidContact.length === 0 && errorFields(errors).length > 0
+		summary && invalidFields.length === 0 && errorFields(errors).length > 0
 	);
-	const hasError = $derived(failed || formInvalid || (summary && invalidContact.length > 0));
+	const hasError = $derived(failed || formInvalid || (summary && invalidFields.length > 0));
 	/** Without JavaScript the first invalid field gets `autofocus`. */
-	const firstInvalid = $derived(summary ? invalidContact[0] : undefined);
+	const firstInvalid = $derived(summary ? invalidFields[0] : undefined);
 	const durationNote = $derived(view.durations.find((d) => d.value === duration)?.note ?? '');
+	const binding = $derived(view.durations.find((d) => d.value === duration)?.binding ?? '');
 	const status = $derived(busy ? (slow ? m.submit_slow() : m.submit_busy()) : '');
 
-	function errorText(field: ContactField): string | null {
+	function errorText(field: GuestField): string | null {
 		const key = errors[field];
 		return key ? messages[key]() : null;
 	}
@@ -131,6 +145,8 @@
 				const value = stored[field];
 				if (!contact[field] && typeof value === 'string') contact[field] = value;
 			}
+			// It belongs to the postal code kept with it: another code may replace it.
+			filledCity = contact.city;
 		} catch {
 			// Nothing stored, or not readable.
 		}
@@ -154,6 +170,32 @@
 		if (errors[field] && validateContactField(field, contact[field]) === null) delete errors[field];
 	}
 
+	/** The place the form filled in itself (or kept from before): only this one may be replaced. */
+	let filledCity = start.contact.city;
+	/** Suggestions when a postal code has several places. */
+	let places = $state<string[]>([]);
+
+	async function lookUpPlace() {
+		const code = contact.postalCode.trim();
+		places = [];
+		if (!/^[1-9]\d{3}$/.test(code)) return;
+		let found: string[];
+		try {
+			const response = await fetch(`/places/${code}`);
+			if (!response.ok) return;
+			found = ((await response.json()) as { places: string[] }).places;
+		} catch {
+			return;
+		}
+		// The guest typed on meanwhile: that code has its own lookup.
+		if (contact.postalCode.trim() !== code || found.length === 0) return;
+		places = found;
+		if (contact.city.trim() !== '' && contact.city !== filledCity) return;
+		if (found.includes(contact.city)) return;
+		contact.city = filledCity = found.length === 1 ? found[0] : '';
+		oninput('city');
+	}
+
 	/** Mirrors the choice into `?d=`, read from the changed radio itself so it never lags behind. */
 	function syncQuery(event: Event) {
 		const input = event.currentTarget as HTMLInputElement;
@@ -169,7 +211,7 @@
 		failed = false;
 		attempt++;
 		await tick();
-		const first = CONTACT_FIELDS.find((f) => next[f]);
+		const first = GUEST_FIELDS.find((f) => next[f]);
 		if (first) document.getElementById(`book-${first}`)?.focus();
 	}
 
@@ -239,8 +281,8 @@
 	{#key attempt}
 		{#if failed || formInvalid}
 			<InlineMessage text={m.submit_failed()} focus />
-		{:else if summary && invalidContact.length > 0}
-			<InlineMessage text={m.error_summary({ count: invalidContact.length })} />
+		{:else if summary && invalidFields.length > 0}
+			<InlineMessage text={m.error_summary({ count: invalidFields.length })} />
 		{/if}
 	{/key}
 
@@ -266,19 +308,84 @@
 
 	<fieldset class="contact">
 		<legend>{m.section_contact()}</legend>
+		<p class="note all">{m.fields_required_note()}</p>
 		<TextField
-			id="book-name"
-			name="name"
-			label={m.field_name()}
-			purpose={m.field_name_purpose()}
-			error={errorText('name')}
-			bind:value={contact.name}
-			autocomplete="name"
-			maxlength={NAME_MAX}
-			autofocus={firstInvalid === 'name'}
-			onblur={() => onblur('name')}
-			oninput={() => oninput('name')}
+			id="book-firstName"
+			name="firstName"
+			label={m.field_first_name()}
+			error={errorText('firstName')}
+			bind:value={contact.firstName}
+			autocomplete="given-name"
+			maxlength={TEXT_MAX}
+			aria-required="true"
+			autofocus={firstInvalid === 'firstName'}
+			onblur={() => onblur('firstName')}
+			oninput={() => oninput('firstName')}
 		/>
+		<TextField
+			id="book-lastName"
+			name="lastName"
+			label={m.field_last_name()}
+			purpose={m.field_name_purpose()}
+			error={errorText('lastName')}
+			bind:value={contact.lastName}
+			autocomplete="family-name"
+			maxlength={TEXT_MAX}
+			aria-required="true"
+			autofocus={firstInvalid === 'lastName'}
+			onblur={() => onblur('lastName')}
+			oninput={() => oninput('lastName')}
+		/>
+		<TextField
+			id="book-street"
+			name="street"
+			label={m.field_street()}
+			error={errorText('street')}
+			bind:value={contact.street}
+			autocomplete="address-line1"
+			maxlength={TEXT_MAX}
+			aria-required="true"
+			autofocus={firstInvalid === 'street'}
+			onblur={() => onblur('street')}
+			oninput={() => oninput('street')}
+		/>
+		<div class="place">
+			<TextField
+				id="book-postalCode"
+				name="postalCode"
+				label={m.field_postal_code()}
+				error={errorText('postalCode')}
+				bind:value={contact.postalCode}
+				autocomplete="postal-code"
+				maxlength={POSTAL_CODE_MAX}
+				aria-required="true"
+				autofocus={firstInvalid === 'postalCode'}
+				onblur={() => onblur('postalCode')}
+				oninput={() => {
+					oninput('postalCode');
+					void lookUpPlace();
+				}}
+			/>
+			<TextField
+				id="book-city"
+				name="city"
+				label={m.field_city()}
+				error={errorText('city')}
+				bind:value={contact.city}
+				autocomplete="address-level2"
+				maxlength={TEXT_MAX}
+				list="book-places"
+				aria-required="true"
+				autofocus={firstInvalid === 'city'}
+				onblur={() => onblur('city')}
+				oninput={() => oninput('city')}
+			/>
+			<datalist id="book-places">
+				{#each places as place (place)}
+					<option value={place}></option>
+				{/each}
+			</datalist>
+		</div>
 		<TextField
 			id="book-email"
 			name="email"
@@ -289,6 +396,7 @@
 			bind:value={contact.email}
 			autocomplete="email"
 			maxlength={EMAIL_MAX}
+			aria-required="true"
 			autocapitalize="off"
 			spellcheck={false}
 			autofocus={firstInvalid === 'email'}
@@ -305,14 +413,51 @@
 			bind:value={contact.mobile}
 			autocomplete="tel"
 			maxlength={MOBILE_MAX}
+			aria-required="true"
 			autofocus={firstInvalid === 'mobile'}
 			onblur={() => onblur('mobile')}
 			oninput={() => oninput('mobile')}
 		/>
-		<!-- A new tab, so the form keeps what the guest typed. -->
-		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the website's page, not one of the app -->
-		<p class="privacy"><a href={WEBSITE.privacy} target="_blank" rel="noopener">{m.privacy_more()}</a></p>
 	</fieldset>
+
+	<!-- The links open a new tab, so the form keeps what the guest typed. -->
+	<!-- eslint-disable svelte/no-navigation-without-resolve -- the website's pages, not the app's -->
+	<fieldset class="consent">
+		<legend>{m.section_consent()}</legend>
+		<CheckboxField
+			id="book-adult"
+			name="adult"
+			error={errorText('adult')}
+			bind:checked={consent.adult}
+			autofocus={firstInvalid === 'adult'}
+			onchange={() => delete errors.adult}
+		>
+			{m.consent_adult()}
+		</CheckboxField>
+		<CheckboxField
+			id="book-privacy"
+			name="privacy"
+			error={errorText('privacy')}
+			bind:checked={consent.privacy}
+			autofocus={firstInvalid === 'privacy'}
+			onchange={() => delete errors.privacy}
+		>
+			{m.consent_privacy_before()}<a href={WEBSITE.privacy} target="_blank" rel="noopener">{m.consent_privacy_link()}</a>{m.consent_privacy_after()}
+		</CheckboxField>
+		<CheckboxField
+			id="book-terms"
+			name="terms"
+			error={errorText('terms')}
+			bind:checked={consent.terms}
+			autofocus={firstInvalid === 'terms'}
+			onchange={() => delete errors.terms}
+		>
+			{m.consent_terms_before()}<a href={WEBSITE.terms} target="_blank" rel="noopener">{m.consent_terms_link()}</a>{m.consent_terms_after()}
+		</CheckboxField>
+	</fieldset>
+	<!-- eslint-enable svelte/no-navigation-without-resolve -->
+
+	<p class="binding" id="book-binding">{binding}</p>
 
 	<p class="status" role="status" aria-live="polite">{status}</p>
 
@@ -320,6 +465,7 @@
 		label={view.title}
 		{busy}
 		busyLabel={m.submit_busy()}
+		aria-describedby="book-binding"
 		onpointerdown={() => (pressing = true)}
 		onpointerup={() => setTimeout(() => (pressing = false))}
 		onpointercancel={() => (pressing = false)}
@@ -341,7 +487,8 @@
 		line-height: var(--type-note-leading);
 		color: var(--muted);
 	}
-	.contact {
+	.contact,
+	.consent {
 		display: flex;
 		flex-direction: column;
 		gap: var(--section-gap);
@@ -350,7 +497,11 @@
 		border: 0;
 		min-width: 0;
 	}
-	.contact legend {
+	.consent {
+		gap: var(--space-2);
+	}
+	.contact legend,
+	.consent legend {
 		/* A legend cannot take part in the flex gap: its own margin spaces it. */
 		margin-bottom: var(--space-3);
 		padding: 0;
@@ -359,13 +510,18 @@
 		letter-spacing: var(--type-section-label-tracking);
 		text-transform: uppercase;
 	}
-	.privacy a {
-		display: inline-flex;
-		align-items: center;
-		min-height: var(--target-min);
-		font-size: var(--type-note-size);
-		font-weight: var(--type-note-weight);
-		color: var(--muted);
+	.note.all {
+		margin-top: 0;
+	}
+	/* The postal code is short, the place takes the rest. */
+	.place {
+		display: grid;
+		grid-template-columns: 6rem minmax(0, 1fr);
+		gap: var(--space-4);
+		align-items: start;
+	}
+	.binding {
+		font-weight: var(--type-segment-selected-weight);
 	}
 	.status {
 		min-height: calc(var(--type-note-size) * var(--type-note-leading));

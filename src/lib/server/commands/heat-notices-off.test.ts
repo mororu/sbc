@@ -34,7 +34,7 @@ const turn = (heatNotices: boolean, now = NOW) => expect(changeSettings({ card: 
 
 function book(start: string, displayedNotice: Notice = COLD) {
 	const result = createBooking(
-		{ start, durationMin: 60, name: 'Lena', email: 'lena@example.ch', mobile: '+41791234567', locale: 'de', submitToken: randomId(), displayedNotice },
+		{ start, durationMin: 60, name: 'Lena', street: 'Seestrasse 1', postalCode: '6204', city: 'Sempach', email: 'lena@example.ch', mobile: '+41791234567', locale: 'de', submitToken: randomId(), displayedNotice },
 		{ now: NOW, db }
 	);
 	if (!result.ok) throw new Error(result.code);

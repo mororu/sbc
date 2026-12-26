@@ -20,7 +20,7 @@ import {
 	serializeNotice,
 	type Notice
 } from '#lib/domain/index.ts';
-import { normaliseMobile, validateContactField } from '#lib/schemas/index.ts';
+import { hasNoControlCharacters, normaliseMobile, validateContactField } from '#lib/schemas/index.ts';
 import {
 	addMinutes,
 	isValidInstant,
@@ -39,8 +39,11 @@ import { enqueueHeatChanges } from './heat-change.ts';
 export type CreateBookingInput = {
 	start: Instant;
 	durationMin: number;
-	/** Contact data as the booking schema outputs it: trimmed, mobile in E.164. */
+	/** Contact data as the booking schema outputs it: trimmed, mobile in E.164; `name` from `fullName`. */
 	name: string;
+	street: string;
+	postalCode: string;
+	city: string;
 	email: string;
 	mobile: string;
 	/** The language active at submit. */
@@ -94,8 +97,12 @@ function wellFormed(input: CreateBookingInput): boolean {
 		(DURATION_OPTIONS as readonly number[]).includes(input.durationMin) &&
 		(LOCALES as readonly string[]).includes(input.locale) &&
 		isRandomId(input.submitToken) &&
-		validateContactField('name', input.name) === null &&
+		input.name !== '' &&
+		hasNoControlCharacters(input.name) &&
 		input.name === input.name.trim() &&
+		(['street', 'postalCode', 'city'] as const).every(
+			(field) => validateContactField(field, input[field]) === null && input[field] === input[field].trim()
+		) &&
 		validateContactField('email', input.email) === null &&
 		input.email === input.email.trim() &&
 		normaliseMobile(input.mobile) === input.mobile
@@ -150,6 +157,9 @@ export function createBooking(
 				name: input.name,
 				email: input.email,
 				mobile: input.mobile,
+				street: input.street,
+				postalCode: input.postalCode,
+				city: input.city,
 				publicId,
 				submitToken: input.submitToken,
 				noticeAtBooking: notice,

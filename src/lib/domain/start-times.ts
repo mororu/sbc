@@ -14,7 +14,7 @@ import {
 	type Instant,
 	type LocalDate
 } from '#lib/time/index.ts';
-import { bookingEnd, live, type Block, type Booking, type HeatState, type Settings } from './heat.ts';
+import { bookingEnd, live, type Block, type Booking, type HeatState, type Prices, type Settings } from './heat.ts';
 import { freeNotice, type Notice } from './notice.ts';
 
 // The shared types and heat state live in heat.ts, so notice.ts can use them without a cycle.
@@ -25,6 +25,7 @@ export {
 	type Block,
 	type Booking,
 	type HeatState,
+	type Prices,
 	type Settings
 } from './heat.ts';
 
@@ -153,4 +154,21 @@ export function parseDurations(stored: string): number[] {
 /** Durations as stored: ascending, comma separated. */
 export function formatDurations(durations: readonly number[]): string {
 	return [...new Set(durations)].sort((a, b) => a - b).join(',');
+}
+
+/** The stored prices ("60:35,120:65") by duration; anything but a whole price for a `DURATION_OPTIONS` duration is dropped. */
+export function parsePrices(stored: string): Prices {
+	const prices: Partial<Record<number, number>> = {};
+	for (const part of stored.split(',')) {
+		const match = /^(\d+):(\d+)$/.exec(part.trim());
+		if (match && (DURATION_OPTIONS as readonly number[]).includes(Number(match[1]))) prices[Number(match[1])] = Number(match[2]);
+	}
+	return prices;
+}
+
+/** Prices as stored: by ascending duration, comma separated. */
+export function formatPrices(prices: Prices): string {
+	return DURATION_OPTIONS.filter((d) => prices[d] !== undefined)
+		.map((d) => `${d}:${prices[d]}`)
+		.join(',');
 }

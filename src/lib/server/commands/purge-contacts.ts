@@ -1,7 +1,7 @@
 // purgeContacts (FR-28; AD-5, AD-20, AD-25; Story 4.2): one BEGIN IMMEDIATE transaction, run by the
 // worker on every tick. Every booking (deleted ones included) whose purge date has come
-// (`isPurgeDue`, over its season's current end) and that still holds contact data gets name, email
-// and mobile set to NULL; nothing else on the row changes. That also ends an open reply reminder.
+// (`isPurgeDue`, over its season's current end) and that still holds contact data gets name, email,
+// mobile and address set to NULL; nothing else on the row changes. That also ends an open reply reminder.
 // Idempotent: purged bookings are skipped, and overdue ones are caught up after downtime.
 import { eq, inArray, isNotNull, or } from 'drizzle-orm';
 import { isPurgeDue } from '#lib/domain/index.ts';
@@ -21,13 +21,22 @@ export function purgeContacts(options: { now?: Instant; db?: Db } = {}): { ok: t
 			.select({ id: booking.id, start: booking.startAt, seasonEnd: season.endDate })
 			.from(booking)
 			.innerJoin(season, eq(season.id, booking.seasonId))
-			.where(or(isNotNull(booking.name), isNotNull(booking.email), isNotNull(booking.mobile)))
+			.where(
+				or(
+					isNotNull(booking.name),
+					isNotNull(booking.email),
+					isNotNull(booking.mobile),
+					isNotNull(booking.street),
+					isNotNull(booking.postalCode),
+					isNotNull(booking.city)
+				)
+			)
 			.all()
 			.filter((row) => isPurgeDue(row.start, row.seasonEnd, now))
 			.map((row) => row.id);
 		for (let i = 0; i < ids.length; i += CHUNK) {
 			db.update(booking)
-				.set({ name: null, email: null, mobile: null })
+				.set({ name: null, email: null, mobile: null, street: null, postalCode: null, city: null })
 				.where(inArray(booking.id, ids.slice(i, i + CHUNK)))
 				.run();
 		}

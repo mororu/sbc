@@ -45,6 +45,9 @@ const booking = (over: Partial<AdminBooking> = {}): AdminBooking => ({
 	name: 'Tom Brunner',
 	email: 'tom@example.ch',
 	mobile: '+41791234567',
+	street: 'Seestrasse 1',
+	postalCode: '6204',
+	city: 'Sempach',
 	current: COLD,
 	lastTold: COLD,
 	keybox: null,
@@ -242,6 +245,7 @@ describe('buildAdminBookingView', () => {
 		});
 		expect(v.details).toEqual([
 			{ term: 'Name', value: 'Tom Brunner', href: null },
+			{ term: 'Adresse', value: 'Seestrasse 1, 6204 Sempach', href: null },
 			{ term: 'E-Mail', value: 'tom@example.ch', href: 'mailto:tom@example.ch' },
 			{ term: 'Handy', value: '+41791234567', href: 'tel:+41791234567' },
 			{ term: 'Dauer', value: '60 Minuten', href: null },
@@ -284,17 +288,22 @@ describe('buildAdminBookingView', () => {
 	});
 
 	it('links the mobile with only + and digits, and shows a dash without a link for blank contact data', () => {
-		expect(buildAdminBookingView(booking({ mobile: '+41 79 123 45 67' }), context()).details[2]).toEqual({
+		expect(buildAdminBookingView(booking({ mobile: '+41 79 123 45 67' }), context()).details[3]).toEqual({
 			term: 'Handy',
 			value: '+41 79 123 45 67',
 			href: 'tel:+41791234567'
 		});
 		const blank = buildAdminBookingView(booking({ email: '', mobile: ' ' }), context());
-		expect(blank.details.slice(1, 3)).toEqual([
+		expect(blank.details.slice(2, 4)).toEqual([
 			{ term: 'E-Mail', value: '–', href: null },
 			{ term: 'Handy', value: '–', href: null }
 		]);
 		expect(buildAdminRow(booking({ email: '', mobile: '' }), context())).toMatchObject({ email: null, mobile: null });
+	});
+
+	it('shows a dash for the address of a booking made before the form asked for it', () => {
+		const v = buildAdminBookingView(booking({ street: null, postalCode: null, city: null }), context());
+		expect(v.details[1]).toEqual({ term: 'Adresse', value: '–', href: null });
 	});
 
 	it('shows "(ohne Name)" for a blank stored name in the day row and the detail, and trims a name (retro D5)', () => {
@@ -305,7 +314,7 @@ describe('buildAdminBookingView', () => {
 	});
 
 	it('shows "gelöscht" / "deleted" for erased contact data, without a link (Story 4.2)', () => {
-		const erased = { name: null, email: null, mobile: null };
+		const erased = { name: null, email: null, mobile: null, street: null, postalCode: null, city: null };
 		expect(buildAdminRow(booking(erased), context())).toMatchObject({
 			name: 'gelöscht',
 			email: null,
@@ -314,10 +323,11 @@ describe('buildAdminBookingView', () => {
 			mobileText: 'gelöscht'
 		});
 		const en = buildAdminBookingView(booking(erased), context({ locale: 'en' }));
-		expect(en.details.slice(0, 3).map((d) => [d.value, d.href])).toEqual([['deleted', null], ['deleted', null], ['deleted', null]]);
-		const v = buildAdminBookingView(booking({ name: null, email: null, mobile: null }), context());
-		expect(v.details.slice(0, 3)).toEqual([
+		expect(en.details.slice(0, 4).map((d) => [d.value, d.href])).toEqual([['deleted', null], ['deleted', null], ['deleted', null], ['deleted', null]]);
+		const v = buildAdminBookingView(booking(erased), context());
+		expect(v.details.slice(0, 4)).toEqual([
 			{ term: 'Name', value: 'gelöscht', href: null },
+			{ term: 'Adresse', value: 'gelöscht', href: null },
 			{ term: 'E-Mail', value: 'gelöscht', href: null },
 			{ term: 'Handy', value: 'gelöscht', href: null }
 		]);

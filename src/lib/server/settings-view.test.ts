@@ -54,7 +54,7 @@ describe('loadSettings', () => {
 		expect(view.cards.map((c) => [c.card, c.title, c.action, c.note])).toEqual([
 			['season', 'Saison', '?/season', null],
 			['hours', 'Betriebszeiten', '?/hours', null],
-			['durations', 'Buchungsdauer', '?/durations', 'Gilt nur für neue Buchungen.'],
+			['durations', 'Buchungsdauer', '?/durations', expect.stringContaining('Gilt nur für neue Buchungen.')],
 			['interval', 'Startzeiten', '?/interval', 'Gilt nur für neue Buchungen.'],
 			['changeover', 'Wechselzeit', '?/changeover', 'Gilt nur für neue Buchungen.'],
 			['horizon', 'Buchungshorizont', '?/horizon', null],
@@ -84,13 +84,21 @@ describe('loadSettings', () => {
 			],
 			durations: [
 				['d30', '30 Minuten', '', 'checkbox'],
+				['p30', 'Preis in CHF für 30 Minuten', '', 'number'],
 				['d60', '60 Minuten', 'on', 'checkbox'],
+				['p60', 'Preis in CHF für 60 Minuten', '35', 'number'],
 				['d90', '90 Minuten', '', 'checkbox'],
+				['p90', 'Preis in CHF für 90 Minuten', '', 'number'],
 				['d120', '120 Minuten', 'on', 'checkbox'],
+				['p120', 'Preis in CHF für 120 Minuten', '65', 'number'],
 				['d150', '150 Minuten', '', 'checkbox'],
+				['p150', 'Preis in CHF für 150 Minuten', '', 'number'],
 				['d180', '180 Minuten', 'on', 'checkbox'],
+				['p180', 'Preis in CHF für 180 Minuten', '90', 'number'],
 				['d210', '210 Minuten', '', 'checkbox'],
-				['d240', '240 Minuten', '', 'checkbox']
+				['p210', 'Preis in CHF für 210 Minuten', '', 'number'],
+				['d240', '240 Minuten', '', 'checkbox'],
+				['p240', 'Preis in CHF für 240 Minuten', '', 'number']
 			],
 			interval: [['minutes', 'Alle … Minuten ab Öffnung', '60', 'number']],
 			changeover: [['minutes', 'Minuten', '15', 'number']],

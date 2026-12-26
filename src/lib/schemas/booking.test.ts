@@ -40,9 +40,16 @@ describe('normaliseMobile', () => {
 const NOTICE = '{"heat":"hot","earliest":null,"latest":null}';
 
 const valid = {
-	name: 'Lena',
+	firstName: 'Lena',
+	lastName: 'Muster',
+	street: 'Seestrasse 1',
+	postalCode: '6204',
+	city: 'Sempach',
 	email: 'lena@example.ch ',
 	mobile: '079 123 45 67',
+	adult: 'on',
+	privacy: 'on',
+	terms: 'on',
 	duration: '90',
 	submitToken: 'AAAAAAAAAAAAAAAAAAAAAA',
 	notice: NOTICE
@@ -50,12 +57,19 @@ const valid = {
 
 describe('parseBooking', () => {
 	it('trims and normalises a valid form', () => {
-		expect(parseBooking({ ...valid, name: '  Lena ' })).toEqual({
+		expect(parseBooking({ ...valid, firstName: '  Lena ' })).toEqual({
 			ok: true,
 			value: {
-				name: 'Lena',
+				firstName: 'Lena',
+				lastName: 'Muster',
+				street: 'Seestrasse 1',
+				postalCode: '6204',
+				city: 'Sempach',
 				email: 'lena@example.ch',
 				mobile: '+41791234567',
+				adult: 'on',
+				privacy: 'on',
+				terms: 'on',
 				duration: 90,
 				submitToken: 'AAAAAAAAAAAAAAAAAAAAAA',
 				notice: NOTICE
@@ -69,23 +83,42 @@ describe('parseBooking', () => {
 		if (!result.ok) expect(errorFields(result.errors)).toEqual(['email', 'mobile']);
 	});
 
-	it('requires name and email, and a mobile', () => {
-		expect(parseBooking({ ...valid, name: '   ', email: '', mobile: '' })).toEqual({
-			ok: false,
-			errors: { name: 'field_required', email: 'field_required', mobile: 'mobile_invalid' }
-		});
-		expect(parseBooking({ duration: '60', partySize: '2', submitToken: valid.submitToken, notice: NOTICE })).toEqual({
-			ok: false,
-			errors: { name: 'field_required', email: 'field_required', mobile: 'mobile_invalid' }
-		});
+	it('requires every field and every checkbox', () => {
+		const errors = {
+			firstName: 'field_required',
+			lastName: 'field_required',
+			street: 'field_required',
+			postalCode: 'field_required',
+			city: 'field_required',
+			email: 'field_required',
+			mobile: 'mobile_invalid',
+			adult: 'consent_required',
+			privacy: 'consent_required',
+			terms: 'consent_required'
+		};
+		const rest = { duration: '60', submitToken: valid.submitToken, notice: NOTICE };
+		expect(parseBooking(rest)).toEqual({ ok: false, errors });
+		expect(parseBooking({ ...rest, firstName: '  ', lastName: ' ', street: ' ', postalCode: ' ', city: ' ' })).toEqual({ ok: false, errors });
 	});
 
-	it.each(['Le\u0000na', 'Le\tna', 'Lena\u001f', 'Le\u007fna', 'Le\nna'])('refuses control characters in the name: %j', (name) => {
-		expect(parseBooking({ ...valid, name })).toEqual({ ok: false, errors: { name: 'name_invalid' } });
+	it.each(['adult', 'privacy', 'terms'])('refuses the form without the %s checkbox', (field) => {
+		expect(parseBooking({ ...valid, [field]: '' })).toEqual({ ok: false, errors: { [field]: 'consent_required' } });
+	});
+
+	it.each(['6204', '79098', 'SW1A 1AA', '1012 AB', 'L-1009'])('accepts the postal code %s', (postalCode) => {
+		expect(parseBooking({ ...valid, postalCode }).ok).toBe(true);
+	});
+
+	it.each(['6', '6204!', '-6204', '12345678901'])('refuses the postal code %s', (postalCode) => {
+		expect(parseBooking({ ...valid, postalCode })).toEqual({ ok: false, errors: { postalCode: 'postal_code_invalid' } });
+	});
+
+	it.each(['Le\u0000na', 'Le\tna', 'Lena\u001f', 'Le\u007fna', 'Le\nna'])('refuses control characters in a name: %j', (lastName) => {
+		expect(parseBooking({ ...valid, lastName })).toEqual({ ok: false, errors: { lastName: 'text_invalid' } });
 	});
 
 	it('keeps other characters in the name', () => {
-		expect(parseBooking({ ...valid, name: 'Zoë Müller-Brändli' }).ok).toBe(true);
+		expect(parseBooking({ ...valid, lastName: 'Müller-Brändli' }).ok).toBe(true);
 	});
 
 	it('limits the mobile field to 32 characters', () => {
@@ -95,11 +128,11 @@ describe('parseBooking', () => {
 		});
 	});
 
-	it('limits the name to 100 characters', () => {
-		expect(parseBooking({ ...valid, name: 'x'.repeat(100) }).ok).toBe(true);
-		expect(parseBooking({ ...valid, name: 'x'.repeat(101) })).toEqual({
+	it('limits a name to 100 characters', () => {
+		expect(parseBooking({ ...valid, lastName: 'x'.repeat(100) }).ok).toBe(true);
+		expect(parseBooking({ ...valid, lastName: 'x'.repeat(101) })).toEqual({
 			ok: false,
-			errors: { name: 'name_too_long' }
+			errors: { lastName: 'text_too_long' }
 		});
 	});
 
@@ -145,7 +178,7 @@ describe('validateContactField', () => {
 		expect(validateContactField('email', 'lena@')).toBe('email_invalid');
 		expect(validateContactField('email', ' lena@example.ch ')).toBeNull();
 		expect(validateContactField('mobile', '12')).toBe('mobile_invalid');
-		expect(validateContactField('name', '')).toBe('field_required');
-		expect(validateContactField('name', 'Lena')).toBeNull();
+		expect(validateContactField('firstName', '')).toBe('field_required');
+		expect(validateContactField('firstName', 'Lena')).toBeNull();
 	});
 });

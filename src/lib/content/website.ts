@@ -4,6 +4,7 @@
 export const WEBSITE = {
 	info: 'https://luegiseesauna.ch/#ablauf',
 	privacy: 'https://luegiseesauna.ch/datenschutz.html',
+	terms: 'https://luegiseesauna.ch/agb.html',
 	imprint: 'https://luegiseesauna.ch/impressum.html'
 } as const;
 

@@ -17,6 +17,9 @@ export type Booking = {
 
 export type Block = { start: Instant; end: Instant };
 
+/** Whole CHF by duration in minutes. */
+export type Prices = Readonly<Partial<Record<number, number>>>;
+
 export type Settings = {
 	/** The current changeover: applies to new bookings and to free start times. */
 	changeoverMin: number;
@@ -26,6 +29,8 @@ export type Settings = {
 	horizonDays: number;
 	/** The durations guests may book, in minutes, ascending (a subset of `DURATION_OPTIONS`). */
 	durations: number[];
+	/** What the whole sauna costs in whole CHF, by duration in minutes. Paid on site. A duration may have none. */
+	prices: Prices;
 	/** Start times lie on a grid: the opening time and every this many minutes after it. */
 	slotIntervalMin: number;
 	/** The pre-heat window for cold starts, in minutes (AD-24). */

@@ -35,10 +35,12 @@ import { offerNoticeText } from './notice-text.ts';
 
 export type DurationOption = {
 	value: Duration;
-	/** The accessible name: "90 Minuten, bis 19:30". */
+	/** The accessible name: "60 Minuten, bis 19:00, CHF 36"; without the price when none is set. */
 	name: string;
-	/** The note under the control while this one is selected: "Minuten · bis 19:30". */
+	/** The note under the control while this one is selected: "Minuten · bis 19:00 · CHF 36". */
 	note: string;
+	/** The line above the button: "Ich buche verbindlich für 18:00 Uhr zum Preis von 36 CHF." */
+	binding: string;
 	enabled: boolean;
 };
 
@@ -184,10 +186,17 @@ export function buildBookView(input: {
 			: null,
 		durations: settings.durations.map((value) => {
 			const end = formatTime(addMinutes(offer.start, value));
+			const price = settings.prices[value];
+			const withPrice = (text: string, separator: string) =>
+				price === undefined ? text : `${text}${separator}CHF\u00a0${price}`;
 			return {
 				value,
-				name: m.duration_option({ minutes: value, time: end }, { locale }),
-				note: m.duration_end_note({ time: end }, { locale }),
+				name: withPrice(m.duration_option({ minutes: value, time: end }, { locale }), ', '),
+				note: withPrice(m.duration_end_note({ time: end }, { locale }), ' · '),
+				binding:
+					price === undefined
+						? m.book_binding_no_price({ time }, { locale })
+						: m.book_binding({ time, price }, { locale }),
 				enabled: offer.durations.includes(value)
 			};
 		}),
