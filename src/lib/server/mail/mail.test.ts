@@ -192,7 +192,6 @@ describe('renderKeybox', () => {
 				'Zahlenschloss-Code (Badi): 2 5 8 0\nSchlüsselbox-Code: 4 7 1 1',
 				'Datum: Di 12. Januar\nBeginn: 18:00',
 				'Das gilt jetzt\nKaltstart: komm zwischen 17:20 und 17:30 und heiz ein.',
-				'Schlüssel holen und zurückbringen',
 				'Die Box hängt links an der Tür.\nDreh am Rad.',
 				'Leg den Schlüssel danach zurück.',
 				'Absagen: Schreib an sauna+info@example.ch.',
@@ -214,7 +213,6 @@ describe('renderKeybox', () => {
 				'Combination lock code (lido): 2 5 8 0\nKeybox code: 4 7 1 1',
 				'Date: Tue 12 January\nStart: 18:00',
 				'This is what counts now\nAlready hot at 18:00.',
-				'Getting the key and bringing it back',
 				'Box on the left.',
 				'To cancel: Email sauna+info@example.ch.',
 				'Have fun and a good sweat!\nWarm regards, the Lueg i See Sauna team'
@@ -229,8 +227,7 @@ describe('renderKeybox', () => {
 				'Deine Zugangscodes',
 				'Zahlenschloss-Code (Badi): 2 5 8 0\nSchlüsselbox-Code: 4 7 1 1',
 				'Datum: Di 12. Januar\nBeginn: 18:00',
-				'Schau kurz vor deinem Besuch in den Buchungskalender: Hat direkt vor dir jemand gebucht, könnte die Sauna schon warm sein. Sonst musst du zuerst einheizen.\nhttps://buchen.luegiseesauna.ch/day/2027-01-12',
-				'Schlüssel holen und zurückbringen',
+				'Schau kurz vor deinem Besuch in den Buchungskalender: Hat direkt vor dir jemand gebucht, wird die Sauna schon warm sein. Sonst musst du zuerst einheizen.\nhttps://buchen.luegiseesauna.ch/day/2027-01-12',
 				'Box links.',
 				'Viel Spass und gut Schwitz!\nHerzlich, das Lueg i See Sauna-Team'
 			].join('\n\n') + '\n'
