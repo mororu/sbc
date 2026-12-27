@@ -45,6 +45,15 @@ const storedHash = () => (sqlite.prepare('select admin_password_hash as h from s
 const attempt = (password: string, at: string, address = '10.0.0.1') => signIn({ password, address }, { now: at, db });
 const at = (hhmmss: string) => `2027-01-12T09:${hhmmss}Z`;
 
+describe('signIn from one IPv6 connection', () => {
+	it('counts a new address for every try as one network, and leaves other networks alone', async () => {
+		setAdminPassword({ hash: HASH, reset: false }, { db });
+		for (let i = 1; i <= 5; i++) expect(await attempt('wrong', NOW, `2001:db8:1:20${i}::${i}`)).toEqual({ ok: false, code: 'invalid' });
+		expect(await attempt(PASSWORD, NOW, '2001:db8:1:2ff::1')).toMatchObject({ code: 'rate_limited' });
+		expect(await attempt(PASSWORD, NOW, '2001:db8:1:300::1')).toMatchObject({ ok: true });
+	});
+});
+
 describe('setAdminPassword', () => {
 	it('stores a hash when none is set', () => {
 		expect(setAdminPassword({ hash: HASH, reset: false }, { db })).toEqual({ ok: true, code: 'set', replaced: false, sessionsDeleted: 0 });

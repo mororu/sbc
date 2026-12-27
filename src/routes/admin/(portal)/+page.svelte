@@ -31,7 +31,7 @@
 
 <!-- tabindex -1: focus lands here should a reply reminder leave nothing else to focus. -->
 <h1 class="visually-hidden" tabindex="-1">{m.admin_home_title()}</h1>
-{#if home.readiness || home.warning || home.jobs.length > 0}
+{#if home.readiness || home.warning || home.jobs.length > 0 || home.rush}
 	<div class="warnings">
 		{#if home.readiness}
 			<!-- Not an alert: a standing list of open points, named by its first line (Story 5.5 review). -->
@@ -56,6 +56,9 @@
 		{#each home.jobs as job (job)}
 			<InlineMessage text={job} />
 		{/each}
+		{#if home.rush}
+			<InlineMessage text={home.rush} />
+		{/if}
 	</div>
 {/if}
 {#if home.flags.length > 0}

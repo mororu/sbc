@@ -94,6 +94,8 @@
 	"email_invalid": "Diese E-Mail-Adresse stimmt so nicht. Bitte prüf sie, z. B. name@beispiel.ch.",
 	"mobile_invalid": "Bitte gib eine Handynummer an, unter der wir dich erreichen, z. B. 079 123 45 67.",
 	"submit_failed": "Das hat nicht geklappt, die Buchung ist nicht gespeichert. Versuch es bitte nochmal.",
+	"booking_limit_guest": "Mit diesen Angaben sind schon mehrere Buchungen offen, mehr gehen nicht auf einmal. Brauchst du weitere, schreib uns bitte.",
+	"booking_limit_busy": "Gerade kommen sehr viele Buchungen herein, deshalb ist diese nicht gespeichert. Versuch es bitte in einer Stunde nochmal.",
 	"error_summary": [
 		{
 			"declarations": [
@@ -277,6 +279,7 @@
 	"admin_flag_tag": "Ausserhalb der Zeiten",
 	"admin_flag_detail": "Diese Buchung liegt ausserhalb der neuen Zeiten. Sie bleibt gültig.",
 	"admin_strip_flagged": "{date}, ausserhalb der Zeiten",
+	"admin_booking_rush": "In den letzten 24 Stunden sind {count} Buchungen eingegangen. Schau bitte, ob sie echt sind.",
 	"admin_flag_outside": [
 		{
 			"declarations": [

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { countReplyReminders, type AdminBooking } from '#lib/server/db/queries/index.ts';
 import type { AdminRowContext } from './admin-day-view.ts';
 import { changeSettings, recordJobOutcome } from '#lib/server/commands/index.ts';
-import { buildHomeFlags, buildNextBookings, jobWarnings, loadAdminHome, readinessView, workerWarning } from './admin-view.ts';
+import { buildHomeFlags, buildNextBookings, jobWarnings, loadAdminHome, readinessView, rushWarning, workerWarning } from './admin-view.ts';
 import { memoryDb, type Db, type Sqlite } from '#lib/server/test/db.ts';
 import { insertBookingRow } from '#lib/server/test/rows.ts';
 
@@ -181,6 +181,14 @@ describe('loadAdminHome: replies (Story 3.4)', () => {
 	it('shows the heading, 0 and the empty line without open reminders (Empty)', () => {
 		insert('Eva Live', 'de', 'eva@example.ch', null);
 		expect(loadAdminHome('de', NOW, db).replies).toEqual({ heading: 'Antworten', count: 0, empty: 'Keine offenen Antworten.', items: [] });
+	});
+});
+
+describe('rushWarning', () => {
+	it('asks for a look from 60 bookings a day on', () => {
+		expect(rushWarning(59, 'de')).toBeNull();
+		expect(rushWarning(60, 'de')).toBe('In den letzten 24 Stunden sind 60 Buchungen eingegangen. Schau bitte, ob sie echt sind.');
+		expect(rushWarning(60, 'en')).toBe('60 bookings came in within the last 24 hours. Please check that they are real.');
 	});
 });
 

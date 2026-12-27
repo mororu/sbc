@@ -3,12 +3,13 @@
 // (Story 3.6; the same derivation as the nav badge, so both agree), and the launch readiness items
 // and failing-job warnings (Story 5.5). Text is rendered
 // here on the server (src/lib/time never reaches the client); the counts carry no guest data.
-import { deriveCallList, jobHealth, workerHealth, type Heartbeat, type ReadinessItem } from '#lib/domain/index.ts';
+import { ALL_BOOKINGS_MAX, BOOKING_RUSH_HOURS, deriveCallList, jobHealth, workerHealth, type Heartbeat, type ReadinessItem } from '#lib/domain/index.ts';
 import type { ResolvedPathname } from '$app/types';
 import { adminBookingHref } from '#lib/admin-nav.ts';
 import { m } from '#lib/paraglide/messages.js';
 import {
 	addDays,
+	addMinutes,
 	compareInstants,
 	formatDateShort,
 	formatTime,
@@ -24,6 +25,7 @@ import { loadCalls, type CallsView } from './call-view.ts';
 import { now as clockNow } from './clock.ts';
 import { loadReplies, type RepliesView } from './reply-view.ts';
 import {
+	countBookingsSince,
 	countReplyReminders,
 	getAdminBookings,
 	getCallFeed,
@@ -129,6 +131,11 @@ export function jobWarnings(health: Record<Job, Instant | null>, now: Instant, l
 	});
 }
 
+/** Asks for a look once a day brought as many bookings as the hourly limit for all lets through, or null. */
+export function rushWarning(count: number, locale: Locale): string | null {
+	return count >= ALL_BOOKINGS_MAX ? m.admin_booking_rush({ count }, { locale }) : null;
+}
+
 /** One day group of "Nächste Buchungen": "Heute · Di 12. Januar" (an `h3`), its rows or the empty line. */
 export type NextGroup = { label: string; rows: AdminRow[]; empty: string | null };
 
@@ -141,6 +148,8 @@ export type AdminHomeView = {
 	warning: string | null;
 	/** One line per failing scheduled job (Story 5.5), shown beside the worker warning. */
 	jobs: string[];
+	/** Unusually many bookings in the last day (a script?), or null. */
+	rush: string | null;
 	/** Bookings today and tomorrow. */
 	next: { heading: string; groups: NextGroup[] };
 	/** Bookings outside the current times, then bookings with a refused non-urgent email; only those not started. */
@@ -226,6 +235,7 @@ export function loadAdminHome(
 		readiness: safeReadiness(now, locale, db),
 		warning: workerWarning(getHeartbeat(db), now, locale),
 		jobs: jobWarnings(getJobHealth(db), now, locale),
+		rush: rushWarning(countBookingsSince(addMinutes(now, -BOOKING_RUSH_HOURS * 60), db), locale),
 		next: buildNextBookings(bookings, context),
 		flags: buildHomeFlags(getFutureFlagCandidates(now, db), context),
 		calls: loadCalls(locale, now, db),

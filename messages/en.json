@@ -94,6 +94,8 @@
 	"email_invalid": "That email address doesn't look right. Please check it, e.g. name@example.ch.",
 	"mobile_invalid": "Please enter a mobile number we can reach you on, e.g. +41 79 123 45 67.",
 	"submit_failed": "That didn't work, so nothing is booked yet. Please try again.",
+	"booking_limit_guest": "There are already several upcoming bookings with these details, and that is the limit. If you need more, please write to us.",
+	"booking_limit_busy": "A lot of bookings are coming in right now, so this one is not saved. Please try again in an hour.",
 	"error_summary": [
 		{
 			"declarations": [
@@ -277,6 +279,7 @@
 	"admin_flag_tag": "Outside the times",
 	"admin_flag_detail": "This booking falls outside the new times. It stays valid.",
 	"admin_strip_flagged": "{date}, outside the times",
+	"admin_booking_rush": "{count} bookings came in within the last 24 hours. Please check that they are real.",
 	"admin_flag_outside": [
 		{
 			"declarations": [

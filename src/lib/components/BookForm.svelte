@@ -42,6 +42,7 @@
 		MOBILE_MAX,
 		POSTAL_CODE_MAX,
 		TEXT_MAX,
+		TRAP_FIELD,
 		errorFields,
 		parseBooking,
 		validateContactField,
@@ -77,7 +78,9 @@
 		email_invalid: () => m.email_invalid(),
 		mobile_invalid: () => m.mobile_invalid(),
 		consent_required: () => m.consent_required(),
-		form_invalid: () => m.submit_failed()
+		form_invalid: () => m.submit_failed(),
+		booking_limit_guest: () => m.booking_limit_guest(),
+		booking_limit_busy: () => m.booking_limit_busy()
 	};
 
 	/** The values a server failure sent back (no JavaScript), else the view's preselection. */
@@ -116,6 +119,7 @@
 	const formInvalid = $derived(
 		summary && invalidFields.length === 0 && errorFields(errors).length > 0
 	);
+	const formError = $derived(failed ? m.submit_failed() : messages[errors.submitToken ?? 'form_invalid']());
 	const hasError = $derived(failed || formInvalid || (summary && invalidFields.length > 0));
 	/** Without JavaScript the first invalid field gets `autofocus`. */
 	const firstInvalid = $derived(summary ? invalidFields[0] : undefined);
@@ -280,7 +284,7 @@
 <form method="POST" class="book" novalidate use:enhance={submit}>
 	{#key attempt}
 		{#if failed || formInvalid}
-			<InlineMessage text={m.submit_failed()} focus />
+			<InlineMessage text={formError} focus />
 		{:else if summary && invalidFields.length > 0}
 			<InlineMessage text={m.error_summary({ count: invalidFields.length })} />
 		{/if}
@@ -288,6 +292,10 @@
 
 	<input type="hidden" name="submitToken" value={submitToken} />
 	<input type="hidden" name="notice" value={view.noticeToken} />
+	<!-- For scripts only: out of sight, out of the tab order and hidden from screen readers. -->
+	<div class="visually-hidden" aria-hidden="true">
+		<input type="text" name={TRAP_FIELD} tabindex="-1" autocomplete="off" />
+	</div>
 
 	<SegmentedControl
 		id="book-duration"

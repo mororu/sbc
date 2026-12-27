@@ -10,14 +10,20 @@
 // So is the keybox email (Story 2.2), due at the keybox cutoff, or now when booked past it.
 // A new booking can change the notice of the one booking right after it (Story 2.3): the heat-change
 // helper upserts that booking's heat-change row in the same transaction.
+// The booking limits (src/lib/domain/booking-limit.ts) are checked last, so a taken time still says so:
+// per guest and for all from the database, per client network from memory (a restart resets it).
 import {
 	affectedBooking,
+	bookingLimit,
+	BOOKING_WINDOW_MIN,
 	DURATION_OPTIONS,
 	keyboxDueAt,
 	noticeEquals,
 	offeredStartTimes,
 	parseNotice,
 	serializeNotice,
+	withinBookingWindow,
+	type BookingLimit,
 	type Notice
 } from '#lib/domain/index.ts';
 import { hasNoControlCharacters, normaliseMobile, validateContactField } from '#lib/schemas/index.ts';
@@ -29,9 +35,10 @@ import {
 	type Instant,
 	type Locale
 } from '#lib/time/index.ts';
+import { clientNetwork } from '../client-network.ts';
 import { now as clockNow } from '../clock.ts';
 import { getDb, type Db } from '../db/index.ts';
-import { bookingByToken, getDayData, seasonIdFor } from '../db/queries/index.ts';
+import { bookingByToken, countBookingsSince, countUpcomingOfGuest, getDayData, seasonIdFor } from '../db/queries/index.ts';
 import { booking, LOCALES, outbox } from '../db/schema.ts';
 import { isRandomId, randomId } from '../ids.ts';
 import { enqueueHeatChanges } from './heat-change.ts';
@@ -51,6 +58,8 @@ export type CreateBookingInput = {
 	submitToken: string;
 	/** The notice the form displayed (its hidden notice token, parsed). */
 	displayedNotice: Notice;
+	/** The client address, for the limit per network; without it that limit does not apply. */
+	address?: string;
 };
 
 export type CreateBookingResult =
@@ -59,7 +68,25 @@ export type CreateBookingResult =
 	 * notice at booking with the resubmitted displayed notice (false when none is stored).
 	 */
 	| { ok: true; publicId: string; changed: boolean }
-	| { ok: false; code: 'conflict' | 'past' | 'invalid' };
+	| { ok: false; code: 'conflict' | 'past' | 'invalid' }
+	| { ok: false; code: 'rate_limited'; limit: BookingLimit };
+
+/** When each client network made its bookings within the last hour. In memory: one app instance. */
+const madeBy = new Map<string, Instant[]>();
+
+/** Tests only: forget every network's bookings. */
+export function resetBookingLimits(): void {
+	madeBy.clear();
+}
+
+/** Drops what no longer counts; at most `ALL_BOOKINGS_MAX` bookings an hour keep the map small. */
+function pruneMadeBy(now: Instant): void {
+	for (const [network, made] of madeBy) {
+		const recent = withinBookingWindow(made, now);
+		if (recent.length > 0) madeBy.set(network, recent);
+		else madeBy.delete(network);
+	}
+}
 
 /**
  * True for SQLite's lock-wait timeout (SQLITE_BUSY and its extended codes): another writer held
@@ -116,6 +143,9 @@ export function createBooking(
 	const db = options.db ?? getDb();
 	const now = options.now ?? clockNow();
 	if (!wellFormed(input)) return { ok: false, code: 'invalid' };
+	const network = input.address ? clientNetwork(input.address) : null;
+	pruneMadeBy(now);
+	let inserted = false;
 
 	const run = db.$client.transaction((): CreateBookingResult => {
 		// A resubmit (double tap, retry after a lost response) returns the booking it already made,
@@ -143,9 +173,16 @@ export function createBooking(
 		const seasonId = seasonIdFor(date, db);
 		if (seasonId === null) return { ok: false, code: 'conflict' };
 
+		const limit = bookingLimit({
+			guest: countUpcomingOfGuest(input, now, db),
+			network: network === null ? 0 : (madeBy.get(network)?.length ?? 0),
+			all: countBookingsSince(addMinutes(now, -BOOKING_WINDOW_MIN), db)
+		});
+		if (limit) return { ok: false, code: 'rate_limited', limit };
+
 		const publicId = randomId();
 		const notice = settings.heatNotices ? serializeNotice(offer.notice) : null;
-		const inserted = db
+		const row = db
 			.insert(booking)
 			.values({
 				startAt: input.start,
@@ -169,8 +206,8 @@ export function createBooking(
 			.get();
 		db.insert(outbox)
 			.values([
-				{ bookingId: inserted.id, kind: 'confirmation', state: 'pending', dueAt: now },
-				{ bookingId: inserted.id, kind: 'keybox', state: 'pending', dueAt: keyboxDueAt(input.start, now) }
+				{ bookingId: row.id, kind: 'confirmation', state: 'pending', dueAt: now },
+				{ bookingId: row.id, kind: 'keybox', state: 'pending', dueAt: keyboxDueAt(input.start, now) }
 			])
 			.run();
 		// `bookings` was read before the insert, so the new booking is never its own affected booking.
@@ -178,9 +215,13 @@ export function createBooking(
 		// day −1 to day +2, and the window ends at most changeover + pre-heat max (≤ 150 min) after
 		// the booking's end, so a late booking's affected booking early next morning is in the list.
 		const end = addMinutes(input.start, input.durationMin);
-		const affected = affectedBooking({ end, bookingId: inserted.id }, bookings, settings);
+		const affected = affectedBooking({ end, bookingId: row.id }, bookings, settings);
 		if (affected) enqueueHeatChanges([affected.id], { now, db });
+		inserted = true;
 		return { ok: true, publicId, changed: notice !== null && !noticeEquals(offer.notice, input.displayedNotice) };
 	});
-	return run.immediate();
+	const result = run.immediate();
+	// Counted only once it is committed; a resubmit made nothing new.
+	if (inserted && network !== null) madeBy.set(network, [...(madeBy.get(network) ?? []), now]);
+	return result;
 }
