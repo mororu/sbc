@@ -404,7 +404,19 @@ npm run set-admin-password -- --reset      # replace it: also deletes every admi
 
 ### Rate limit (FR-15)
 
-`src/lib/domain/sign-in-limit.ts` is the pure gate. The `Map` of records per client address lives in the sign-in command, in memory, so a restart resets it. From the 5th failure on, the next try is allowed only 60 s after the last failure. It is refused as `rate_limited` with `retryAt` and is not checked. A correct password deletes the record. Records are dropped 15 minutes after their last failure. A try is counted before the slow verify, so parallel tries cannot slip past the gate; if the session insert then throws, the record is put back. The map holds at most 10,000 records: past that, expired ones are pruned, then the oldest evicted (a full prune also runs at most once a minute). **Behind Caddy the client address is the proxy's unless adapter-node's `ADDRESS_HEADER`/`XFF_DEPTH` are set (Epic 5): without them every client shares one record, and wrong tries slow everyone's sign-in to one a minute.** The sign-in page then shows "Zu viele Versuche. …" and disables the button until `retryAt`, using a timer; without JavaScript, a reload brings the button back.
+`src/lib/domain/sign-in-limit.ts` is the pure gate. The `Map` of records per client network lives in the sign-in command, in memory, so a restart resets it. The network is the IPv4 address or, for IPv6, the /56 (`src/lib/server/client-network.ts`): one IPv6 connection can use a new address for every try. From the 5th failure on, the next try is allowed only 60 s after the last failure. It is refused as `rate_limited` with `retryAt` and is not checked. A correct password deletes the record. Records are dropped 15 minutes after their last failure. A try is counted before the slow verify, so parallel tries cannot slip past the gate; if the session insert then throws, the record is put back. The map holds at most 10,000 records: past that, expired ones are pruned, then the oldest evicted (a full prune also runs at most once a minute). **Behind Caddy the client address is the proxy's unless adapter-node's `ADDRESS_HEADER`/`XFF_DEPTH` are set (Epic 5): without them every client shares one record, and wrong tries slow everyone's sign-in to one a minute.** The sign-in page then shows "Zu viele Versuche. …" and disables the button until `retryAt`, using a timer; without JavaScript, a reload brings the button back.
+
+### Booking limits
+
+Against scripts that book every start time or flood a mailbox with our emails (security audit, December 2026); no captcha. `src/lib/domain/booking-limit.ts` holds the numbers, `createBooking` checks them inside its transaction, after the offer check:
+
+- one guest (same email in any case, or same mobile): at most 5 upcoming live bookings;
+- one client network (IPv4 address or IPv6 /56): at most 10 bookings an hour, counted in memory, so a restart resets it;
+- everyone together: at most 60 bookings an hour, deleted ones included, counted in the database.
+
+A refused booking is `rate_limited` with `limit` `guest` or `busy`; the action answers 429 and the form keeps the input and says why. A resubmit of a booking already made always gets its confirmation. The form also has a field no guest sees (`TRAP_FIELD`): a post that fills it in is answered like any crafted form (400). Once 60 bookings came in within 24 hours, the admin home asks the admins to check that they are real.
+
+The limits slow a script down, they do not stop one with many addresses and invented guests: that needs a confirmed email address.
 
 ### Admin shell and home
 

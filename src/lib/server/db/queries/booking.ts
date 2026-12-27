@@ -1,6 +1,6 @@
 // Booking read queries (AD-2). The confirmation selects only what the guest page needs: never
 // the guest's contact columns, row ids or the submit token.
-import { and, desc, eq, gte, lte } from 'drizzle-orm';
+import { and, count, desc, eq, gt, gte, isNull, lte, or, sql } from 'drizzle-orm';
 import { bookingNotice, parseNotice, serializeNotice, type Notice, type OutboxState } from '#lib/domain/index.ts';
 import { localDate, type Instant, type LocalDate } from '#lib/time/index.ts';
 import { getDb, type Db } from '../index.ts';
@@ -56,6 +56,22 @@ export function bookingByToken(
 	return row
 		? { publicId: row.publicId, deleted: row.deletedAt !== null, noticeAtBooking: row.noticeAtBooking }
 		: null;
+}
+
+/** How many bookings, deleted ones included, were made after `since`. For the booking limits and the rush warning. */
+export function countBookingsSince(since: Instant, db: Db = getDb()): number {
+	return db.select({ n: count() }).from(booking).where(gt(booking.createdAt, since)).get()?.n ?? 0;
+}
+
+/** How many live bookings that have not started belong to a guest: the same email (in any case) or mobile. */
+export function countUpcomingOfGuest(guest: { email: string; mobile: string }, now: Instant, db: Db = getDb()): number {
+	const same = or(eq(sql`lower(${booking.email})`, guest.email.toLowerCase()), eq(booking.mobile, guest.mobile));
+	const row = db
+		.select({ n: count() })
+		.from(booking)
+		.where(and(isNull(booking.deletedAt), gt(booking.startAt, now), same))
+		.get();
+	return row?.n ?? 0;
 }
 
 /** The id of the season that contains `date`, or null. Seasons never overlap. */

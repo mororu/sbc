@@ -18,6 +18,7 @@ import {
 	signInGate,
 	type SignInRecord
 } from '#lib/domain/index.ts';
+import { clientNetwork } from '../client-network.ts';
 import { now as clockNow } from '../clock.ts';
 import { getDb, type Db } from '../db/index.ts';
 import { getAdminPasswordHash } from '../db/queries/index.ts';
@@ -35,7 +36,7 @@ function resolve(options: Options) {
 }
 
 /**
- * The failed sign-ins per client address (FR-15). In memory: one app instance, and a restart
+ * The failed sign-ins per client network (FR-15; `clientNetwork`: an IPv4 address, or an IPv6 /56). In memory: one app instance, and a restart
  * resets the counters (accepted in the story).
  */
 const attempts = new Map<string, SignInRecord>();
@@ -77,7 +78,7 @@ export function resetSignInAttempts(): void {
 
 /** Tests only: the record of `address`, and how many records are kept. */
 export function peekSignInAttempts(address: string): { record: SignInRecord | undefined; size: number } {
-	return { record: attempts.get(address), size: attempts.size };
+	return { record: attempts.get(clientNetwork(address)), size: attempts.size };
 }
 
 export type SignInResult =
@@ -94,14 +95,15 @@ export async function signIn(
 	options: Options = {}
 ): Promise<SignInResult> {
 	const { db, now } = resolve(options);
+	const network = clientNetwork(input.address);
 	// An expired record never counts (signInGate); this only frees memory.
 	if (lastPruneAt === null || Math.abs(minutesBetween(lastPruneAt, now)) >= 1) pruneNow(now);
-	const gate = signInGate(attempts.get(input.address), now);
+	const gate = signInGate(attempts.get(network), now);
 	if (!gate.allowed) return { ok: false, code: 'rate_limited', retryAt: gate.retryAt };
 	// Counted before the slow verify, so tries sent in parallel cannot slip past the gate; a correct
 	// password deletes the record again.
-	const previous = attempts.get(input.address);
-	remember(input.address, recordSignInFailure(previous, now), now);
+	const previous = attempts.get(network);
+	remember(network, recordSignInFailure(previous, now), now);
 
 	const digest = getAdminPasswordHash(db);
 	if (digest === null) {
@@ -125,10 +127,10 @@ export async function signIn(
 		result = run.immediate();
 	} catch (error) {
 		// Nothing was decided (e.g. a lock timeout): the try does not count as a failure.
-		restore(input.address, previous);
+		restore(network, previous);
 		throw error;
 	}
-	if (result.ok) attempts.delete(input.address);
+	if (result.ok) attempts.delete(network);
 	return result;
 }
 

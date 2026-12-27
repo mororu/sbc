@@ -29,7 +29,10 @@ export type BookingErrorKey =
 	| 'email_invalid'
 	| 'mobile_invalid'
 	| 'consent_required'
-	| 'form_invalid';
+	| 'form_invalid'
+	/** The booking limits (never from the schema): enough upcoming bookings, or too many right now. */
+	| 'booking_limit_guest'
+	| 'booking_limit_busy';
 
 /** The guest's own details, in form order. Every one is required. */
 export const CONTACT_FIELDS = ['firstName', 'lastName', 'street', 'postalCode', 'city', 'email', 'mobile'] as const;
@@ -46,6 +49,12 @@ export type GuestField = (typeof GUEST_FIELDS)[number];
 export const BOOKING_FIELDS = [...GUEST_FIELDS, 'duration', 'submitToken', 'notice'] as const;
 export type BookingField = (typeof BOOKING_FIELDS)[number];
 export type BookingErrors = Partial<Record<BookingField, BookingErrorKey>>;
+
+/**
+ * The field no guest sees or fills in; a script that fills in every field gives itself away. Not part of
+ * the schema: only the action looks at it.
+ */
+export const TRAP_FIELD = 'comment';
 
 /** Separators people type in phone numbers: spaces (any kind), hyphens, dots and slashes. */
 const SEPARATORS = /[\s\-./]/gu;

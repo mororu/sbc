@@ -8,6 +8,7 @@ import { applyMigrations } from '#lib/server/db/migrate.ts';
 // The test reads and edits its own database to check what the action stored.
 // eslint-disable-next-line no-restricted-imports
 import { getDb } from '#lib/server/db/index.ts';
+import { resetBookingLimits } from '#lib/server/commands/index.ts';
 import { useScenarioSettings } from '#lib/server/test/settings.ts';
 import { load as loadBooked } from '../../../booked/[publicId]/+page.server.ts';
 import { load as loadDay } from '../../../day/[date]/+page.server.ts';
@@ -31,6 +32,10 @@ beforeAll(() => {
 beforeEach(() => {
 	clock.now = '2027-01-12T08:00:00Z';
 	clock.locale = 'de';
+	// The tests share one database: the bookings of earlier tests are other guests' ones, so the limit
+	// per guest starts anew with each test.
+	getDb().$client.prepare("update booking set email = 'earlier' || id || '@example.ch', mobile = '+4176000' || (1000 + id)").run();
+	resetBookingLimits();
 });
 
 type Outcome =
@@ -66,7 +71,7 @@ const token = () => `TOKEN${String(++tokenCount).padStart(17, '0')}`;
 const submit = (date: string, time: string, fields: Record<string, string>) => {
 	const body = new URLSearchParams(fields);
 	const request = new Request(`http://x/book/${date}/${time}`, { method: 'POST', body });
-	return run(() => (actions.default as (e: unknown) => unknown)({ params: { date, time }, request }));
+	return run(() => (actions.default as (e: unknown) => unknown)({ params: { date, time }, request, getClientAddress: () => '192.0.2.1' }));
 };
 const HOT_JSON = '{"heat":"hot","earliest":null,"latest":null}';
 const lena = (over: Record<string, string> = {}) => ({

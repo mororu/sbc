@@ -52,6 +52,21 @@ describe('BookForm (server render)', () => {
 		expect(body).toContain('value="Lena"');
 	});
 
+	it.each([
+		['booking_limit_guest', 'sind schon mehrere Buchungen offen'],
+		['booking_limit_busy', 'Gerade kommen sehr viele Buchungen herein']
+	] as const)('says why for %s, in place of the general failure', (key, text) => {
+		const { body } = render(BookForm, { props: { view: view(), failure: { errors: { submitToken: key }, values: {} as never } } });
+		expect(body).toContain(text);
+		expect(body).not.toContain('Das hat nicht geklappt');
+	});
+
+	it('hides the trap field from guests, the tab order and screen readers', () => {
+		const { body } = render(BookForm, { props: { view: view(), failure: null } });
+		expect(body).toMatch(/<div class="visually-hidden" aria-hidden="true"><input[^>]*name="comment"[^>]*>/);
+		expect(body.match(/<input[^>]*name="comment"[^>]*>/)?.[0]).toMatch(/tabindex="-1"/);
+	});
+
 	it('ties the purpose line, and an error before it, to a guest field (TextField aria-describedby)', () => {
 		const input = (body: string) => body.match(/<input[^>]*id="book-lastName"[^>]*>/)?.[0] ?? '';
 		const plain = render(BookForm, { props: { view: view(), failure: null } }).body;
