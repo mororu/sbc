@@ -74,7 +74,7 @@ export function renderKeybox(input: KeyboxInput): RenderedEmail {
 	} else {
 		blocks.push(calendarBlock(start, locale));
 	}
-	blocks.push({ type: 'heading', text: m.mail_keybox_instructions_heading({}, { locale }) }, ...paragraphs(instructions));
+	blocks.push(...paragraphs(instructions));
 	const cancel = cancelBlock(input.booking.adminContact, locale);
 	if (cancel) blocks.push(cancel);
 

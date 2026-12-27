@@ -151,7 +151,7 @@ describe('buildBookedView', () => {
 
 	it('points to the calendar instead of the badge and the revisit line, until the start', () => {
 		const calendar = {
-			text: 'Schau kurz vor deinem Besuch in den Buchungskalender: Hat direkt vor dir jemand gebucht, könnte die Sauna schon warm sein. Sonst musst du zuerst einheizen.',
+			text: 'Schau kurz vor deinem Besuch in den Buchungskalender: Hat direkt vor dir jemand gebucht, wird die Sauna schon warm sein. Sonst musst du zuerst einheizen.',
 			href: '/day/2027-01-12',
 			link: 'Zum Buchungskalender'
 		};

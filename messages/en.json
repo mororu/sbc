@@ -148,7 +148,6 @@
 	"mail_code_keybox": "Keybox code",
 	"mail_code_lock": "Combination lock code (lido)",
 	"mail_keybox_counts": "This is what counts now",
-	"mail_keybox_instructions_heading": "Getting the key and bringing it back",
 	"mail_confirmation_thanks": "Thanks for booking. Here is everything you need for your visit.",
 	"mail_signature": "Have fun and a good sweat!\nWarm regards, the Lueg i See Sauna team",
 	"mail_heat_good_subject": "Good news: {date}, {time} is already hot",
