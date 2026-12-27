@@ -4,15 +4,17 @@ Booking calendar for the Lueg i See Sauna wagon at buchen.luegiseesauna.ch (the 
 
 ## Setup
 
-Node is pinned to 26.13.0 (`.nvmrc`, `engines`, `engine-strict`). With [fnm](https://github.com/Schniz/fnm):
+Node is pinned to 26.15.1 (`.nvmrc`, `engines`, `engine-strict`). With [fnm](https://github.com/Schniz/fnm):
 
 ```bash
-fnm install 26.13.0
+fnm install 26.15.1
 fnm use
 cp .env.example .env
 npm ci
 npm run dev
 ```
+
+`.npmrc` sets `min-release-age=7`: `npm install` and `npm update` only pick versions published at least seven days ago, so a hijacked release has time to be found. `npm ci` installs the lockfile as it is. For an urgent security fix that is younger, check the release first, then add `--min-release-age=0` to that one command.
 
 ## Scripts
 
