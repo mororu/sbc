@@ -18,7 +18,7 @@ const ROOT = resolve(import.meta.dirname, '..');
 const PROJECT = `sauna-deploy-check-${randomBytes(5).toString('hex')}`;
 const IMAGE = `${PROJECT}-app`;
 const VOLUME = `${PROJECT}-update`;
-const NODE_IMAGE = 'node:26.13.0-alpine3.24';
+const NODE_IMAGE = 'node:26.15.1-alpine3.25';
 /** Compose's `stop_grace_period`, checked below. */
 const GRACE_S = 30;
 /** Compose's `mem_limit` as measured (deploy/README.md). */
@@ -282,7 +282,7 @@ async function checkImage(tag: string, platform: string): Promise<void> {
 	const sh = (script: string) => runOnce(['--network', 'none', '--platform', platform, '--entrypoint', 'sh', tag, '-c', script], { timeout: 300_000 });
 	const arch = await sh('uname -m; id -u; node -v');
 	const want = platform.endsWith('amd64') ? 'x86_64' : 'aarch64';
-	check(row, 'runs on its platform, not as root, on Node 26.13.0', same(arch.stdout.trim().split('\n'), [want, '1000', 'v26.13.0']), arch.stdout.trim().replaceAll('\n', ' '));
+	check(row, 'runs on its platform, not as root, on Node 26.15.1', same(arch.stdout.trim().split('\n'), [want, '1000', 'v26.15.1']), arch.stdout.trim().replaceAll('\n', ' '));
 	const config = await inspect<{ User: string; Labels: Record<string, string>; Env: string[]; ExposedPorts: Record<string, unknown> }>(tag, '{{json .Config}}');
 	check(row, 'user node, NODE_ENV=production, port 3000', config.User === 'node' && config.Env.includes('NODE_ENV=production') && same(Object.keys(config.ExposedPorts), ['3000/tcp']));
 	check(row, 'is labelled with its commit', config.Labels['org.opencontainers.image.revision'] === head);

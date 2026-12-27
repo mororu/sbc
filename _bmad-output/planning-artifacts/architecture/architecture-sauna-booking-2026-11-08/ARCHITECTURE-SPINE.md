@@ -190,7 +190,7 @@ flowchart TD
 
 - **Binds:** NFR-7, NFR-8, NFR-9
 - **Prevents:** A build OOM-killing the live app; an exposed app port; manual steps after a reboot; irreproducible builds.
-- **Rule:** One Infomaniak VPS Lite for this app and the static website of Lueg i See Sauna. Docker Compose runs `caddy` (`caddy:2.11.9-alpine`, publishes 80/443, automatic HTTPS for `buchen.luegiseesauna.ch` → `app:3000`, for `luegiseesauna.ch` → the static website, and for `www.luegiseesauna.ch` → a redirect to the apex; cert data on a persistent volume, access logs disabled) and `app` (multi-stage image on `node:26.13.0-alpine3.24`, `npm ci` from the committed lockfile, non-root, port 3000 on the internal compose network only, SQLite on a named volume, memory-limited). The `caddy` service is defined in the app's `docker-compose.yml`, which runs from `/opt/sauna-booking`; the website has no container of its own. Its folder is copied to `/opt/sauna-luegisee`, and `caddy` mounts the directories `/opt/sauna-luegisee/deploy` (as `/etc/caddy`) and `/opt/sauna-luegisee/site` (as `/srv/site`) read-only (never the `Caddyfile` as a single file: rsync replaces it, and a single-file mount keeps the old inode, so `caddy reload` would load the old configuration). The one `Caddyfile` for all three names lives with the website (`../Sauna-Luegisee/deploy`). Until DNS for the domain exists, the website is served by IP and without HTTPS from its interim compose project `sauna-website`, which is stopped at the first app deploy. The app port is never published with `ports:`, because Docker bypasses the host firewall for published ports. Images are built on the VPS; the host has a 2 GB swapfile. Secrets come from `/opt/sauna-booking/.env` (owner root, mode 600, read by compose), and each service gets only the variables it names. Production refuses to start without all `SMTP_*` values, so Story 5.2's mailbox is a precondition of the first start. On SIGTERM the worker stops, the database closes after its WAL checkpoint, and the process ends within the 30 s grace period. Both services restart automatically after a reboot. The app reads the client address only from Caddy's forwarded header (`ADDRESS_HEADER=x-forwarded-for`, `XFF_DEPTH=1`); the origin is `kit.paths.origin = 'https://buchen.luegiseesauna.ch'` (set in `vite.config.ts` for builds only: in `vite dev` a fixed origin would make the CSRF check reject forms; the browser-test build leaves it out too, Story 5.6). The app owns no path on the apex domain.
+- **Rule:** One Infomaniak VPS Lite for this app and the static website of Lueg i See Sauna. Docker Compose runs `caddy` (`caddy:2.11.9-alpine`, publishes 80/443, automatic HTTPS for `buchen.luegiseesauna.ch` → `app:3000`, for `luegiseesauna.ch` → the static website, and for `www.luegiseesauna.ch` → a redirect to the apex; cert data on a persistent volume, access logs disabled) and `app` (multi-stage image on `node:26.15.1-alpine3.25`, `npm ci` from the committed lockfile, non-root, port 3000 on the internal compose network only, SQLite on a named volume, memory-limited). The `caddy` service is defined in the app's `docker-compose.yml`, which runs from `/opt/sauna-booking`; the website has no container of its own. Its folder is copied to `/opt/sauna-luegisee`, and `caddy` mounts the directories `/opt/sauna-luegisee/deploy` (as `/etc/caddy`) and `/opt/sauna-luegisee/site` (as `/srv/site`) read-only (never the `Caddyfile` as a single file: rsync replaces it, and a single-file mount keeps the old inode, so `caddy reload` would load the old configuration). The one `Caddyfile` for all three names lives with the website (`../Sauna-Luegisee/deploy`). Until DNS for the domain exists, the website is served by IP and without HTTPS from its interim compose project `sauna-website`, which is stopped at the first app deploy. The app port is never published with `ports:`, because Docker bypasses the host firewall for published ports. Images are built on the VPS; the host has a 2 GB swapfile. Secrets come from `/opt/sauna-booking/.env` (owner root, mode 600, read by compose), and each service gets only the variables it names. Production refuses to start without all `SMTP_*` values, so Story 5.2's mailbox is a precondition of the first start. On SIGTERM the worker stops, the database closes after its WAL checkpoint, and the process ends within the 30 s grace period. Both services restart automatically after a reboot. The app reads the client address only from Caddy's forwarded header (`ADDRESS_HEADER=x-forwarded-for`, `XFF_DEPTH=1`); the origin is `kit.paths.origin = 'https://buchen.luegiseesauna.ch'` (set in `vite.config.ts` for builds only: in `vite dev` a fixed origin would make the CSRF check reject forms; the browser-test build leaves it out too, Story 5.6). The app owns no path on the apex domain.
 
 ### AD-18 — Backups and secrets leave the box [ADOPTED]
 
@@ -289,12 +289,12 @@ stateDiagram-v2
 
 | Name | Version |
 | --- | --- |
-| Node.js | 26 LTS (`node:26.13.0-alpine3.24`) |
+| Node.js | 26 LTS (`node:26.15.1-alpine3.25`) |
 | SvelteKit (`@sveltejs/kit`) | 3.1.1 |
 | Svelte | 5.57.3 |
 | `@sveltejs/adapter-node` | 6.0.1 |
 | `@sveltejs/vite-plugin-svelte` | 7.3.1 |
-| Vite | 8.3.6 |
+| Vite | 8.3.8 |
 | TypeScript | 6.0.3 |
 | `svelte-check` | 4.7.8 |
 | Vitest | 4.1.12 |
@@ -322,7 +322,7 @@ flowchart LR
     site[("/opt/sauna-luegisee<br/>static website, Caddyfile")]
     subgraph compose["Docker Compose"]
       caddy["caddy 2.11.9<br/>auto HTTPS"]
-      app["app (node 26.13.0-alpine)<br/>SvelteKit + worker<br/>:3000 internal"]
+      app["app (node 26.15.1-alpine)<br/>SvelteKit + worker<br/>:3000 internal"]
       dbvol[("volume: SQLite file")]
       caddyvol[("volume: caddy data / certs")]
     end
@@ -391,7 +391,7 @@ src/
 messages/                  # de.json, en.json
 browser/                   # browser tests on the built app (npm run test:browser)
 docker-compose.yml         # caddy (website and app) + app; the Caddyfile lives in ../Sauna-Luegisee/deploy
-Dockerfile                 # multi-stage, node:26.13.0-alpine3.24
+Dockerfile                 # multi-stage, node:26.15.1-alpine3.25
 eslint.config.js           # import-boundary rules (AD-1, AD-2)
 scripts/backup.sh          # host cron: SQLite backup + encrypted secrets -> Swiss Backup
 ```
